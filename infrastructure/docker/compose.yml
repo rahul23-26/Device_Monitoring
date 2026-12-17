@@ -81,6 +81,7 @@ services:
       - ConnectionStrings__EdgeAi
       - Jwt__SigningKey
       - Bootstrap__AdminPassword
+      - Assistant__ApiKey
       - Mqtt__Password
       - Ca__Local__CertificatePem
       - Ca__Local__PrivateKeyPem
@@ -186,6 +187,7 @@ volumes: { database: , platform: , broker: , fleet: , prometheus: , grafana: }
 secrets:
   database-password: { file: ./secrets/database-password }
   ConnectionStrings__EdgeAi: { file: ./secrets/ConnectionStrings__EdgeAi }
+  Assistant__ApiKey: { file: ./secrets/Assistant__ApiKey }
   Jwt__SigningKey: { file: ./secrets/Jwt__SigningKey }
   Bootstrap__AdminPassword: { file: ./secrets/Bootstrap__AdminPassword }
   Mqtt__Password: { file: ./secrets/Mqtt__Password }

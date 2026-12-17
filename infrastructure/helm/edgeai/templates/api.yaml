@@ -64,7 +64,7 @@ spec:
           secret:
             secretName: {{ .Values.secretName }}
             items:
-              {{- range list "ConnectionStrings__EdgeAi" "Jwt__SigningKey" "Bootstrap__AdminPassword" "Mqtt__Password" "Ca__Local__CertificatePem" "Ca__Local__PrivateKeyPem" "server.crt" "server.key" }}
+              {{- range list "ConnectionStrings__EdgeAi" "Jwt__SigningKey" "Bootstrap__AdminPassword" "Assistant__ApiKey" "Mqtt__Password" "Ca__Local__CertificatePem" "Ca__Local__PrivateKeyPem" "server.crt" "server.key" }}
               - { key: {{ . }}, path: {{ . }} }
               {{- end }}
 ---

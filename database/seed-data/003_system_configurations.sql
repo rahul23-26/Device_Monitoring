@@ -36,6 +36,7 @@ INSERT INTO system_configurations (key, value, value_type, description, is_secre
   ('feature.webhooks', 'true', 'Boolean', 'Feature flag: notifications are sent to other systems.', false),
   ('feature.reports', 'true', 'Boolean', 'Feature flag: CSV reports.', false),
   ('feature.documents', 'true', 'Boolean', 'Feature flag: files attached to models, devices and rollouts.', false),
+  ('feature.assistant', 'true', 'Boolean', 'Feature flag: the AI assistant explains rollouts, reviews versions and briefs on the fleet. Needs the Assistant API key.', false),
   ('review.min_anomaly_rate', '0.10', 'Decimal', 'A telemetry window with at least this share of anomalies (0..1) is put up for review.', false),
   ('review.min_anomalies', '5', 'Integer', 'A window needs at least this many anomalies to be put up for review.', false),
   ('review.pause_minutes', '30', 'Integer', 'At most one review per device and model version in this period, so one fault does not fill the list.', false),

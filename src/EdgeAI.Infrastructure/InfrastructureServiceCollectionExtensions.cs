@@ -1,8 +1,10 @@
 using System.Security.Cryptography;
 using EdgeAI.Application.Abstractions;
+using EdgeAI.Application.Assistant;
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Auth;
 using EdgeAI.Application.Telemetry;
+using EdgeAI.Infrastructure.Assistant;
 using EdgeAI.Infrastructure.Audit;
 using EdgeAI.Infrastructure.Messaging;
 using EdgeAI.Infrastructure.Persistence;
@@ -91,6 +93,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<ITrustedSigningKeys>(sp => (ITrustedSigningKeys)ResolveSigner(sp));
 
         // ---- Device CA: local ECDSA CA (dev/tests) or Vault PKI.
+        services.AddOptions<AssistantOptions>().BindConfiguration(AssistantOptions.SectionName);
+        services.AddSingleton<IAssistantClient, ClaudeAssistantClient>();
+
         services.AddOptions<CaOptions>().BindConfiguration(CaOptions.SectionName);
         services.AddSingleton<LocalCertificateAuthority>();
         services.AddSingleton<VaultPkiCertificateAuthority>();

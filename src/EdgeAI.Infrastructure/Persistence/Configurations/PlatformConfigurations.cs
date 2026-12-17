@@ -123,3 +123,22 @@ internal sealed class DocumentConfiguration : IEntityTypeConfiguration<Document>
         b.HasIndex(x => new { x.EntityType, x.EntityId });
     }
 }
+
+internal sealed class AssistantRequestConfiguration : IEntityTypeConfiguration<AssistantRequest>
+{
+    public void Configure(EntityTypeBuilder<AssistantRequest> b)
+    {
+        b.ToTable("assistant_requests");
+        b.HasUuidKey();
+        b.Property(x => x.Kind).HasMaxLength(64).IsRequired();
+        b.Property(x => x.EntityType).HasMaxLength(64);
+        b.Property(x => x.Language).HasMaxLength(8).IsRequired();
+        b.Property(x => x.Model).HasMaxLength(64).IsRequired();
+        b.Property(x => x.Answer).HasColumnType(ConfigurationExtensions.Jsonb).IsRequired();
+        b.Property(x => x.CostUsd).HasPrecision(12, 6);
+        b.Property(x => x.CreatedAt).HasDefaultValueSql(ConfigurationExtensions.Now);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.CreatedBy).OnDelete(DeleteBehavior.SetNull);
+        b.HasIndex(x => x.CreatedAt);
+        b.HasIndex(x => new { x.EntityType, x.EntityId });
+    }
+}

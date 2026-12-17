@@ -26,6 +26,7 @@
     <PackageReference Include="Minio" />
     <PackageReference Include="MQTTnet" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <PackageReference Include="Anthropic" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>

@@ -125,3 +125,22 @@ public class Document : Entity
 
     public User UploadedByUser { get; set; } = null!;
 }
+
+/// <summary>One question put to the language model by the AI assistant: what was asked, the answer and what it cost.</summary>
+public class AssistantRequest : Entity
+{
+    /// <summary>campaign_explanation, version_review or fleet_briefing.</summary>
+    public required string Kind { get; set; }
+    public string? EntityType { get; set; }
+    public Guid? EntityId { get; set; }
+    public required string Language { get; set; }
+    public required string Model { get; set; }
+    /// <summary>JSON <c>AssistantAnswerDto</c> without the usage fields.</summary>
+    public required string Answer { get; set; }
+    public long InputTokens { get; set; }
+    public long OutputTokens { get; set; }
+    public decimal CostUsd { get; set; }
+    public int DurationMs { get; set; }
+    public Guid? CreatedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}

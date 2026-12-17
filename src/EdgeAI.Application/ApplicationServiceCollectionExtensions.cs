@@ -1,4 +1,5 @@
 using EdgeAI.Application.Approvals;
+using EdgeAI.Application.Assistant;
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Auth;
 using EdgeAI.Application.Connectors;
@@ -63,6 +64,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDocumentService, DocumentService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IFeatureService, FeatureService>();
+        services.AddScoped<IAssistantService, AssistantService>();
         services.AddSingleton<JobMonitor>();
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());

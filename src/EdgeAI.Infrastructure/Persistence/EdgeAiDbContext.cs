@@ -55,6 +55,7 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
     public DbSet<WebhookConnector> WebhookConnectors => Set<WebhookConnector>();
     public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
     public DbSet<Document> Documents => Set<Document>();
+    public DbSet<AssistantRequest> AssistantRequests => Set<AssistantRequest>();
 
     /// <summary>
     /// Organisation of the signed-in user; null for platform users, devices and workers, who see everything.

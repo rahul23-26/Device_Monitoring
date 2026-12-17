@@ -103,6 +103,7 @@ public static class SystemConfigKeys
     public const string FeatureWebhooks = "feature.webhooks";
     public const string FeatureReports = "feature.reports";
     public const string FeatureDocuments = "feature.documents";
+    public const string FeatureAssistant = "feature.assistant";
     public const string ReviewMinAnomalyRate = "review.min_anomaly_rate";
     public const string ReviewMinAnomalies = "review.min_anomalies";
     public const string ReviewPauseMinutes = "review.pause_minutes";

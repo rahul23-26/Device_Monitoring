@@ -200,6 +200,86 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("EdgeAI.Domain.Entities.AssistantRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Answer")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("answer");
+
+                    b.Property<decimal>("CostUsd")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("cost_usd");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid?>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("DurationMs")
+                        .HasColumnType("integer")
+                        .HasColumnName("duration_ms");
+
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("entity_id");
+
+                    b.Property<string>("EntityType")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("entity_type");
+
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_tokens");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("language");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("model");
+
+                    b.Property<long>("OutputTokens")
+                        .HasColumnType("bigint")
+                        .HasColumnName("output_tokens");
+
+                    b.HasKey("Id")
+                        .HasName("pk_assistant_requests");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("ix_assistant_requests_created_at");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_assistant_requests_created_by");
+
+                    b.HasIndex("EntityType", "EntityId")
+                        .HasDatabaseName("ix_assistant_requests_entity_type_entity_id");
+
+                    b.ToTable("assistant_requests", (string)null);
+                });
+
             modelBuilder.Entity("EdgeAI.Domain.Entities.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -2460,6 +2540,15 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                     b.Navigation("DecidedByUser");
 
                     b.Navigation("RequestedByUser");
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.AssistantRequest", b =>
+                {
+                    b.HasOne("EdgeAI.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_assistant_requests_users_created_by");
                 });
 
             modelBuilder.Entity("EdgeAI.Domain.Entities.AuditLog", b =>

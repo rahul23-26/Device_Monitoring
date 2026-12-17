@@ -17,6 +17,8 @@ new() { [ -s "secrets/$1" ] || printf '%s' "$2" > "secrets/$1"; }
 new database-password "$(openssl rand -hex 24)"
 new ConnectionStrings__EdgeAi "Host=database;Username=edgeai;Database=edgeai;Password=$(cat secrets/database-password)"
 new Jwt__SigningKey "$(openssl rand -hex 48)"
+# AI assistant (module 30): put the Anthropic API key into secrets/Assistant__ApiKey to switch it on. Empty = off.
+new Assistant__ApiKey ""
 new Bootstrap__AdminPassword "Edge-$(openssl rand -hex 10)"
 new Mqtt__Password "$(openssl rand -hex 24)"
 new grafana-password "$(openssl rand -hex 16)"

@@ -27,7 +27,11 @@ public sealed record AiUsageRowDto(
 
 public sealed record AiUsageDto(
     DateTimeOffset From, DateTimeOffset To, string Currency, decimal CloudPer1000Inferences, decimal TransferPerGb, decimal EdgeDevicePerMonth,
-    long Inferences, int Devices, decimal EdgeCost, decimal CloudCost, decimal Saved, IReadOnlyList<AiUsageRowDto> Models);
+    long Inferences, int Devices, decimal EdgeCost, decimal CloudCost, decimal Saved, IReadOnlyList<AiUsageRowDto> Models,
+    AssistantSpendDto Assistant);
+
+/// <summary>What the AI assistant (language model) cost in the period, in USD as billed by the provider.</summary>
+public sealed record AssistantSpendDto(int Requests, long InputTokens, long OutputTokens, decimal CostUsd);
 
 public interface IReportService
 {
@@ -73,11 +77,14 @@ public sealed class ReportService(IEdgeAiDbContext db, ISystemConfigReader confi
         // In the cloud every raw reading would have to be sent first.
         var models = rows.OrderByDescending(r => r.Inferences).Select(r => new AiUsageRowDto(r.Key.ModelId, r.Key.Name, r.Key.ModelVersionId, r.Key.Version, r.Devices, r.Inferences, r.Failures, r.Anomalies,
             r.Successes == 0 ? 0 : Math.Round(r.Latency / r.Successes, 2), r.Raw, r.Uploaded, Cost(r.Uploaded, perGb), Cost(r.Raw, perGb) + (r.Inferences / 1000m * perThousand))).ToList();
+        var assistant = await db.AssistantRequests.AsNoTracking().Where(r => r.CreatedAt >= from && r.CreatedAt < to).GroupBy(_ => 1)
+            .Select(g => new AssistantSpendDto(g.Count(), g.Sum(r => r.InputTokens), g.Sum(r => r.OutputTokens), g.Sum(r => r.CostUsd))).SingleOrDefaultAsync(ct) ?? new AssistantSpendDto(0, 0, 0, 0);
         var edge = models.Sum(m => m.EdgeTransferCost) + (perDevice * devices * (decimal)((to - from).TotalDays / 30.44));
         var cloud = models.Sum(m => m.CloudCost);
         return new AiUsageDto(from, to, await config.GetStringAsync(SystemConfigKeys.CostCurrency, "INR", ct), perThousand, perGb, perDevice,
             models.Sum(m => m.Inferences), devices, Math.Round(edge, 4), Math.Round(cloud, 4), Math.Round(cloud - edge, 4),
-            [.. models.Select(m => m with { EdgeTransferCost = Math.Round(m.EdgeTransferCost, 4), CloudCost = Math.Round(m.CloudCost, 4) })]);
+            [.. models.Select(m => m with { EdgeTransferCost = Math.Round(m.EdgeTransferCost, 4), CloudCost = Math.Round(m.CloudCost, 4) })],
+            assistant with { CostUsd = Math.Round(assistant.CostUsd, 4) });
     }
 
     public async Task<IReadOnlyList<string?[]>> BuildAsync(string name, ReportRangeQuery query, CancellationToken ct)
