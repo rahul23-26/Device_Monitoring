@@ -46,4 +46,12 @@ export const HINDI: Record<string, string> = {
   'Rollbacks, unhealthy or offline devices and changed input data.': 'रोलबैक, अस्वस्थ या ऑफ़लाइन डिवाइस और बदला हुआ इनपुट डेटा।',
   'A rollout reaches devices only after a second person agreed. Nobody can approve a rollout they prepared.': 'रोलआउट डिवाइसों तक तभी पहुँचता है जब दूसरा व्यक्ति सहमत हो। कोई भी अपना तैयार किया रोलआउट स्वीकृत नहीं कर सकता।',
   'The main tasks for your roles, step by step.': 'आपकी भूमिकाओं के मुख्य कार्य, चरण दर चरण।',
+  // AI assistant
+  'AI assistant': 'एआई सहायक', 'Explain with AI': 'एआई से समझाएँ', 'Thinking…': 'सोच रहा है…', 'Ask again': 'फिर पूछें', tokens: 'टोकन', 'from cache': 'कैश से', Confidence: 'विश्वास', low: 'कम', medium: 'मध्यम', high: 'उच्च',
+  'Suggested next steps': 'सुझाए गए अगले कदम', 'What happened here': 'यहाँ क्या हुआ', 'Explain this campaign': 'यह अभियान समझाएँ', 'Ready for release?': 'जारी करने के लिए तैयार?', 'Fleet briefing': 'फ़्लीट ब्रीफ़िंग', 'Brief me': 'मुझे ब्रीफ़ करें',
+  'The assistant reads the platform records behind this page and explains them in plain words.': 'सहायक इस पेज के पीछे के प्लेटफ़ॉर्म रिकॉर्ड पढ़कर उन्हें सरल शब्दों में समझाता है।',
+  'The assistant reads the canary checks, failed devices, rollback and timeline of this campaign and explains them in plain words.': 'सहायक इस अभियान की कैनरी जाँच, विफल डिवाइस, रोलबैक और टाइमलाइन पढ़कर उन्हें सरल शब्दों में समझाता है।',
+  'The assistant weighs the test results, the earlier versions, their rollouts and the drift alerts, and says whether this version should go to the fleet.': 'सहायक परीक्षण परिणाम, पिछले संस्करण, उनके रोलआउट और ड्रिफ़्ट चेतावनियाँ तौलकर बताता है कि यह संस्करण फ़्लीट पर जाना चाहिए या नहीं।',
+  'The assistant reads the last 24 hours of the fleet, the alerts, drift and campaigns, and says what needs attention first.': 'सहायक फ़्लीट के पिछले 24 घंटे, चेतावनियाँ, ड्रिफ़्ट और अभियान पढ़कर बताता है कि पहले किस पर ध्यान देना है।',
+  'Written by the language model from the platform data at the time of asking. Check it against the figures on this page before acting.': 'पूछने के समय के प्लेटफ़ॉर्म डेटा से भाषा मॉडल द्वारा लिखा गया। कार्रवाई से पहले इसे इस पेज के आँकड़ों से मिलाएँ।',
 };

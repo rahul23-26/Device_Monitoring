@@ -5,11 +5,12 @@ import { AsPipe } from '../../core/format';
 import { Loader } from '../../core/loader';
 import { Dialog, Feedback } from '../../shared/dialogs';
 import { Badge, State } from '../../shared/ui';
+import { Assistant } from '../assistant/assistant';
 
 /** Quality and speed of every version, measured by the platform on generated samples. */
 @Component({
   selector: 'app-evaluations',
-  imports: [Badge, State, Dialog, AsPipe],
+  imports: [Badge, State, Dialog, AsPipe, Assistant],
   template: `
     <section class="card">
       <div class="card-head">
@@ -28,6 +29,9 @@ import { Badge, State } from '../../shared/ui';
         } @else {<p class="muted">No version was tested yet. The test runs the model on generated normal and abnormal samples.</p>}
       } @else {<app-state [loader]="results" [lines]="3" />}
     </section>
+    @if (version(); as v) {
+      <app-assistant [path]="'models/' + modelId() + '/versions/' + v.id + '/review'" heading="Ready for release?" [action]="'Review version ' + v.version" intro="The assistant weighs the test results, the earlier versions, their rollouts and the drift alerts, and says whether this version should go to the fleet." />
+    }
     @if (chosen(); as e) {
       <app-dialog [heading]="'Test of version ' + e.version" [wide]="true" (closed)="chosen.set(null)">
         <div class="body"><div class="table-wrap"><table>

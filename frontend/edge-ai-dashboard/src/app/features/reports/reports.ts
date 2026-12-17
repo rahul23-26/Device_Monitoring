@@ -28,6 +28,7 @@ const day = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).
             <app-kpi label="Cost at the edge" [value]="money(u.edgeCost)" note="Data transfer and gateways" />
             <app-kpi label="Same work in a cloud" [value]="money(u.cloudCost)" note="Raw data transfer and requests" />
             <app-kpi label="Saved" [value]="money(u.saved)" note="In this period" />
+            <app-kpi label="AI assistant" [value]="usd(u.assistant.costUsd)" [note]="u.assistant.requests + ' question(s), ' + ((u.assistant.inputTokens + u.assistant.outputTokens) | as: 'count') + ' tokens'" />
           </div>
           <section class="card">
             <h2>AI use and cost per model version</h2>
@@ -68,6 +69,7 @@ export class Reports {
     const u = this.usage.data();
     return u ? [{ name: 'At the edge', value: u.edgeCost }, { name: 'In a cloud service', value: u.cloudCost }] : [];
   });
+  readonly usd = (value: number): string => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value);
   readonly money = (value: number): string => {
     const digits = value !== 0 && Math.abs(value) < 1 ? 4 : 2;
     return new Intl.NumberFormat('en-IN', { style: 'currency', currency: this.usage.data()?.currency ?? 'INR', minimumFractionDigits: 2, maximumFractionDigits: digits }).format(value);

@@ -16,12 +16,13 @@ import { RANGES, asCount, asMs, asPercent, finished, latency, problems, times, v
 import { Badge, Empty, Kpi, Meter, PageHeader, State, Tabs } from '../../shared/ui';
 import { Donut, Segment } from '../../shared/widgets';
 import { healthyTargets } from '../deployments/campaign-list';
+import { Assistant } from '../assistant/assistant';
 
 const PAGES: Record<string, string> = { Device: '/devices', DeploymentCampaign: '/deployments', Model: '/models' };
 
 @Component({
   selector: 'app-dashboard',
-  imports: [PageHeader, Kpi, Meter, Tabs, State, Empty, Badge, LineChart, Donut, Icon, RouterLink, AsPipe, TranslatePipe],
+  imports: [PageHeader, Kpi, Meter, Tabs, State, Empty, Badge, LineChart, Donut, Icon, RouterLink, AsPipe, TranslatePipe, Assistant],
   template: `
     <app-page-header heading="Dashboard" text="State of the fleet and its models, updated every 5 seconds.">
       @if (auth.can('models.manage')) {<a class="btn" routerLink="/models/upload"><app-icon name="upload" [size]="16" />{{ 'Upload version' | tr }}</a>}
@@ -43,6 +44,7 @@ const PAGES: Record<string, string> = { Device: '/devices', DeploymentCampaign: 
             }
           }
         </div>
+        <app-assistant path="briefing" heading="Fleet briefing" action="Brief me" intro="The assistant reads the last 24 hours of the fleet, the alerts, drift and campaigns, and says what needs attention first." />
         <div class="kpis">
           <app-kpi label="Total devices" [value]="d.kpis.totalDevices" icon="cpu" [note]="share(d)" />
           <app-kpi label="Total models" [value]="d.kpis.totalModels" icon="box" />

@@ -45,6 +45,45 @@ export interface AgentMeResponse {
   certificateExpiresAt: string;
 }
 
+export interface AssistantStatusDto {
+  enabled: boolean;
+  configured: boolean;
+  model: string | null;
+  provider: string;
+}
+
+export interface AssistantFinding {
+  title: string;
+  detail: string;
+  severity: 'info' | 'warning' | 'critical';
+}
+
+export interface AssistantAnswerDto {
+  id: string;
+  kind: string;
+  entityType: string | null;
+  entityId: string | null;
+  verdict: string;
+  summary: string;
+  findings: AssistantFinding[];
+  actions: string[];
+  confidence: 'low' | 'medium' | 'high';
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  durationMs: number;
+  cached: boolean;
+  createdAt: string;
+}
+
+export interface AssistantSpendDto {
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+}
+
 export interface AiUsageDto {
   from: string;
   to: string;
@@ -58,6 +97,7 @@ export interface AiUsageDto {
   cloudCost: number;
   saved: number;
   models: AiUsageRowDto[];
+  assistant: AssistantSpendDto;
 }
 
 export interface AiUsageRowDto {

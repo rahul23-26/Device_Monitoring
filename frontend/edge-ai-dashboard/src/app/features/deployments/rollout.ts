@@ -14,6 +14,7 @@ import { Documents } from '../../shared/documents';
 import { Crumbs } from '../../layout/crumbs.service';
 import { LIST_UI, Meter } from '../../shared/ui';
 import { Decisions } from './decisions';
+import { Assistant } from '../assistant/assistant';
 
 const RUNNING = ['Canary', 'InProgress', 'RollingBack', 'Paused'];
 const STATUSES: TargetStatus[] = ['Healthy', 'Installed', 'Installing', 'Verifying', 'Downloading', 'Notified', 'Pending', 'Skipped', 'RolledBack', 'Failed'];
@@ -21,7 +22,7 @@ const ROLLBACK_LIMIT_SECONDS = 120;
 
 @Component({
   selector: 'app-rollout',
-  imports: [LIST_UI, Meter, RouterLink, Documents],
+  imports: [LIST_UI, Meter, RouterLink, Documents, Assistant],
   template: `
     @if (campaign.data(); as c) {
       <app-page-header [heading]="c.name" [text]="c.modelName + ' ' + c.version + ' to ' + groupNames(c)">
@@ -60,6 +61,7 @@ const ROLLBACK_LIMIT_SECONDS = 120;
         <ol class="stages">
           @for (s of stages(); track s.name) {<li [class]="s.state"><strong>{{ s.name }}</strong><span>{{ s.text }}</span></li>}
         </ol>
+        <app-assistant [path]="'campaigns/' + c.id + '/explain'" heading="What happened here" action="Explain this campaign" intro="The assistant reads the canary checks, failed devices, rollback and timeline of this campaign and explains them in plain words." />
         <div class="grid">
           @for (w of c.waves; track w.wave) {
             <section class="card">
