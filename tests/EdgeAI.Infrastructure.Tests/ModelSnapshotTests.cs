@@ -32,6 +32,7 @@ public class ModelSnapshotTests
             "deployment_campaigns", "deployment_campaign_groups", "deployment_targets", "deployment_history", "rollback_history",
             "inference_telemetry", "device_telemetry", "model_drift_metrics",
             "notifications", "audit_logs", "system_configurations",
+            "organisations", "approval_requests", "anomaly_reviews", "model_evaluations", "webhook_connectors", "webhook_deliveries", "documents",
         ];
         foreach (var name in expected)
         {
