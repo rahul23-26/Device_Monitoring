@@ -148,7 +148,11 @@ public sealed class PlatformApiClient : IDisposable
     public async Task DownloadToFileAsync(string url, string destination, IProgress<long>? progress, CancellationToken ct)
     {
         var absolute = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : new Uri(BaseUrl + "/" + url.TrimStart('/'));
-        var client = absolute.Host.Equals(new Uri(BaseUrl).Host, StringComparison.OrdinalIgnoreCase) ? Client : Anonymous;
+        // The platform's own download endpoint needs the device certificate even when the platform announces itself under another
+        // name than the one in agent.json (its public address); a presigned object-storage URL is fetched anonymously.
+        var platform = absolute.Host.Equals(new Uri(BaseUrl).Host, StringComparison.OrdinalIgnoreCase)
+                       || absolute.AbsolutePath.StartsWith("/api/agent/", StringComparison.OrdinalIgnoreCase);
+        var client = platform ? Client : Anonymous;
         using var response = await client.GetAsync(absolute, HttpCompletionOption.ResponseHeadersRead, ct);
         await EnsureSuccessAsync(response, ct);
         await using var input = await response.Content.ReadAsStreamAsync(ct);

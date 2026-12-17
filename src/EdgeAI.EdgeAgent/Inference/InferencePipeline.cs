@@ -115,7 +115,9 @@ public sealed class InferencePipeline(
             await runtime.LoadAsync(store.VersionDirectory(manifest.VersionId), manifest, ct);
             var width = manifest.Inputs[0].Shape.Count == 2 ? manifest.Inputs[0].Shape[1] : manifest.Inputs[0].Shape[^1];
             _inputShape = manifest.Inputs[0].Shape.Select(d => d == -1 ? 1 : d).ToArray();
-            _featureOrder = manifest.BaselineStats is { } baseline && baseline.Count == width ? [.. baseline.Keys] : [];
+            // Features in ordinal order of their names: the platform's evaluation and the trainer use the same order (the manifest's
+            // dictionary order is not reliable: the database stores it as jsonb, which reorders keys).
+            _featureOrder = manifest.BaselineStats is { } baseline && baseline.Count == width ? [.. baseline.Keys.Order(StringComparer.Ordinal)] : [];
             _loadedManifest = manifest;
             logger.LogInformation("Inference runtime {Runtime} loaded {Model} {Version} (input width {Width})", runtime.Name, manifest.ModelName, manifest.Version, width);
         }
@@ -125,7 +127,7 @@ public sealed class InferencePipeline(
         }
     }
 
-    /// <summary>Feature vector in the manifest's baseline order when it matches the input width, otherwise alphabetical.</summary>
+    /// <summary>Feature vector in ordinal order of the baseline's feature names when the baseline matches the input width, otherwise of the sample's.</summary>
     internal float[] BuildInput(SensorSample sample)
     {
         var width = _inputShape.Aggregate(1, (a, b) => a * b);

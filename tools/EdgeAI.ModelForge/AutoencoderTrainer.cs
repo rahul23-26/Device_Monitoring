@@ -136,10 +136,14 @@ public static class AutoencoderTrainer
         return (weights, report);
     }
 
-    /// <summary>Reads a CSV written by the agent's sample recorder: header "ts,feature,...", one sample per line.</summary>
+    /// <summary>
+    /// Reads a CSV written by the agent's sample recorder: header "ts,feature,...", one sample per line. Columns are returned in
+    /// ordinal order of their names, the order of a model's input vector on the platform and the agent.
+    /// </summary>
     public static (string[] Features, List<double[]> Rows) ReadCsv(string path)
     {
-        using var reader = new StreamReader(path);
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new StreamReader(stream);
         var header = reader.ReadLine() ?? throw new InvalidOperationException("The CSV file is empty.");
         var columns = header.Split(',');
         var skip = columns.Length > 0 && columns[0].Equals("ts", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
@@ -171,7 +175,8 @@ public static class AutoencoderTrainer
             }
         }
 
-        return (features, rows);
+        var order = Enumerable.Range(0, features.Length).OrderBy(i => features[i], StringComparer.Ordinal).ToArray();
+        return (order.Select(i => features[i]).ToArray(), rows.Select(r => order.Select(i => r[i]).ToArray()).ToList());
     }
 
     private static double Score(double[] z, double[,] vectors, int[] order, int k)

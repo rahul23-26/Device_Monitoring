@@ -213,18 +213,27 @@ public static class EvaluationData
 {
     private const int Seed = 20_261_217;
 
-    public static IReadOnlyList<float[]> Normal(IReadOnlyDictionary<string, FeatureBaseline> baseline, int count)
+    /// <summary>
+    /// The order of the features in a model's input vector: the baseline's feature names sorted by ordinal comparison. The agent
+    /// builds its input the same way, and the trainer writes the model in this order; the database (jsonb) does not keep key order.
+    /// </summary>
+    public static FeatureBaseline[] Ordered(IReadOnlyDictionary<string, FeatureBaseline> baseline)
     {
         ArgumentNullException.ThrowIfNull(baseline);
+        return [.. baseline.OrderBy(b => b.Key, StringComparer.Ordinal).Select(b => b.Value)];
+    }
+
+    public static IReadOnlyList<float[]> Normal(IReadOnlyDictionary<string, FeatureBaseline> baseline, int count)
+    {
+        var features = Ordered(baseline);
         var random = new Random(Seed);
-        return [.. Enumerable.Range(0, count).Select(_ => baseline.Values.Select(b => Draw(b, random)).ToArray())];
+        return [.. Enumerable.Range(0, count).Select(_ => features.Select(b => Draw(b, random)).ToArray())];
     }
 
     public static IReadOnlyList<float[]> Anomalous(IReadOnlyDictionary<string, FeatureBaseline> baseline, int count)
     {
-        ArgumentNullException.ThrowIfNull(baseline);
         var random = new Random(Seed + 1);
-        var features = baseline.Values.ToArray();
+        var features = Ordered(baseline);
         var affected = Math.Max(1, features.Length / 3);
         return [.. Enumerable.Range(0, count).Select(_ =>
         {

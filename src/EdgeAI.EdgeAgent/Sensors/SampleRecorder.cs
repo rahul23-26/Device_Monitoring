@@ -27,7 +27,9 @@ public sealed class SampleRecorder(string path, ILogger logger) : IDisposable
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
                 var fresh = !File.Exists(path) || new FileInfo(path).Length == 0;
-                _writer = new StreamWriter(path, append: true, new UTF8Encoding(false)) { AutoFlush = true };
+                // Shared read/write so the file can be copied or trained on while the agent keeps appending.
+                var stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                _writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
                 _columns = [.. sample.Features.Keys];
                 if (fresh)
                 {
