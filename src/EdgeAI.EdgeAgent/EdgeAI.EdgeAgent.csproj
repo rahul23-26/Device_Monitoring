@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EdgeAI.EdgeAgent</RootNamespace>
+    <AssemblyName>edgeai-agent</AssemblyName>
+    <UserSecretsId>edgeai-agent</UserSecretsId>
+    <!-- Native AOT for linux-x64 / linux-arm64 (B-08). Publish: dotnet publish -r linux-x64 -c Release (see infrastructure/docker/edge-agent.Dockerfile). -->
+    <PublishAot>true</PublishAot>
+    <IsAotCompatible>true</IsAotCompatible>
+    <StripSymbols>true</StripSymbols>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <EnableConfigurationBindingGenerator>true</EnableConfigurationBindingGenerator>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CA1031;CA2007;CA1303;CA5359;CA1063</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+    <PackageReference Include="MQTTnet" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\EdgeAI.Shared\EdgeAI.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EdgeAI.EdgeAgent.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="agent.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

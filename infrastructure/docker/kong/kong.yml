@@ -1,0 +1,34 @@
+_format_version: "3.0"
+# Public entry for browsers and API users. Devices use port 7443 of the API, which checks their client certificates itself.
+services:
+  - name: api
+    url: http://api:8080
+    read_timeout: 3600000 # live updates keep a response open
+    routes:
+      - name: api
+        paths: [/api, /openapi, /swagger, /health]
+        strip_path: false
+        preserve_host: true
+        protocols: [https]
+        https_redirect_status_code: 308
+        request_buffering: false
+        response_buffering: false
+    plugins:
+      - name: rate-limiting # coarse limit per address; the API applies finer ones per user and device
+        config: { minute: 3000, policy: local, limit_by: ip, fault_tolerant: true }
+      - name: request-transformer # only a TLS handshake may prove a device identity
+        config: { remove: { headers: [X-Client-Cert] } }
+  - name: console
+    url: http://console:8080
+    routes:
+      - name: console
+        paths: [/]
+        protocols: [https]
+        https_redirect_status_code: 308
+plugins:
+  - name: correlation-id
+    config: { header_name: X-Correlation-Id, generator: uuid, echo_downstream: true }
+  - name: response-transformer
+    config: { add: { headers: ["Strict-Transport-Security: max-age=31536000"] } }
+  - name: prometheus
+    config: { status_code_metrics: true, latency_metrics: true, bandwidth_metrics: true }

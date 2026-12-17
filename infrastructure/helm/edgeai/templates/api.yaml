@@ -1,0 +1,84 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: platform, annotations: { helm.sh/resource-policy: keep } }
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.storageClassName }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources: { requests: { storage: {{ .Values.platform.storage }} } }
+---
+# One instance: rollouts, presence and other background work run in this process.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api, labels: { app.kubernetes.io/name: api, app.kubernetes.io/part-of: edgeai } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app.kubernetes.io/name: api } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: api, app.kubernetes.io/part-of: edgeai }
+      annotations: { prometheus.io/scrape: "true", prometheus.io/port: "9464" }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1654, fsGroup: 1654, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: api
+          image: {{ .Values.images.api }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          env:
+            - { name: Kestrel__Endpoints__Gateway__Url, value: "http://*:8080" }
+            - { name: Kestrel__Endpoints__Metrics__Url, value: "http://*:9464" }
+            - { name: Kestrel__Endpoints__Devices__Url, value: "https://*:7443" }
+            - { name: Kestrel__Endpoints__Devices__ClientCertificateMode, value: AllowCertificate }
+            - { name: Kestrel__Certificates__Default__Path, value: /run/secrets/server.crt }
+            - { name: Kestrel__Certificates__Default__KeyPath, value: /run/secrets/server.key }
+            - { name: Metrics__Port, value: "9464" }
+            - { name: ForwardedHeaders__TrustedNetworks__0, value: {{ .Values.podNetwork | quote }} }
+            - { name: Database__MigrateOnStartup, value: "true" }
+            - { name: Database__SeedOnStartup, value: "true" }
+            - { name: Agent__ApiBaseUrl, value: "https://{{ required "host is required" .Values.host }}:{{ .Values.devices.apiPort }}" }
+            - { name: Agent__MqttHost, value: {{ .Values.host | quote }} }
+            - { name: Agent__MqttPort, value: {{ .Values.devices.mqttPort | quote }} }
+            - { name: Mqtt__Enabled, value: "true" }
+            - { name: Mqtt__Host, value: broker }
+            - { name: Mqtt__Port, value: "1883" }
+            - { name: Mqtt__Tls, value: "false" } # inside the cluster, limited by the network policy
+            - { name: Mqtt__Username, value: edgeai-api }
+            - { name: Storage__Provider, value: FileSystem }
+            - { name: Storage__FileSystem__Root, value: /var/lib/edgeai/storage }
+            - { name: Signing__Local__KeyDirectory, value: /var/lib/edgeai/keys }
+          ports: [{ name: http, containerPort: 8080 }, { name: devices, containerPort: 7443 }, { name: metrics, containerPort: 9464 }]
+          startupProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 20, failureThreshold: 5 }
+          resources: {{ toJson .Values.resources.api }}
+          volumeMounts:
+            - { name: platform, mountPath: /var/lib/edgeai }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      volumes:
+        - { name: platform, persistentVolumeClaim: { claimName: platform } }
+        - name: secrets
+          secret:
+            secretName: {{ .Values.secretName }}
+            items:
+              {{- range list "ConnectionStrings__EdgeAi" "Jwt__SigningKey" "Bootstrap__AdminPassword" "Assistant__ApiKey" "Mqtt__Password" "Ca__Local__CertificatePem" "Ca__Local__PrivateKeyPem" "server.crt" "server.key" }}
+              - { key: {{ . }}, path: {{ . }} }
+              {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: api }
+spec:
+  selector: { app.kubernetes.io/name: api }
+  ports: [{ name: http, port: 8080, targetPort: http }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: api-devices }
+spec:
+  type: {{ .Values.devices.serviceType }}
+  selector: { app.kubernetes.io/name: api }
+  ports: [{ name: https, port: {{ .Values.devices.apiPort }}, targetPort: devices }]

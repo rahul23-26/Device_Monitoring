@@ -1,0 +1,3 @@
+apiVersion: 1
+providers:
+  - { name: EdgeAI, type: file, options: { path: /var/lib/grafana/dashboards } }

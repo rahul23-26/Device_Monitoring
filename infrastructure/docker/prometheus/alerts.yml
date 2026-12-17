@@ -1,0 +1,23 @@
+groups:
+  - name: edgeai
+    rules:
+      - alert: PlatformDown
+        expr: up{job="api"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: The platform API does not answer. }
+      - alert: ServerErrors
+        expr: sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) / sum(rate(http_server_request_duration_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: More than 2% of the API calls fail. }
+      - alert: ManyDevicesOffline
+        expr: edgeai_devices_total > 0 and edgeai_devices_online / edgeai_devices_total < 0.8
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: More than 20% of the devices are offline. }
+      - alert: DevicesUnhealthy
+        expr: edgeai_devices_unhealthy > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: At least one device is unhealthy. }

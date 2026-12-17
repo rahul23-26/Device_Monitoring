@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: broker }
+data:
+  {{- (.Files.Glob "files/*").AsConfig | nindent 2 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: broker, labels: { app.kubernetes.io/name: broker, app.kubernetes.io/part-of: edgeai } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app.kubernetes.io/name: broker } }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: broker, app.kubernetes.io/part-of: edgeai }
+      annotations: { checksum/config: {{ (.Files.Glob "files/*").AsConfig | sha256sum }} }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 1883, runAsGroup: 1883, fsGroup: 1883, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: broker
+          image: {{ .Values.images.broker }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          ports: [{ name: mqtts, containerPort: 8883 }, { name: mqtt, containerPort: 1883 }]
+          readinessProbe: { tcpSocket: { port: mqtt }, periodSeconds: 10 }
+          resources: {{ toJson .Values.resources.small }}
+          volumeMounts:
+            - { name: config, mountPath: /mosquitto/config, readOnly: true }
+            - { name: data, mountPath: /mosquitto/data }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      volumes:
+        - { name: config, configMap: { name: broker } }
+        - { name: data, emptyDir: {} } # sessions only; commands that were not delivered are sent again by the platform
+        - name: secrets
+          secret:
+            secretName: {{ .Values.secretName }}
+            items:
+              {{- range list "Ca__Local__CertificatePem" "server.crt" "server.key" "broker-passwords" }}
+              - { key: {{ . }}, path: {{ . }} }
+              {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata: { name: broker }
+spec:
+  selector: { app.kubernetes.io/name: broker }
+  ports: [{ name: mqtt, port: 1883, targetPort: mqtt }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: broker-devices }
+spec:
+  type: {{ .Values.devices.serviceType }}
+  selector: { app.kubernetes.io/name: broker }
+  ports: [{ name: mqtts, port: {{ .Values.devices.mqttPort }}, targetPort: mqtts }]
+---
+# The unencrypted port is for the API only; devices use the TLS port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: broker }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: broker } }
+  ingress:
+    - ports: [{ port: mqtts }]
+    - ports: [{ port: mqtt }]
+      from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: api } } }]

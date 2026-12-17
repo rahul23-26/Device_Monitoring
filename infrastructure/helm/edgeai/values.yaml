@@ -1,0 +1,42 @@
+# Name under which browsers and devices reach the platform. Must match the certificate in the secret.
+host: ""
+# Secret with the files that infrastructure/docker/setup.sh creates:
+#   kubectl create secret generic edgeai-secrets --from-file=secrets/
+secretName: edgeai-secrets
+
+images:
+  api: edgeai/api:latest
+  console: edgeai/console:latest
+  broker: eclipse-mosquitto:2.0
+  database: postgres:18
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  className: nginx
+  tlsSecretName: edgeai-tls
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600" # live updates keep a response open
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-body-size: 600m # model upload
+
+# Devices connect straight to the API and the broker: both check the client certificate themselves.
+devices:
+  serviceType: LoadBalancer
+  apiPort: 7443
+  mqttPort: 8883
+
+# Network of the pods, so that the API trusts the client address the ingress passes on.
+podNetwork: 10.0.0.0/8
+
+database:
+  enabled: true # false: the connection string in the secret points to an existing PostgreSQL server
+  storage: 20Gi
+platform:
+  storage: 20Gi # packages and signing keys
+storageClassName: ""
+
+resources:
+  api: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1536Mi } }
+  database: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 2Gi } }
+  small: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }

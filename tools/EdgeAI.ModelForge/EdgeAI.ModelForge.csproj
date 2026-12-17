@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EdgeAI.ModelForge</RootNamespace>
+    <Description>Builds small, real ONNX auto-encoder models (and a deliberately faulty variant) for tests and the demo without a Python toolchain.</Description>
+    <NoWarn>$(NoWarn);CA1303</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,27 @@
+{
+  "Agent": {
+    "ApiBaseUrl": "https://localhost:5001",
+    "MqttHost": "localhost",
+    "MqttPort": 8883,
+    "MqttTls": true,
+    "DeviceCode": "",
+    "DeviceName": "",
+    "DeviceClassCode": "GATEWAY_X64",
+    "EnrollmentTokenFile": "/etc/edgeai/enrollment.token",
+    "DataDirectory": "/var/lib/edgeai",
+    "InferenceRuntime": "Onnx",
+    "HttpRuntimeUrl": "http://127.0.0.1:8100",
+    "InferenceThreads": 2,
+    "CaCertificateFile": "",
+    "DangerousAcceptAnyServerCertificate": false,
+    "DownloadRetryCount": 5,
+    "DownloadTimeoutSeconds": 600,
+    "CertificateRenewBeforeDays": 14
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "System.Net.Http": "Warning"
+    }
+  }
+}

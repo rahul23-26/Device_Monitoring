@@ -1,0 +1,78 @@
+# GitLab equivalent of .github/workflows/ci.yml. Needs a runner with Docker; the server job needs a shell runner on the server itself.
+stages: [test, build, scan, deploy]
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "developement-backend"
+
+variables:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  CONSOLE_BRANCH: devlopment-frontend
+
+backend:
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:10.0
+  services: [{ name: "postgres:18", alias: postgres }]
+  variables:
+    POSTGRES_HOST_AUTH_METHOD: trust
+    EDGEAI_TEST_DB: "Host=postgres;Username=postgres;Database=postgres"
+  script:
+    - dotnet build EdgeAI.slnx -c Release
+    - dotnet test EdgeAI.slnx -c Release --no-build
+    - dotnet list EdgeAI.slnx package --vulnerable --include-transitive | tee v.log
+    - "! grep -q 'has the following vulnerable' v.log"
+
+ai-services:
+  stage: test
+  image: python:3.13-slim
+  script:
+    - cd ai-services/anomaly-detection
+    - pip install -q -r requirements.txt
+    - python train.py --epochs 10 --version 1.0.0 && python export_onnx.py --version 1.0.0 && python export_tflite.py --version 1.0.0
+    - export EDGEAI_TEST_TFLITE="$PWD/models/1.0.0/vibration-anomaly-ae-1.0.0.tflite"
+    - cd ../model-inference && python -m venv /tmp/service && . /tmp/service/bin/activate
+    - pip install -q -r requirements.txt pytest httpx onnx && python -m pytest -q
+
+console:
+  stage: test
+  image: node:24
+  script:
+    - '[ -d frontend/edge-ai-dashboard ] || { git fetch --depth 1 origin "$CONSOLE_BRANCH" && git checkout FETCH_HEAD -- frontend; }'
+    - cd frontend/edge-ai-dashboard && npm ci --no-audit --no-fund
+    - npx ng test --watch=false && npx ng build
+    - npm audit --omit=dev --audit-level=high
+
+.docker:
+  image: docker:28
+  services: [docker:28-dind]
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+images:
+  extends: .docker
+  stage: build
+  script:
+    - apk add --no-cache git
+    - '[ -d frontend/edge-ai-dashboard ] || { git fetch --depth 1 origin "$CONSOLE_BRANCH" && git checkout FETCH_HEAD -- frontend; }'
+    - docker build -f infrastructure/docker/api.Dockerfile -t "$CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA" .
+    - docker build -f infrastructure/docker/edge-agent.Dockerfile -t "$CI_REGISTRY_IMAGE/agent:$CI_COMMIT_SHORT_SHA" .
+    - docker build -t "$CI_REGISTRY_IMAGE/console:$CI_COMMIT_SHORT_SHA" frontend/edge-ai-dashboard
+    - for i in api agent console; do docker push "$CI_REGISTRY_IMAGE/$i:$CI_COMMIT_SHORT_SHA"; done
+
+scan:
+  extends: .docker
+  stage: scan
+  script:
+    - for i in api agent console; do docker run --rm -v "$HOME/.docker:/root/.docker:ro" aquasec/trivy:latest image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 "$CI_REGISTRY_IMAGE/$i:$CI_COMMIT_SHORT_SHA"; done
+    - docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:latest fs --quiet --scanners secret --exit-code 1 /repo
+
+server:
+  stage: deploy
+  tags: [edgeai-server]
+  environment: production
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  script:
+    - '[ -d frontend/edge-ai-dashboard ] || { git fetch --depth 1 origin "$CONSOLE_BRANCH" && git checkout FETCH_HEAD -- frontend; }'
+    - ./infrastructure/docker/update.sh /opt/edgeai

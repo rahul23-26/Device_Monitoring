@@ -1,0 +1,4 @@
+# %u is the device code from the certificate: a device reads its own commands and reports only about itself.
+pattern read edgeai/devices/%u/commands
+pattern write edgeai/devices/%u/status
+pattern write edgeai/devices/%u/deployments/#
