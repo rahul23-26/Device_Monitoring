@@ -176,6 +176,6 @@ jobs:
           kubectl -n edgeai get pods --no-headers | note notice
           kubectl -n edgeai port-forward svc/api 18080:8080 >/dev/null & kubectl -n edgeai port-forward svc/api-devices 17443:7443 >/dev/null & sleep 4
           [ "$(curl -sS http://127.0.0.1:18080/health/ready)" = Healthy ]
-          code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d "{\"username\":\"admin\",\"password\":\"$(cat infrastructure/docker/secrets/Bootstrap__AdminPassword)\"}" http://127.0.0.1:18080/api/auth/login)
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'X-Forwarded-Proto: https' -H 'Content-Type: application/json' -d "{\"username\":\"admin\",\"password\":\"$(cat infrastructure/docker/secrets/Bootstrap__AdminPassword)\"}" http://127.0.0.1:18080/api/auth/login)
           agent=$(curl -sS -o /dev/null -w '%{http_code}' --cacert infrastructure/docker/secrets/platform-ca.crt --resolve edgeai.test:17443:127.0.0.1 'https://edgeai.test:17443/api/agent/commands?wait=0')
           echo "::notice::Kubernetes: sign-in $code, device entry without certificate $agent"; [ "$code" = 200 ] && [ "$agent" = 401 ]

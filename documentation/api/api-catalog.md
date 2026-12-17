@@ -183,7 +183,7 @@ Functions marked with a flag answer 404 while the flag is off.
 | GET | `/api/reviews`, `/api/reviews/quality` | telemetry.read | Anomalies to judge, agreement per version. Flag `anomaly_review` |
 | PUT | `/api/reviews/{id}` | reviews.manage | `Confirmed` or `FalseAlarm` |
 | GET | `/api/models/{id}/evaluations`, `/versions/{vid}/evaluations` | models.read | Model tests. Flag `model_evaluation` |
-| POST | `/api/models/{id}/versions/{vid}/evaluate` | models.manage | Runs the test |
+| POST | `/api/models/{id}/versions/{vid}/evaluate?threshold=` | models.manage | Runs the test; `threshold` (optional, default 1.0) is the anomaly threshold the device will use |
 | GET, POST, PUT, DELETE | `/api/connectors/webhooks`, `/{id}` | system.manage | Connected systems. Flag `webhooks` |
 | GET, POST | `/api/connectors/webhooks/{id}/secret`, `/deliveries`, `/test` | system.manage | Key, sent messages, test message |
 | GET, POST, DELETE | `/api/documents`, `/{id}`, `/{id}/content` | of the record | Files. Flag `documents` |

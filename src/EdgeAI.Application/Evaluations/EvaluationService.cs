@@ -10,6 +10,7 @@ using EdgeAI.Domain.Exceptions;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using EdgeAI.Shared.Manifest;
+using FluentValidation;
 using Microsoft.EntityFrameworkCore;
 
 namespace EdgeAI.Application.Evaluations;
@@ -46,7 +47,8 @@ public sealed record EvaluationDto(Guid Id, Guid ModelVersionId, string Version,
 
 public interface IEvaluationService
 {
-    Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct);
+    /// <summary>Runs the test. anomalyThreshold: the score above which a sample counts as anomalous (the device setting); default 1.0, a trained model's suggested threshold otherwise.</summary>
+    Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct, double? anomalyThreshold = null);
     /// <summary>Newest result of every version of the model, for a side-by-side comparison.</summary>
     Task<IReadOnlyList<EvaluationDto>> CompareAsync(Guid modelId, CancellationToken ct);
     Task<IReadOnlyList<EvaluationDto>> HistoryAsync(Guid modelId, Guid versionId, CancellationToken ct);
@@ -61,7 +63,7 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
     /// <summary>One at a time: an evaluation must not take the processor from device traffic.</summary>
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    public async Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct)
+    public async Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct, double? anomalyThreshold = null)
     {
         var version = await db.ModelVersions.AsNoTracking().SingleOrDefaultAsync(v => v.Id == versionId && v.ModelId == modelId, ct) ?? throw new NotFoundException("ModelVersion", versionId);
         if (version.Format != ModelFormat.Onnx)
@@ -87,7 +89,12 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
                 (double)await config.GetDecimalAsync(SystemConfigKeys.EvaluationMinAuc, 0.90m, ct),
                 (double)await config.GetDecimalAsync(SystemConfigKeys.EvaluationMaxFalseAlarmRate, 0.05m, ct),
                 await config.GetIntAsync(SystemConfigKeys.EvaluationMaxP95LatencyMs, 100, ct));
-            var (dataset, samples, metrics, checks) = await Task.Run(() => Measure(path, version, limits, ct), ct);
+            if (anomalyThreshold is { } t && (!double.IsFinite(t) || t <= 0))
+            {
+                throw new ValidationException([new FluentValidation.Results.ValidationFailure("threshold", "The anomaly threshold must be a positive number.")]);
+            }
+
+            var (dataset, samples, metrics, checks) = await Task.Run(() => Measure(path, version, limits, anomalyThreshold, ct), ct);
             var evaluation = new ModelEvaluation
             {
                 ModelVersionId = version.Id, Dataset = dataset, SampleCount = samples, Passed = checks.All(c => c.Passed),
@@ -117,7 +124,7 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
         return rows.Select(e => ToDto(e, e.ModelVersion.Version)).ToList();
     }
 
-    private (string Dataset, int Samples, EvaluationMetrics Metrics, List<EvaluationCheck> Checks) Measure(string path, ModelVersion version, Limits limits, CancellationToken ct)
+    private (string Dataset, int Samples, EvaluationMetrics Metrics, List<EvaluationCheck> Checks) Measure(string path, ModelVersion version, Limits limits, double? anomalyThreshold, CancellationToken ct)
     {
         var input = SpecParsing.ReadTensorSpecs(version.InputSpec)[0];
         var output = SpecParsing.ReadTensorSpecs(version.OutputSpec)[0];
@@ -140,7 +147,7 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
             var anomalousScores = Score(anomalous);
             latencies.Sort();
             var failed = normal.Count + anomalous.Count - normalScores.Count - anomalousScores.Count;
-            var threshold = AgentConfiguration.Default.AnomalyThreshold;
+            var threshold = anomalyThreshold ?? AgentConfiguration.Default.AnomalyThreshold;
             var p50 = Math.Round(Percentile(latencies, 0.50), 3);
             var p95 = Math.Round(Percentile(latencies, 0.95), 3);
             var checks = new List<EvaluationCheck>

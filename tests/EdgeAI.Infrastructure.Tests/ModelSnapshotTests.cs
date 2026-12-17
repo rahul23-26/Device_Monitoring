@@ -33,6 +33,7 @@ public class ModelSnapshotTests
             "inference_telemetry", "device_telemetry", "model_drift_metrics",
             "notifications", "audit_logs", "system_configurations",
             "organisations", "approval_requests", "anomaly_reviews", "model_evaluations", "webhook_connectors", "webhook_deliveries", "documents",
+            "assistant_requests",
         ];
         foreach (var name in expected)
         {

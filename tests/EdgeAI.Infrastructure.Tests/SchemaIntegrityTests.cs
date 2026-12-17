@@ -27,7 +27,7 @@ public class SchemaIntegrityTests(TestDatabase db)
         await MigrateAndSeedAsync();
         await using var ctx = db.CreateContext();
         Assert.Empty(await ctx.Database.GetPendingMigrationsAsync());
-        Assert.Equal(35, await db.ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name <> '__ef_migrations_history'"));
+        Assert.Equal(36, await db.ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name <> '__ef_migrations_history'"));
     }
 
     [DatabaseFact]

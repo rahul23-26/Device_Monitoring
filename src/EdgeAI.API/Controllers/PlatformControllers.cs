@@ -132,7 +132,7 @@ public sealed class EvaluationsController(IEvaluationService evaluations) : Cont
     [HttpPost("versions/{versionId:guid}/evaluate")]
     [RequirePermission(PermissionCodes.ModelsManage)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
-    public async Task<ActionResult<EvaluationDto>> Run(Guid modelId, Guid versionId, CancellationToken ct) => Ok(await evaluations.RunAsync(modelId, versionId, ct));
+    public async Task<ActionResult<EvaluationDto>> Run(Guid modelId, Guid versionId, [FromQuery] double? threshold, CancellationToken ct) => Ok(await evaluations.RunAsync(modelId, versionId, ct, threshold));
 }
 
 [ApiController]
