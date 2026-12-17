@@ -34,9 +34,14 @@ public class SchemaIntegrityTests(TestDatabase db)
     public async Task Exported_sql_script_is_idempotent_against_migrated_database()
     {
         await MigrateAndSeedAsync();
-        await db.RunSqlFileAsync("database/migrations/0001_initial_schema.sql");
-        await db.RunSqlFileAsync("database/migrations/0001_initial_schema.sql");
-        Assert.Equal(1L, await db.ScalarAsync<long>("SELECT count(*) FROM __ef_migrations_history"));
+        var scripts = Directory.GetFiles(Path.Combine(TestDatabase.RepositoryRoot, "database", "migrations"), "*.sql").Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+        foreach (var script in scripts.Concat(scripts))
+        {
+            await db.RunSqlFileAsync("database/migrations/" + script);
+        }
+
+        // One script per migration, and running them again changes nothing.
+        Assert.Equal((long)scripts.Count, await db.ScalarAsync<long>("SELECT count(*) FROM __ef_migrations_history"));
     }
 
     [DatabaseFact]

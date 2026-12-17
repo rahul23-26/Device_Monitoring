@@ -130,11 +130,11 @@ Device identity comes only from the client certificate: chain to the device CA, 
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| POST | `/api/telemetry/inference` | mTLS:device | Batch of inference windows (max 500) -> `202 {acceptedBatchIds[]}`; duplicates acknowledged, not re-stored |
+| POST | `/api/telemetry/inference` | mTLS:device | Batch of inference windows (max 500) -> `202 {acceptedIds[], stored, duplicates, rejectedIds[]?}` after the commit; duplicates acknowledged, not re-stored; rejected ids can never be stored and are dropped by the agent |
 | POST | `/api/telemetry/device` | mTLS:device | Batch of resource samples |
 | GET | `/api/telemetry/dashboard` | JWT:telemetry.read | KPI block (12 KPIs from spec section 4) with `?range=1h|24h|7d` |
-| GET | `/api/telemetry/stream` | JWT:telemetry.read | SSE for live KPI deltas |
-| GET | `/api/telemetry/devices/{id}` | JWT:telemetry.read | Device time-series: latency, counts, errors, cpu/mem/disk, connectivity, buffered items; `?from&to&bucket=1m` |
+| GET | `/api/telemetry/stream` | JWT:telemetry.read | SSE: the dashboard every 5 s (`?range`, `?access_token` for EventSource) |
+| GET | `/api/telemetry/devices/{id}` | JWT:telemetry.read | Device time-series: latency, counts, errors, cpu/mem/disk, connectivity, buffered items; `?from&to&bucketSeconds` (default: last hour, at most 31 days) |
 | GET | `/api/telemetry/models/{id}` | JWT:telemetry.read | Model (all versions) time-series and per-version comparison |
 | GET | `/api/telemetry/models/{id}/versions/{versionId}` | JWT:telemetry.read | Per-version metrics across fleet |
 | GET | `/api/telemetry/errors` | JWT:telemetry.read | Error analysis: grouped by error type, device, version |

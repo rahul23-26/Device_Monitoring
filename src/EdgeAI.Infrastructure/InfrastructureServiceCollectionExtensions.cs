@@ -2,12 +2,14 @@ using System.Security.Cryptography;
 using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Auth;
+using EdgeAI.Application.Telemetry;
 using EdgeAI.Infrastructure.Audit;
 using EdgeAI.Infrastructure.Messaging;
 using EdgeAI.Infrastructure.Persistence;
 using EdgeAI.Infrastructure.Security;
 using EdgeAI.Infrastructure.Signing;
 using EdgeAI.Infrastructure.Storage;
+using EdgeAI.Infrastructure.Telemetry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,6 +63,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
+        services.AddScoped<ITelemetryStore, TelemetryStore>();
+        services.AddScoped<ITelemetryQueryService, TelemetryQueryService>();
+        services.AddScoped<IDriftQueryService, DriftQueryService>();
 
         // ---- Object storage: FileSystem (dev/tests) or MinIO; chosen at first use so configuration sources added later apply.
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);

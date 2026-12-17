@@ -46,7 +46,11 @@ public class ModelSnapshotTests
     {
         var script = File.ReadAllText(Path.Combine(TestDatabase.RepositoryRoot, "database", "migrations", "0001_initial_schema.sql"));
         Assert.Equal(29, System.Text.RegularExpressions.Regex.Count(script, @"CREATE TABLE")); // 28 + migrations history
-        Assert.DoesNotMatch(@"(?i)(>|<|>=|<=|<>|!=|[^:]=)\s*NULL\b", script);
-        Assert.DoesNotContain("$1", script, StringComparison.Ordinal);
+        foreach (var file in Directory.GetFiles(Path.Combine(TestDatabase.RepositoryRoot, "database"), "*.sql", SearchOption.AllDirectories))
+        {
+            var sql = File.ReadAllText(file);
+            Assert.DoesNotMatch(@"(?i)(>|<|>=|<=|<>|!=|[^:]=)\s*NULL\b", sql);
+            Assert.DoesNotMatch(@"\$[0-9]", sql);
+        }
     }
 }

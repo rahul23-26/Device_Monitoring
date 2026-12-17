@@ -92,13 +92,12 @@ public sealed class TelemetryUploader(PlatformApiClient api, SqliteBuffer buffer
 
             buffer.MarkAttempt(windows.Select(w => w.BatchId));
             var ack = await api.UploadInferenceAsync(new InferenceTelemetryBatch(windows), Guid.CreateVersion7(), ct);
-            buffer.Remove(ack.AcceptedIds);
+            var settled = Settle(ack);
             LastSuccessfulUpload = DateTimeOffset.UtcNow;
             logger.LogInformation("Uploaded {Count} window(s): {Stored} stored, {Duplicates} duplicate(s); {Remaining} left", windows.Count, ack.Stored, ack.Duplicates, buffer.Count(BufferKind.InferenceWindow));
-            if (ack.AcceptedIds.Count < windows.Count)
+            if (settled < windows.Count)
             {
-                var rejected = windows.Select(w => w.BatchId).Except(ack.AcceptedIds).ToList();
-                logger.LogWarning("{Count} window(s) were not accepted and will be retried", rejected.Count);
+                logger.LogWarning("{Count} window(s) were not accepted and will be retried", windows.Count - settled);
                 return;
             }
         }
@@ -127,13 +126,26 @@ public sealed class TelemetryUploader(PlatformApiClient api, SqliteBuffer buffer
             }
 
             var ack = await api.UploadDeviceSamplesAsync(new DeviceTelemetryBatch(samples), Guid.CreateVersion7(), ct);
-            buffer.Remove(ack.AcceptedIds);
+            var settled = Settle(ack);
             LastSuccessfulUpload = DateTimeOffset.UtcNow;
-            if (ack.AcceptedIds.Count < samples.Count)
+            if (settled < samples.Count)
             {
                 return;
             }
         }
+    }
+
+    /// <summary>Removes stored items and items the platform will never accept; returns how many are done.</summary>
+    private int Settle(TelemetryAck ack)
+    {
+        buffer.Remove(ack.AcceptedIds);
+        if (ack.RejectedIds is { Count: > 0 } rejected)
+        {
+            logger.LogWarning("Platform rejected {Count} invalid item(s); dropped", rejected.Count);
+            buffer.Remove(rejected);
+        }
+
+        return ack.AcceptedIds.Count + (ack.RejectedIds?.Count ?? 0);
     }
 
     private async Task UploadProgressAsync(CancellationToken ct)

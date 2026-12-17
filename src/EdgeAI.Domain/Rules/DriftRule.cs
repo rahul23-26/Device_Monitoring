@@ -8,12 +8,8 @@ public static class DriftRule
     public const float WarningPsi = 0.10f;
     public const float CriticalPsi = 0.25f;
 
-    public static DriftLevel Classify(float psi) => psi switch
-    {
-        >= CriticalPsi => DriftLevel.Critical,
-        >= WarningPsi => DriftLevel.Warning,
-        _ => DriftLevel.None,
-    };
+    public static DriftLevel Classify(float psi, float warning = WarningPsi, float critical = CriticalPsi) =>
+        psi >= critical ? DriftLevel.Critical : psi >= warning ? DriftLevel.Warning : DriftLevel.None;
 
     /// <summary>
     /// PSI = Σ (observed% - baseline%) · ln(observed% / baseline%) over histogram bins, with a small epsilon so empty bins do not explode.

@@ -8,7 +8,7 @@
 ## Apply manually
 
 ```
-psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_STOP=1 -f database/migrations/0001_initial_schema.sql
+for f in database/migrations/*.sql; do psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_STOP=1 -f "$f"; done
 for f in database/seed-data/0*.sql; do psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_STOP=1 -f "$f"; done
 ```
 
@@ -16,7 +16,7 @@ for f in database/seed-data/0*.sql; do psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_
 
 ```
 dotnet ef migrations add <Name> -p src/EdgeAI.Infrastructure -o Persistence/Migrations
-dotnet ef migrations script --idempotent -p src/EdgeAI.Infrastructure -o database/migrations/000N_<name>.sql
+dotnet ef migrations script <PreviousMigration> <Name> --idempotent -p src/EdgeAI.Infrastructure -o database/migrations/000N_<name>.sql
 ```
 
 Every script is checked before commit for bare `NULL` comparisons and `$n` placeholders (DBeaver parameter

@@ -74,6 +74,8 @@ public static class SystemConfigKeys
     public const string DriftPsiWarning = "drift.psi_warning";
     public const string DriftPsiCritical = "drift.psi_critical";
     public const string DriftEvaluationIntervalSeconds = "drift.evaluation_interval_seconds";
+    public const string DriftWindowMinutes = "drift.window_minutes";
+    public const string DriftMinSamples = "drift.min_samples";
     public const string UploadMaxModelSizeMb = "upload.max_model_size_mb";
     public const string UploadAllowedExtensions = "upload.allowed_extensions";
     public const string PackageDownloadUrlTtlSeconds = "package.download_url_ttl_seconds";

@@ -8,6 +8,7 @@ using EdgeAI.API.Workers;
 using EdgeAI.Application;
 using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Auth;
+using EdgeAI.Application.Telemetry;
 using EdgeAI.Infrastructure;
 using EdgeAI.Infrastructure.Bootstrap;
 using EdgeAI.Infrastructure.Persistence;
@@ -23,6 +24,7 @@ using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using OpenTelemetry.Metrics;
 using Scalar.AspNetCore;
 using Serilog;
 using Serilog.Formatting.Compact;
@@ -121,7 +123,7 @@ builder.Services.AddRateLimiter(o =>
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:EnrollmentPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetSlidingWindowLimiter(
-        ctx.User.FindFirst(ClaimNames.Subject)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        ctx.User.FindFirst(ClaimNames.Subject)?.Value ?? ctx.Connection.ClientCertificate?.Thumbprint ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new SlidingWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:GlobalPerMinute", 600), Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6, QueueLimit = 0 }));
 });
 
@@ -163,6 +165,14 @@ builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = Fo
 // ---- Background workers
 builder.Services.AddHostedService<PresenceMonitor>();
 builder.Services.AddHostedService<RolloutWorker>();
+builder.Services.AddHostedService<MonitoringWorker>();
+
+// ---- Metrics for Prometheus: HTTP, runtime and fleet/inference figures
+builder.Services.AddOpenTelemetry().WithMetrics(m => m
+    .AddAspNetCoreInstrumentation()
+    .AddRuntimeInstrumentation()
+    .AddMeter(PlatformMetrics.MeterName)
+    .AddPrometheusExporter());
 
 var app = builder.Build();
 
@@ -180,12 +190,20 @@ if (!app.Environment.IsDevelopment())
 
 app.UseSerilogRequestLogging();
 app.UseCors();
-app.UseRateLimiter();
 app.UseMiddleware<ForwardedClientCertificateMiddleware>();
 app.UseAuthentication();
+// After authentication, so each user and each device certificate has its own allowance even behind one shared address.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();
+// Scraped from the internal network. Metrics:Port limits it to a separate listener; the gateway never routes /metrics.
+var metrics = app.MapPrometheusScrapingEndpoint("/metrics").AllowAnonymous().DisableRateLimiting();
+if (app.Configuration.GetValue<int?>("Metrics:Port") is { } metricsPort)
+{
+    metrics.RequireHost($"*:{metricsPort}");
+}
+
 app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
 app.MapScalarApiReference("/swagger", o => o.WithTitle("EdgeAI API")).AllowAnonymous();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();

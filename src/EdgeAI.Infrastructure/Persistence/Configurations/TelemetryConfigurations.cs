@@ -24,6 +24,7 @@ internal sealed class InferenceTelemetryConfiguration : IEntityTypeConfiguration
         b.HasIndex(x => new { x.DeviceId, x.WindowStart }).IsDescending(false, true);
         b.HasIndex(x => new { x.ModelVersionId, x.WindowStart }).IsDescending(false, true);
         b.HasIndex(x => x.WindowStart).HasMethod("brin").HasDatabaseName("brin_inference_telemetry_window_start");
+        b.HasIndex(x => x.ReceivedAt).HasMethod("brin").HasDatabaseName("brin_inference_telemetry_received_at");
     }
 }
 
@@ -38,7 +39,9 @@ internal sealed class DeviceTelemetryConfiguration : IEntityTypeConfiguration<De
         b.Property(x => x.ReceivedAt).HasDefaultValueSql(ConfigurationExtensions.Now);
         b.HasOne(x => x.Device).WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.ModelVersion).WithMany().HasForeignKey(x => x.ModelVersionId).OnDelete(DeleteBehavior.SetNull);
-        b.HasIndex(x => new { x.DeviceId, x.CollectedAt }).IsDescending(false, true);
+        // Idempotent ingestion: a device never takes two samples at the same instant.
+        b.HasIndex(x => new { x.DeviceId, x.CollectedAt }).IsDescending(false, true).IsUnique();
+        b.HasIndex(x => x.ReceivedAt).HasMethod("brin").HasDatabaseName("brin_device_telemetry_received_at");
         b.HasIndex(x => x.CollectedAt).HasMethod("brin").HasDatabaseName("brin_device_telemetry_collected_at");
     }
 }

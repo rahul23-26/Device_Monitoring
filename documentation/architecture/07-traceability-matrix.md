@@ -80,18 +80,18 @@ execution report.
 
 | Req | Requirement | Component | Planned implementation | Planned test | Status |
 |-----|-------------|-----------|------------------------|--------------|--------|
-| M5-01 | Latency, counts, success/failure | `inference_telemetry` | `Application/Telemetry/TelemetryIngestService.cs` | `IngestionTests.Batch_Idempotent` | Planned |
-| M5-02 | CPU/memory/disk | `device_telemetry` | same | `IngestionTests.Device_Samples` | Planned |
-| M5-03 | Connectivity | presence + telemetry gaps | `DashboardQueryService.Connectivity` | `DashboardQueryTests` | Planned |
-| M5-04 | Model execution errors | `error_samples` jsonb, `/telemetry/errors` | `DashboardQueryService.Errors` | `ErrorAnalysisTests` | Planned |
-| M5-05 | Model version info | `model_version_id` on every row | schema | `IngestionTests` | Planned |
-| M5-06 | Input drift indicators | DriftAnalysisService (PSI, z) | `BackgroundServices/Drift/DriftAnalysisService.cs` | `DriftTests.Psi_Raises_Warning_On_Shift`, `Psi_Zero_For_Same_Distribution` | Planned |
-| M5-07 | Real-time monitoring | SSE streams, Valkey KPI cache | `API/Controllers/TelemetryController.Stream` | `SseTests` | Planned |
-| M5-08 | Device-wise metrics | `/telemetry/devices/{id}` | `DashboardQueryService.Device` | `DashboardQueryTests.Device` | Planned |
-| M5-09 | Model-wise metrics | `/telemetry/models/{id}` | `DashboardQueryService.Model` | `DashboardQueryTests.Model` | Planned |
-| M5-10 | Historical trends | bucketed queries | same | same | Planned |
-| M5-11 | Error analysis | `/telemetry/errors` | same | `ErrorAnalysisTests` | Planned |
-| M5-12 | Health alerts | AlertDispatcherService -> notifications | `BackgroundServices/Notifications/AlertDispatcherService.cs` | `AlertTests` | Planned |
+| M5-01 | Latency, counts, success/failure | `inference_telemetry`, `POST /api/telemetry/inference` | `Application/Telemetry/TelemetryIngestService.cs` | `TelemetryApiTests.Batches_are_stored_once_and_invalid_windows_are_rejected_without_blocking_the_rest` | Verified (Phase 8) |
+| M5-02 | CPU/memory/disk | `device_telemetry`, `POST /api/telemetry/device` | `Application/Telemetry/TelemetryIngestService.cs` | `TelemetryApiTests.Buffered_samples_arrive_later_and_the_delay_is_visible` | Verified (Phase 8) |
+| M5-03 | Connectivity | Presence, upload delay and buffered items per bucket | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Buffered_samples_arrive_later_and_the_delay_is_visible`, `TelemetryApiTests.Device_health_follows_telemetry_and_alerts_on_change_only` | Verified (Phase 8) |
+| M5-04 | Model execution errors | `error_samples`, `/telemetry/errors` | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified (Phase 8) |
+| M5-05 | Model version info | `model_version_id` on every window | `Application/Telemetry/TelemetryIngestService.cs` | `TelemetryApiTests.Batches_are_stored_once_and_invalid_windows_are_rejected_without_blocking_the_rest` | Verified (Phase 8) |
+| M5-06 | Input drift indicators | PSI and mean shift per input, fleet and device | `Application/Telemetry/MonitoringService.cs` | `TelemetryApiTests.Shifted_input_raises_drift_once_and_clears_when_the_input_returns_to_normal` | Verified (Phase 8) |
+| M5-07 | Real-time monitoring | Server-sent events on `/telemetry/stream` | `API/Controllers/TelemetryController.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified (Phase 8) |
+| M5-08 | Device-wise metrics | `/telemetry/devices/{id}` | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Buffered_samples_arrive_later_and_the_delay_is_visible` | Verified (Phase 8) |
+| M5-09 | Model-wise metrics | `/telemetry/models/{id}` with version comparison | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified (Phase 8) |
+| M5-10 | Historical trends | Time-bucketed series | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Batches_are_stored_once_and_invalid_windows_are_rejected_without_blocking_the_rest`, `TelemetryApiTests.Buffered_samples_arrive_later_and_the_delay_is_visible` | Verified (Phase 8) |
+| M5-11 | Error analysis | Grouped by code, device and version | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified (Phase 8) |
+| M5-12 | Health alerts | Alerts for health, offline devices and drift | `Application/Telemetry/MonitoringService.cs` | `TelemetryApiTests.Device_health_follows_telemetry_and_alerts_on_change_only`, `TelemetryApiTests.Shifted_input_raises_drift_once_and_clears_when_the_input_returns_to_normal` | Verified (Phase 8) |
 | M5-13 | All metrics in central console | Angular telemetry screens | `frontend/.../features/telemetry` | Angular unit + e2e | Planned |
 
 ## Console (section 4), security (8), performance (9), demo (10), tests (11), docs (12)
@@ -99,7 +99,7 @@ execution report.
 | Req | Requirement | Implementation | Test / evidence | Status |
 |-----|-------------|----------------|-----------------|--------|
 | UI-01..17 | 17 screens | `frontend/edge-ai-dashboard/src/app/features/*` | Angular unit tests, demo guide | Planned |
-| UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard` + dashboard feature | `DashboardQueryTests.All_Twelve_Kpis` | Planned |
+| UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard`, `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified on the server (Phase 8); screen in Phase 9 |
 | SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Verified (Phase 3) |
 | SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthApiTests.Viewer_*`, `ModelsApiTests.Model_endpoints_require_permissions` | Verified (Phase 3/4) |
 | SEC-03 | Secure device auth / mTLS | see M3-02, M3-10; device certificates open no console endpoint, user tokens open no agent endpoint | `DevicesApiTests.Device_certificate_authenticates_agent_endpoints_and_nothing_else` | Verified (Phase 6, forwarded-header path); TLS handshake path Planned (Phase 11) |

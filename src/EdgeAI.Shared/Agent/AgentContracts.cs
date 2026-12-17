@@ -163,8 +163,8 @@ public sealed record InferenceTelemetryBatch(IReadOnlyList<InferenceWindow> Wind
 
 public sealed record DeviceTelemetryBatch(IReadOnlyList<DeviceSample> Samples);
 
-/// <summary>202 response: every id the server now holds (new or already stored).</summary>
-public sealed record TelemetryAck(IReadOnlyList<Guid> AcceptedIds, int Stored, int Duplicates);
+/// <summary>202 response: every id the server now holds (new or already stored), and ids it will never accept (the agent drops them).</summary>
+public sealed record TelemetryAck(IReadOnlyList<Guid> AcceptedIds, int Stored, int Duplicates, IReadOnlyList<Guid>? RejectedIds = null);
 
 /// <summary>Sensor stream sample (MQTT sensors/{deviceId}/stream or the simulator).</summary>
 public sealed record SensorSample(DateTimeOffset Ts, IReadOnlyDictionary<string, double> Features);

@@ -122,7 +122,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<bool>("AutoRollback")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("auto_rollback");
@@ -132,7 +131,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("canary_passed_at");
 
                     b.Property<int>("CanaryPercent")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(10)
                         .HasColumnName("canary_percent");
@@ -166,26 +164,22 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("failure_reason");
 
                     b.Property<int>("HealthWindowSeconds")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(60)
                         .HasColumnName("health_window_seconds");
 
                     b.Property<decimal>("MaxErrorRate")
-                        .ValueGeneratedOnAdd()
                         .HasPrecision(5, 4)
                         .HasColumnType("numeric(5,4)")
                         .HasDefaultValue(0.05m)
                         .HasColumnName("max_error_rate");
 
                     b.Property<int>("MaxP95LatencyMs")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(500)
                         .HasColumnName("max_p95_latency_ms");
 
                     b.Property<int>("MinInferenceSamples")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(20)
                         .HasColumnName("min_inference_samples");
@@ -201,7 +195,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("name");
 
                     b.Property<int>("OfflineGraceMinutes")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(30)
                         .HasColumnName("offline_grace_minutes");
@@ -222,7 +215,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Draft")
@@ -353,7 +345,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     b.Property<int>("AttemptCount")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("attempt_count");
@@ -401,7 +392,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Pending")
@@ -482,7 +472,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Health")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Unknown")
@@ -521,7 +510,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Offline")
@@ -602,7 +590,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Active")
@@ -676,7 +663,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("supported_formats");
 
                     b.Property<bool>("SupportsLocalPythonRuntime")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("supports_local_python_runtime");
@@ -933,7 +919,13 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                     b.HasIndex("ModelVersionId")
                         .HasDatabaseName("ix_device_telemetry_model_version_id");
 
+                    b.HasIndex("ReceivedAt")
+                        .HasDatabaseName("brin_device_telemetry_received_at");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("ReceivedAt"), "brin");
+
                     b.HasIndex("DeviceId", "CollectedAt")
+                        .IsUnique()
                         .IsDescending(false, true)
                         .HasDatabaseName("ix_device_telemetry_device_id_collected_at");
 
@@ -1030,6 +1022,11 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_inference_telemetry");
 
+                    b.HasIndex("ReceivedAt")
+                        .HasDatabaseName("brin_inference_telemetry_received_at");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("ReceivedAt"), "brin");
+
                     b.HasIndex("WindowStart")
                         .HasDatabaseName("brin_inference_telemetry_window_start");
 
@@ -1079,7 +1076,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Active")
@@ -1226,7 +1222,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("created_by");
 
                     b.Property<bool>("IsCurrent")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_current");
@@ -1321,7 +1316,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("VerificationStatus")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Pending")
@@ -1423,7 +1417,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Uploaded")
@@ -1482,7 +1475,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("entity_type");
 
                     b.Property<bool>("IsRead")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_read");
@@ -1619,7 +1611,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("description");
 
                     b.Property<bool>("IsSystem")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_system");
@@ -1678,19 +1669,16 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("detected_at");
 
                     b.Property<int>("DevicesFailed")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("devices_failed");
 
                     b.Property<int>("DevicesRolledBack")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("devices_rolled_back");
 
                     b.Property<int>("DevicesTotal")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("devices_total");
@@ -1713,7 +1701,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("InProgress")
@@ -1770,7 +1757,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("description");
 
                     b.Property<bool>("IsSecretReference")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(false)
                         .HasColumnName("is_secret_reference");
@@ -1825,7 +1811,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("email");
 
                     b.Property<int>("FailedLoginCount")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("failed_login_count");
@@ -1837,7 +1822,6 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnName("full_name");
 
                     b.Property<bool>("IsActive")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");

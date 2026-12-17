@@ -16,6 +16,8 @@ INSERT INTO system_configurations (key, value, value_type, description, is_secre
   ('drift.psi_warning',                   '0.10', 'Decimal', 'PSI at or above this level raises a Warning.', false),
   ('drift.psi_critical',                  '0.25', 'Decimal', 'PSI at or above this level raises a Critical alert.', false),
   ('drift.evaluation_interval_seconds',   '60',   'Integer', 'How often drift metrics are recomputed.', false),
+  ('drift.window_minutes',                '10',   'Integer', 'Period of recent input data compared with the model baseline.', false),
+  ('drift.min_samples',                   '200',  'Integer', 'Minimum samples per feature before drift is judged.', false),
   ('upload.max_model_size_mb',            '512',  'Integer', 'Maximum model file size accepted by the upload endpoint.', false),
   ('upload.allowed_extensions',           '["onnx","tflite"]', 'Json', 'Accepted model file extensions.', false),
   ('package.download_url_ttl_seconds',    '300',  'Integer', 'Lifetime of presigned package download URLs handed to agents.', false),

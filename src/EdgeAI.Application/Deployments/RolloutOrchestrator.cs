@@ -694,7 +694,7 @@ public sealed class RolloutOrchestrator(
         var since = campaign.CanaryStartedAt ?? campaign.StartedAt ?? now;
         var deviceIds = canary.Select(t => t.DeviceId).ToList();
         var telemetry = await db.InferenceTelemetry.AsNoTracking()
-            .Where(t => t.ModelVersionId == campaign.ModelVersionId && deviceIds.Contains(t.DeviceId) && t.WindowEnd >= since)
+            .Where(t => t.ModelVersionId == campaign.ModelVersionId && deviceIds.Contains(t.DeviceId) && t.ReceivedAt >= since) // server time: device clocks may be wrong
             .GroupBy(_ => 1)
             .Select(g => new { Inferences = g.Sum(t => t.InferenceCount), Failures = g.Sum(t => t.FailureCount), P95 = g.Max(t => t.LatencyP95Ms) })
             .SingleOrDefaultAsync(ct);

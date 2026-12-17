@@ -5,6 +5,7 @@ using EdgeAI.Application.Devices;
 using EdgeAI.Application.Models;
 using EdgeAI.Application.Notifications;
 using EdgeAI.Application.SystemConfig;
+using EdgeAI.Application.Telemetry;
 using EdgeAI.Application.Users;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -43,6 +44,8 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IRollbackQueryService, RollbackQueryService>();
         services.AddScoped<IRolloutOrchestrator, RolloutOrchestrator>();
         services.AddSingleton<ICampaignEventBus, CampaignEventBus>();
+        services.AddScoped<ITelemetryIngestService, TelemetryIngestService>();
+        services.AddScoped<IMonitoringService, MonitoringService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
         services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());

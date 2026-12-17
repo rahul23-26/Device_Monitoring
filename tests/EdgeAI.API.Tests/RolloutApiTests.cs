@@ -358,9 +358,11 @@ public sealed class RolloutApiTests(TestDatabase db) : IDisposable
             using var scope = _factory.Services.CreateScope();
             var ctx = scope.ServiceProvider.GetRequiredService<EdgeAI.Infrastructure.Persistence.EdgeAiDbContext>();
             var deviceId = await ctx.DeploymentTargets.Where(t => t.CampaignId == campaignId && t.Status == TargetStatus.Healthy).Select(t => t.DeviceId).FirstAsync();
-            var now = DateTimeOffset.UtcNow;
-            ctx.InferenceTelemetry.Add(new InferenceTelemetry { DeviceId = deviceId, ModelVersionId = versionId, BatchId = Guid.CreateVersion7(), WindowStart = now.AddSeconds(-1), WindowEnd = now, InferenceCount = count, SuccessCount = count - failures, FailureCount = failures, LatencyP95Ms = p95, ReceivedAt = now });
-            await ctx.SaveChangesAsync();
+            // The device clock is an hour slow: canary health must still count what arrives now.
+            var window = TelemetryApiTests.Window(versionId, DateTimeOffset.UtcNow.AddHours(-1), count - failures, failures) with { LatencyP95Ms = p95 };
+            using var client = Client(deviceId);
+            var response = await client.PostAsJsonAsync("/api/telemetry/inference", new InferenceTelemetryBatch([window]), ApiFactory.Json);
+            Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
         }
 
         private async Task ReportAsync(Guid deviceId, DeploymentProgress progress)

@@ -112,4 +112,31 @@ public sealed class BufferTests : IDisposable
         Assert.Equal(windows.Select(w => w.BatchId), received); // oldest first, no duplicates
         Assert.Equal(3, handler.Calls - 1); // 200 + 200 + 50 after the failed attempt
     }
+
+    [Fact]
+    public async Task Windows_the_platform_can_never_store_are_dropped_and_do_not_block_the_queue()
+    {
+        using var buffer = new SqliteBuffer(Path.Combine(_kit.Root, "rejected.db"), 16);
+        var windows = Enumerable.Range(0, 210).Select(Window).ToList();
+        foreach (var w in windows)
+        {
+            buffer.Enqueue(BufferKind.InferenceWindow, w.BatchId, JsonSerializer.SerializeToUtf8Bytes(w, AgentJsonContext.Default.InferenceWindow));
+        }
+
+        var stored = 0;
+        var handler = new FakeHttpHandler((request, _) =>
+        {
+            var ids = JsonSerializer.Deserialize(request.Content!.ReadAsStream(), AgentJsonContext.Default.InferenceTelemetryBatch)!.Windows.Select(w => w.BatchId).ToList();
+            var bad = ids.Where(id => id == windows[0].BatchId).ToList();
+            stored += ids.Count - bad.Count;
+            var ack = new TelemetryAck(ids.Except(bad).ToList(), ids.Count - bad.Count, 0, bad.Count == 0 ? null : bad);
+            return new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(ack, AgentJsonContext.Default.TelemetryAck)) };
+        });
+        using var api = new PlatformApiClient(_kit.OptionsWrapper, new CertificateStore(_kit.OptionsWrapper, NullLogger<CertificateStore>.Instance), NullLogger<PlatformApiClient>.Instance, handler);
+        var uploader = new TelemetryUploader(api, buffer, new FaultInjection(), _kit.State, NullLogger<TelemetryUploader>.Instance);
+
+        Assert.True(await uploader.DrainOnceAsync(CancellationToken.None));
+        Assert.Equal(0, buffer.Count());
+        Assert.Equal(209, stored);
+    }
 }
