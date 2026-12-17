@@ -13,7 +13,7 @@ public class ModelSnapshotTests
         EdgeAiDbContextOptions.Configure(options, "Host=localhost;Database=unused;Username=u;Password=p");
         using var context = new EdgeAiDbContext(options.Options);
 
-        Assert.False(context.Database.HasPendingModelChanges(), "Run `dotnet ef migrations add` and regenerate database/migrations/*.sql.");
+        Assert.False(context.Database.HasPendingModelChanges(), "Run `dotnet ef migrations add` and export database/08_migrations and run scripts/export-database-scripts.mjs.");
     }
 
     [Fact]
@@ -46,7 +46,7 @@ public class ModelSnapshotTests
     [Fact]
     public void Exported_sql_script_contains_every_table_and_no_dbeaver_null_trap()
     {
-        var script = File.ReadAllText(Path.Combine(TestDatabase.RepositoryRoot, "database", "migrations", "0001_initial_schema.sql"));
+        var script = File.ReadAllText(Path.Combine(TestDatabase.RepositoryRoot, "database", "08_migrations", "0001_initial_schema.sql"));
         Assert.Equal(29, System.Text.RegularExpressions.Regex.Count(script, @"CREATE TABLE")); // 28 + migrations history
         foreach (var file in Directory.GetFiles(Path.Combine(TestDatabase.RepositoryRoot, "database"), "*.sql", SearchOption.AllDirectories))
         {

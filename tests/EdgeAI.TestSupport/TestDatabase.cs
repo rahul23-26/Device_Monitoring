@@ -15,6 +15,7 @@ public sealed class TestDatabase : IAsyncLifetime
     private PostgreSqlContainer? _container;
     private string? _adminConnection;
     private string _databaseName = "edgeai_test_" + Guid.NewGuid().ToString("N")[..8];
+    private readonly List<string> _extraDatabases = [];
 
     public static bool IsAvailable =>
         !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("EDGEAI_TEST_DB")) || DockerProbe.IsAvailable;
@@ -63,6 +64,18 @@ public sealed class TestDatabase : IAsyncLifetime
         ConnectionString = new NpgsqlConnectionStringBuilder(_adminConnection) { Database = _databaseName }.ConnectionString;
     }
 
+    /// <summary>A second, empty database on the same server; removed with the first.</summary>
+    public async Task<string> CreateEmptyDatabaseAsync()
+    {
+        var name = "edgeai_test_" + Guid.NewGuid().ToString("N")[..8];
+        await using var admin = new NpgsqlConnection(_adminConnection);
+        await admin.OpenAsync();
+        await using var create = new NpgsqlCommand($"CREATE DATABASE \"{name}\"", admin);
+        await create.ExecuteNonQueryAsync();
+        _extraDatabases.Add(name);
+        return new NpgsqlConnectionStringBuilder(_adminConnection) { Database = name }.ConnectionString;
+    }
+
     public async Task DisposeAsync()
     {
         if (_adminConnection is null)
@@ -74,8 +87,11 @@ public sealed class TestDatabase : IAsyncLifetime
         await using (var admin = new NpgsqlConnection(_adminConnection))
         {
             await admin.OpenAsync();
-            await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_databaseName}\" WITH (FORCE)", admin);
-            await drop.ExecuteNonQueryAsync();
+            foreach (var name in _extraDatabases.Prepend(_databaseName))
+            {
+                await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{name}\" WITH (FORCE)", admin);
+                await drop.ExecuteNonQueryAsync();
+            }
         }
 
         if (_container is not null)
@@ -91,18 +107,18 @@ public sealed class TestDatabase : IAsyncLifetime
         return new EdgeAiDbContext(options.Options);
     }
 
-    public async Task RunSqlFileAsync(string relativePath)
+    public async Task RunSqlFileAsync(string relativePath, string? connectionString = null)
     {
         var sql = await File.ReadAllTextAsync(Path.Combine(RepositoryRoot, relativePath));
-        await using var conn = new NpgsqlConnection(ConnectionString);
+        await using var conn = new NpgsqlConnection(connectionString ?? ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         await cmd.ExecuteNonQueryAsync();
     }
 
-    public async Task<T?> ScalarAsync<T>(string sql)
+    public async Task<T?> ScalarAsync<T>(string sql, string? connectionString = null)
     {
-        await using var conn = new NpgsqlConnection(ConnectionString);
+        await using var conn = new NpgsqlConnection(connectionString ?? ConnectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(sql, conn);
         var result = await cmd.ExecuteScalarAsync();
