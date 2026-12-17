@@ -56,7 +56,15 @@ public sealed class ResourceSampler(IOptions<AgentOptions> options, AgentState s
             }
         }
 
-        // Non-Linux fallback: this process's CPU share.
+        if (OperatingSystem.IsWindows() && WindowsMetrics.TryReadSystemTimes(out var idleTime, out var kernelTime, out var userTime))
+        {
+            var totalTime = kernelTime + userTime;
+            var previous = _lastCpu;
+            _lastCpu = (idleTime, totalTime);
+            return previous is { } p && totalTime > p.Total ? (float)Math.Round(100.0 * (1.0 - ((double)(idleTime - p.Idle) / (totalTime - p.Total))), 1) : 0f;
+        }
+
+        // Fallback: this process's CPU share.
         var now = Process.GetCurrentProcess().TotalProcessorTime;
         var elapsed = _processCpuClock.Elapsed;
         _processCpuClock.Restart();
@@ -83,6 +91,11 @@ public sealed class ResourceSampler(IOptions<AgentOptions> options, AgentState s
             }
 
             return ((int)(total / 1024), (int)((total - available) / 1024));
+        }
+
+        if (OperatingSystem.IsWindows() && WindowsMetrics.TryReadMemory(out var totalBytes, out var availableBytes))
+        {
+            return ((int)(totalBytes / 1024 / 1024), (int)((totalBytes - availableBytes) / 1024 / 1024));
         }
 
         var info = GC.GetGCMemoryInfo();

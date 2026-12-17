@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Net.NetworkInformation;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using EdgeAI.EdgeAgent.Telemetry;
 using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.Logging;
@@ -15,7 +14,7 @@ namespace EdgeAI.EdgeAgent.Sensors;
 /// so a laptop, a workstation or a gateway becomes a real device whose "normal" can be learned (edgeai-modelforge train)
 /// and whose anomalies (a load spike, a memory leak, a network burst) an auto-encoder scores like any sensor stream.
 /// </summary>
-public sealed partial class SystemSensorSource(int rateHz, string dataDirectory, ILogger logger) : ISensorSource
+public sealed class SystemSensorSource(int rateHz, string dataDirectory, ILogger logger) : ISensorSource
 {
     public static readonly string[] FeatureNames =
     [
@@ -87,7 +86,7 @@ public sealed partial class SystemSensorSource(int rateHz, string dataDirectory,
                     current = (parts[3] + (parts.Length > 4 ? parts[4] : 0), parts[2], parts.Sum());
                 }
             }
-            else if (OperatingSystem.IsWindows() && GetSystemTimes(out var idle, out var kernelTime, out var user))
+            else if (OperatingSystem.IsWindows() && WindowsMetrics.TryReadSystemTimes(out var idle, out var kernelTime, out var user))
             {
                 // kernel time includes idle time
                 current = (idle, kernelTime - idle, kernelTime + user);
@@ -114,22 +113,11 @@ public sealed partial class SystemSensorSource(int rateHz, string dataDirectory,
         return (0, 0);
     }
 
-    private (double UsedPct, double AvailableMb) ReadMemory()
+    private static (double UsedPct, double AvailableMb) ReadMemory()
     {
-        try
+        if (OperatingSystem.IsWindows() && WindowsMetrics.TryReadMemory(out var totalBytes, out var availableBytes))
         {
-            if (OperatingSystem.IsWindows())
-            {
-                var status = new MemoryStatusEx { Length = (uint)Marshal.SizeOf<MemoryStatusEx>() };
-                if (GlobalMemoryStatusEx(ref status) && status.TotalPhys > 0)
-                {
-                    return (Pct(100.0 * (status.TotalPhys - status.AvailPhys) / status.TotalPhys), Math.Round(status.AvailPhys / 1048576.0, 1));
-                }
-            }
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
-        {
-            Warn(ex);
+            return (Pct(100.0 * (totalBytes - availableBytes) / totalBytes), Math.Round(availableBytes / 1048576.0, 1));
         }
 
         var (total, used) = ResourceSampler.ReadMemoryMb();
@@ -233,26 +221,4 @@ public sealed partial class SystemSensorSource(int rateHz, string dataDirectory,
     }
 
     private static double Pct(double value) => Math.Round(Math.Clamp(double.IsFinite(value) ? value : 0, 0, 100), 2);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MemoryStatusEx
-    {
-        public uint Length;
-        public uint MemoryLoad;
-        public ulong TotalPhys;
-        public ulong AvailPhys;
-        public ulong TotalPageFile;
-        public ulong AvailPageFile;
-        public ulong TotalVirtual;
-        public ulong AvailVirtual;
-        public ulong AvailExtendedVirtual;
-    }
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GlobalMemoryStatusEx(ref MemoryStatusEx buffer);
-
-    [LibraryImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
 }
