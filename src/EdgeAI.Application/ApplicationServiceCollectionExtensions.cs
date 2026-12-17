@@ -1,5 +1,6 @@
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Auth;
+using EdgeAI.Application.Models;
 using EdgeAI.Application.Notifications;
 using EdgeAI.Application.SystemConfig;
 using EdgeAI.Application.Users;
@@ -22,6 +23,11 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IAuditQueryService, AuditQueryService>();
         services.AddScoped<ISystemConfigurationService, SystemConfigurationService>();
         services.AddScoped<ISystemConfigReader, CachedSystemConfigReader>();
+        services.AddScoped<IModelService, ModelService>();
+        services.AddScoped<IPackagingService, PackagingService>();
+        services.AddScoped<ISigningService, SigningService>();
+        services.AddScoped<IVerificationService, VerificationService>();
+        services.AddScoped<ISigningKeyService, SigningKeyService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
         services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());

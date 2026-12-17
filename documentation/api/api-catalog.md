@@ -54,12 +54,14 @@ Conventions
 | GET | `/api/models/{id}/versions/{versionId}` | JWT:models.read | Version, package, signature, compatibility |
 | PUT | `/api/models/{id}/versions/{versionId}` | JWT:models.manage | Update specs/compatibility while status <= Verified |
 | POST | `/api/models/{id}/versions/{versionId}/package` | JWT:models.manage | Build manifest + `.edgepkg` |
-| POST | `/api/models/{id}/sign` | JWT:models.sign | body `{versionId}` -> sign current package (Vault Transit) |
+| POST | `/api/models/{id}/sign` | JWT:models.sign | body `{versionId}` -> sign current package manifest (ECDSA P-256/SHA-256, Vault Transit or local key); Packaged -> Signed |
 | POST | `/api/models/{id}/verify` | JWT:models.read | body `{versionId}` -> verify signature + hashes; records result |
 | POST | `/api/models/{id}/versions/{versionId}/release` | JWT:models.manage | Verified -> Released (deployable) |
 | POST | `/api/models/{id}/versions/{versionId}/deprecate` | JWT:models.manage | Released -> Deprecated (no new campaigns) |
+| POST | `/api/models/{id}/versions/{versionId}/revoke` | JWT:models.sign | body `{reason}`; any state after Signed -> Revoked, signatures marked Failed |
 | GET | `/api/models/{id}/versions/{versionId}/manifest` | JWT:models.read | Manifest JSON |
-| GET | `/api/models/{id}/versions/{versionId}/download` | JWT:models.read | Presigned package URL (5 min) |
+| GET | `/api/models/{id}/versions/{versionId}/download` | JWT:models.read | `{url, expiresAt, sha256, sizeBytes, packageId}`: presigned MinIO URL (TTL `package.download_url_ttl_seconds`), or the `download/content` endpoint when storage cannot presign |
+| GET | `/api/models/{id}/versions/{versionId}/download/content` | JWT:models.read | Streams the current `.edgepkg` (application/zip) |
 | GET | `/api/models/{id}/versions/{versionId}/compatibility` | JWT:models.read | Device classes + count of compatible devices per group |
 
 ## 4. Devices and groups (DOM-03)
@@ -155,7 +157,7 @@ Conventions
 | GET | `/api/audit-logs/{id}` | JWT:audit.read | |
 | GET | `/api/system/configurations` | JWT:system.manage | Non-secret settings (presence timeout, retention, canary defaults, thresholds) |
 | PUT | `/api/system/configurations/{key}` | JWT:system.manage | Validated per `value_type`; audited |
-| GET | `/api/system/signing-keys` | JWT:system.manage | Active signing key id and public key (PEM) |
+| GET | `/api/system/signing-keys` | JWT:system.manage | All trusted signing keys (id, public key PEM, active flag, created) |
 | POST | `/api/system/signing-keys/rotate` | JWT:system.manage | Create new key version; old remains valid for verification |
 | GET | `/api/system/ca` | JWT:system.manage | CA chain, issued/revoked counts |
 | GET | `/health/live` | anonymous | Liveness |

@@ -23,6 +23,8 @@
     <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" />
     <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
     <PackageReference Include="VaultSharp" />
+    <PackageReference Include="Minio" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>
     <!-- Seed SQL is embedded so the API can seed at start-up from the single source in database/seed-data. -->

@@ -5,6 +5,8 @@ using EdgeAI.Application.Auth;
 using EdgeAI.Infrastructure.Audit;
 using EdgeAI.Infrastructure.Persistence;
 using EdgeAI.Infrastructure.Security;
+using EdgeAI.Infrastructure.Signing;
+using EdgeAI.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +17,11 @@ namespace EdgeAI.Infrastructure;
 public static class InfrastructureServiceCollectionExtensions
 {
     public const string ConnectionStringName = "EdgeAi";
+
+    private static IPackageSigner ResolveSigner(IServiceProvider sp) =>
+        sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SigningOptions>>().Value.Provider.Equals("VaultTransit", StringComparison.OrdinalIgnoreCase)
+            ? sp.GetRequiredService<VaultTransitSigner>()
+            : sp.GetRequiredService<LocalEcdsaSigner>();
 
     /// <summary>
     /// Registers persistence and security services. Configuration values are resolved lazily (at first use) so
@@ -53,6 +60,22 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddScoped<IAuditWriter, EfAuditWriter>();
+
+        // ---- Object storage: FileSystem (dev/tests) or MinIO; chosen at first use so configuration sources added later apply.
+        services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);
+        services.AddSingleton<FileSystemObjectStorage>();
+        services.AddSingleton<MinioObjectStorage>();
+        services.AddSingleton<IObjectStorage>(sp =>
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<StorageOptions>>().Value.Provider.Equals("Minio", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<MinioObjectStorage>()
+                : sp.GetRequiredService<FileSystemObjectStorage>());
+
+        // ---- Package signing: local ECDSA key (dev/tests) or Vault Transit.
+        services.AddOptions<SigningOptions>().BindConfiguration(SigningOptions.SectionName);
+        services.AddSingleton<LocalEcdsaSigner>();
+        services.AddSingleton<VaultTransitSigner>();
+        services.AddSingleton<IPackageSigner>(sp => ResolveSigner(sp));
+        services.AddSingleton<ITrustedSigningKeys>(sp => (ITrustedSigningKeys)ResolveSigner(sp));
         return services;
     }
 }

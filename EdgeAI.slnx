@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EdgeAI.API.Tests/EdgeAI.API.Tests.csproj" />
+    <Project Path="tests/EdgeAI.Application.Tests/EdgeAI.Application.Tests.csproj" />
     <Project Path="tests/EdgeAI.Domain.Tests/EdgeAI.Domain.Tests.csproj" />
     <Project Path="tests/EdgeAI.Infrastructure.Tests/EdgeAI.Infrastructure.Tests.csproj" />
     <Project Path="tests/EdgeAI.TestSupport/EdgeAI.TestSupport.csproj" />

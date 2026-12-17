@@ -3,16 +3,19 @@ using EdgeAI.Domain.Exceptions;
 
 namespace EdgeAI.Domain.StateMachines;
 
-/// <summary>Uploaded → Packaged → Signed → Verified → Released → Deprecated; Revoked from any state after Signed.</summary>
+/// <summary>
+/// Uploaded → Packaged → Signed → Verified → Released → Deprecated; Revoked from any state after Signed.
+/// A specification change before release returns the version to Uploaded (the package no longer describes it).
+/// </summary>
 public static class ModelVersionLifecycle
 {
     private static readonly IReadOnlyDictionary<ModelVersionStatus, ModelVersionStatus[]> Transitions = new Dictionary<ModelVersionStatus, ModelVersionStatus[]>
     {
         [ModelVersionStatus.Uploaded] = [ModelVersionStatus.Packaged],
         // Re-packaging after a spec change returns to Packaged and invalidates the signature.
-        [ModelVersionStatus.Packaged] = [ModelVersionStatus.Signed, ModelVersionStatus.Packaged],
-        [ModelVersionStatus.Signed] = [ModelVersionStatus.Verified, ModelVersionStatus.Packaged, ModelVersionStatus.Revoked],
-        [ModelVersionStatus.Verified] = [ModelVersionStatus.Released, ModelVersionStatus.Packaged, ModelVersionStatus.Revoked],
+        [ModelVersionStatus.Packaged] = [ModelVersionStatus.Signed, ModelVersionStatus.Packaged, ModelVersionStatus.Uploaded],
+        [ModelVersionStatus.Signed] = [ModelVersionStatus.Verified, ModelVersionStatus.Packaged, ModelVersionStatus.Uploaded, ModelVersionStatus.Revoked],
+        [ModelVersionStatus.Verified] = [ModelVersionStatus.Released, ModelVersionStatus.Packaged, ModelVersionStatus.Uploaded, ModelVersionStatus.Revoked],
         [ModelVersionStatus.Released] = [ModelVersionStatus.Deprecated, ModelVersionStatus.Revoked],
         [ModelVersionStatus.Deprecated] = [ModelVersionStatus.Released, ModelVersionStatus.Revoked],
         [ModelVersionStatus.Revoked] = [],

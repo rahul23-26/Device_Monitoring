@@ -8,16 +8,16 @@ execution report.
 
 | Req | Requirement | Module / component | Planned implementation | Planned test | Status |
 |-----|-------------|--------------------|------------------------|--------------|--------|
-| M1-01 | Upload AI models | ModelVersionService, `POST /api/models/{id}/versions` | `Application/Models/ModelVersionService.cs`, `Infrastructure/Storage/MinioObjectStorage.cs` | `ModelVersionApiTests.Upload_Valid_Onnx_Returns_201` | Planned |
-| M1-02 | ONNX and TFLite support | Upload validator (magic bytes), manifest `format` | `Application/Models/Validators/ModelFileValidator.cs` | `ModelFileValidatorTests.Accepts_Onnx_And_Tflite_Rejects_Other` | Planned |
-| M1-03 | Extract/register metadata | ONNX graph input/output extraction (Python `inspect` endpoint) + manual entry | `ai-services/anomaly-detection/inspect.py`, `ModelVersionService` | `MetadataExtractionTests` | Planned |
-| M1-04 | Input/output specs | `model_versions.input_spec/output_spec` jsonb, validators | `Domain/Entities/ModelVersion.cs` | `ModelVersionValidatorTests.Spec_Shape_Required` | Planned |
-| M1-05 | Compatible device classes | `device_model_compatibility` | `Application/Models/ModelVersionService.SetCompatibility` | `CompatibilityTests` | Planned |
-| M1-06 | Version history | `GET /api/models/{id}/versions`, UK (model_id, version) | `ModelVersionService.ListVersions` | `ModelVersionApiTests.Duplicate_Version_409` | Planned |
-| M1-07 | Package manifests | PackagingService, `EdgeAI.Shared/Manifest` | `Application/Models/PackagingService.cs` | `PackagingTests.Package_Creates_Manifest_With_File_Hashes` | Planned |
-| M1-08 | Digital signing | SigningService, Vault Transit / local ECDSA | `Infrastructure/Security/VaultTransitSigner.cs`, `LocalEcdsaSigner.cs` | `SigningTests.Sign_Produces_Verifiable_Signature`, CI cosign job | Planned |
-| M1-09 | Verify before deployment | VerificationService + CampaignService guard | `Application/Models/VerificationService.cs`, `Deployments/CampaignService.cs` | `SecurityTests.Unverified_Version_Cannot_Be_Deployed`, `Tampered_Package_Fails_Verification` | Planned |
-| M1-10 | Lifecycle status | `ModelVersionLifecycle` state machine | `Domain/StateMachines/ModelVersionLifecycle.cs` | `ModelVersionLifecycleTests` | Planned |
+| M1-01 | Upload AI models | ModelService, `POST /api/models/{id}/versions` | `Application/Models/ModelService.UploadVersionAsync`, `Infrastructure/Storage/FileSystemObjectStorage.cs`, `MinioObjectStorage.cs` | `ModelsApiTests.Full_lifecycle_upload_package_sign_verify_release` | Verified (Phase 4) |
+| M1-02 | ONNX and TFLite support | `ModelFileInspector` (protobuf / TFL3 structure), manifest `format` | `Application/Models/ModelFileInspector.cs` | `ModelFileInspectorTests.*`, `ModelsApiTests.Upload_rejects_wrong_content_wrong_extension_and_duplicates`, `Tflite_version_targets_only_classes_with_a_python_runtime` | Verified (Phase 4) |
+| M1-03 | Extract/register metadata | Manual entry validated on upload (`SpecParsing`); ONNX graph inspection endpoint in the Python service | `Application/Models/ModelDtos.cs`, `ai-services/anomaly-detection/inspect.py` | `SpecParsingTests`, `MetadataExtractionTests` | Implemented (manual) / Planned (Python inspect, Phase 5) |
+| M1-04 | Input/output specs | `model_versions.input_spec/output_spec` jsonb, `SpecParsing` | `Application/Models/ModelDtos.cs` | `SpecParsingTests.Rejects_invalid_tensor_specs` | Verified (Phase 4) |
+| M1-05 | Compatible device classes | `device_model_compatibility`, `GET .../compatibility` | `ModelService.GetCompatibilityAsync`, `Domain/Rules/CompatibilityRule.cs` | `ModelsApiTests.Tflite_version_targets_only_classes_with_a_python_runtime`, `RulesTests` | Verified (Phase 4) |
+| M1-06 | Version history | `GET /api/models/{id}/versions`, UK (model_id, version), checksum dedupe | `ModelService.ListVersionsAsync` | `ModelsApiTests.Upload_rejects_wrong_content_wrong_extension_and_duplicates` | Verified (Phase 4) |
+| M1-07 | Package manifests | PackagingService, `EdgeAI.Shared/Manifest`, `Shared/Packaging/PackageWriter` | `Application/Models/PackagingService.cs` | `PackageSecurityTests.Packaging_is_deterministic`, `ModelsApiTests.Full_lifecycle_*` (manifest hashes, classes, baseline) | Verified (Phase 4) |
+| M1-08 | Digital signing | SigningService, Vault Transit / local ECDSA P-256 | `Infrastructure/Signing/VaultTransitSigner.cs`, `LocalEcdsaSigner.cs`, `Shared/Security/EcdsaP256.cs` | `PackageSecurityTests.Signature_is_der_encoded_ecdsa_over_sha256_as_cosign_expects`, `ModelsApiTests.Key_rotation_keeps_old_packages_verifiable`; `scripts/verify-package-with-cosign.sh` (cosign binary not available on the dev PC, see phase report) | Verified (local signer); Vault Transit implemented, not yet exercised |
+| M1-09 | Verify before deployment | VerificationService (+ CampaignService guard in Phase 7) | `Application/Models/VerificationService.cs`, `Shared/Packaging/PackageVerifier.cs` | `PackageSecurityTests.Tampered_*`, `Unsigned_*`, `Untrusted_*`, `ModelsApiTests.Tampered_package_in_storage_fails_verification_and_blocks_release` | Verified (Phase 4); campaign guard Planned (Phase 7) |
+| M1-10 | Lifecycle status | `ModelVersionLifecycle` state machine | `Domain/StateMachines/ModelVersionLifecycle.cs` | `ModelVersionLifecycleTests`, `ModelsApiTests.Revoked_version_cannot_be_verified_or_released`, `Editing_specs_after_packaging_resets_to_uploaded_and_requires_repackaging` | Verified (Phase 4) |
 
 ## DOM-02 Edge Agent
 
@@ -100,15 +100,15 @@ execution report.
 |-----|-------------|----------------|-----------------|--------|
 | UI-01..17 | 17 screens | `frontend/edge-ai-dashboard/src/app/features/*` | Angular unit tests, demo guide | Planned |
 | UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard` + dashboard feature | `DashboardQueryTests.All_Twelve_Kpis` | Planned |
-| SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Planned |
-| SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthorizationTests.Missing_Permission_403` | Planned |
+| SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Verified (Phase 3) |
+| SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthApiTests.Viewer_*`, `ModelsApiTests.Model_endpoints_require_permissions` | Verified (Phase 3/4) |
 | SEC-03 | Secure device auth / mTLS | see M3-02, M3-10 | `SecurityTests.Mtls_*` | Planned |
-| SEC-04 | Signed packages + SHA-256 | see M1-08, M2-05 | `VerifierTests` | Planned |
-| SEC-05 | Secrets outside source | Vault provider, empty appsettings | Trivy secret scan, repo grep in CI | Planned |
-| SEC-06 | Upload validation | `ModelFileValidator` | `ModelFileValidatorTests` | Planned |
-| SEC-07 | Rate limiting | ASP.NET rate limiter / Kong | `RateLimitTests.Login_429` | Planned |
-| SEC-08 | Audit logging | `IAuditWriter` | `AuditTests` | Planned |
-| SEC-09 | Input validation | FluentValidation | validator tests | Planned |
+| SEC-04 | Signed packages + SHA-256 | see M1-08, M2-05 | `PackageSecurityTests` (platform side); agent side in Phase 5 | Verified (platform) / Planned (agent) |
+| SEC-05 | Secrets outside source | Vault provider, empty appsettings, MinIO/Transit credentials from Vault | Trivy secret scan, repo grep in CI | Implemented; CI scan Planned (Phase 11) |
+| SEC-06 | Upload validation | `ModelFileInspector` + size/extension from system configuration | `ModelFileInspectorTests`, `ModelsApiTests.Upload_rejects_*` | Verified (Phase 4) |
+| SEC-07 | Rate limiting | ASP.NET rate limiter / Kong | `AuthApiTests.Login_rate_limited_429` | Verified (Phase 3) |
+| SEC-08 | Audit logging | `IAuditWriter` | `AuthApiTests` (denied/success audit), model actions audited | Verified (Phase 3) |
+| SEC-09 | Input validation | FluentValidation | `AuthApiTests.Empty_credentials_*`, `SpecParsingTests` | Verified (Phase 3/4) |
 | SEC-10 | HTTPS | Kestrel/Kong TLS | compose config, `SecurityTests.Http_Redirects` | Planned |
 | SEC-11 | No hardcoded credentials | policy + CI scan | CI | Planned |
 | SEC-12 | No unauthorised model execution | agent refuses unverified/unassigned | `VerifierTests`, `InstallerTests.Refuses_Unassigned_Package` | Planned |

@@ -16,6 +16,9 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100) : WebA
     public const string AdminPassword = "Admin-Password-1234";
     public const string SigningKey = "test-signing-key-test-signing-key-test-signing-key";
 
+    /// <summary>Per-factory scratch directory for object storage and signing keys (deleted on dispose).</summary>
+    public string ScratchRoot { get; } = Path.Combine(Path.GetTempPath(), "edgeai-tests", Guid.NewGuid().ToString("N"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -33,8 +36,29 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100) : WebA
                 ["RateLimiting:LoginPerMinute"] = loginPerMinute.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["RateLimiting:GlobalPerMinute"] = "10000",
                 ["Vault:Address"] = "",
+                ["Storage:Provider"] = "FileSystem",
+                ["Storage:FileSystem:Root"] = Path.Combine(ScratchRoot, "storage"),
+                ["Signing:Provider"] = "Local",
+                ["Signing:Local:KeyDirectory"] = Path.Combine(ScratchRoot, "keys"),
+                ["Signing:Local:KeyId"] = "test-signing-v1",
             });
         });
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(ScratchRoot))
+        {
+            try
+            {
+                Directory.Delete(ScratchRoot, recursive: true);
+            }
+            catch (IOException)
+            {
+                // best effort
+            }
+        }
     }
 
     public static async Task<AuthResponse> LoginAsync(HttpClient client, string username = AdminUser, string password = AdminPassword)
