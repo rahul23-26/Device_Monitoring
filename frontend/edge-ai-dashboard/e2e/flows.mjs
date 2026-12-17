@@ -82,8 +82,11 @@ async function publish(file, version) {
 async function deploy(version, result) {
   await page.getByRole('link', { name: 'Deploy', exact: true }).click();
   await page.locator('input[name=name]').fill(`console ${version}`);
-  await page.locator('fieldset .field .check input').first().check();
+  await button('Next').click();
+  await page.locator('fieldset .choice input[type=checkbox]').first().check();
+  await button('Next').click();
   await page.locator('input[name=window]').fill('20');
+  await button('Next').click();
   await button('Check devices').click();
   await button('Ask for approval').click();
   await button('Withdraw request').waitFor();
@@ -179,6 +182,7 @@ for (const next of [String(Number(before) + 1), before]) {
 log('setting changed and restored');
 
 const password = await createUser(`viewer${run}`, 'Console Test Viewer', 'Viewer');
+await page.locator('app-user-menu .trigger').click();
 await button('Sign out').click();
 await page.locator('input[name=username]').waitFor();
 await signIn(`viewer${run}`, password);

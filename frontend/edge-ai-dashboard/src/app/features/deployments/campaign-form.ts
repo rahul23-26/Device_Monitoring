@@ -43,7 +43,7 @@ const PRESETS: Preset[] = [
           <div class="card">
             <app-stepper [steps]="steps" [current]="step()" [locked]="!!draft()" (chosen)="step.set($event)" />
             @if (error()) {<div class="form-error" role="alert">{{ error() }}</div>}
-            <fieldset [disabled]="!!draft()">
+            <fieldset>
               @switch (step()) {
                 @case (0) {
                   <h3>{{ 'Which version goes out?' | tr }}</h3>

@@ -15,7 +15,7 @@ import { Assistant } from '../assistant/assistant';
     <section class="card">
       <div class="card-head">
         <h2>Quality of the versions</h2>
-        @if (manage() && version(); as v) {<button type="button" class="btn" [disabled]="busy()" (click)="run(v)">{{ busy() ? 'Testing…' : 'Test version ' + v.version }}</button>}
+        @if (manage() && version(); as v) {<label class="field inline"><span>Anomaly threshold</span><input type="number" min="0.01" step="0.01" [value]="threshold()" (input)="threshold.set(+$any($event.target).value || 1)" title="Score above which a sample counts as anomalous: the device setting. 1.0 for the demo models; a trained model's suggested value is in its release notes." /></label><button type="button" class="btn" [disabled]="busy()" (click)="run(v)">{{ busy() ? 'Testing…' : 'Test version ' + v.version }}</button>}
       </div>
       @if (results.data(); as list) {
         @if (list.length) {
@@ -50,6 +50,7 @@ export class Evaluations {
   readonly version = input<ModelVersionDto>();
   readonly manage = input(false);
   readonly busy = signal(false);
+  readonly threshold = signal(1);
   readonly chosen = signal<EvaluationDto | null>(null);
   readonly results = new Loader(() => this.api.get<EvaluationDto[]>(`models/${this.modelId()}/evaluations`));
 
@@ -62,7 +63,7 @@ export class Evaluations {
 
   run(v: ModelVersionDto): void {
     this.busy.set(true);
-    this.api.post<EvaluationDto>(`models/${this.modelId()}/versions/${v.id}/evaluate`).subscribe({
+    this.api.post<EvaluationDto>(`models/${this.modelId()}/versions/${v.id}/evaluate?threshold=${this.threshold()}`).subscribe({
       next: (e) => {
         this.busy.set(false);
         this.chosen.set(e);

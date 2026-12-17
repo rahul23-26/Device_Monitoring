@@ -100,6 +100,8 @@ input.ng-invalid.ng-touched, textarea.ng-invalid.ng-touched { border-color: var(
 .field { display: grid; gap: 4px; margin-bottom: 14px; align-content: start; }
 .field > span:first-child { font-weight: 500; font-size: 13px; }
 .field small { color: var(--muted); }
+.field.inline { grid-auto-flow: column; align-items: center; gap: 8px; margin: 0; }
+.field.inline input { width: 90px; }
 .field input:not([type='checkbox'], [type='radio']), .field select, .field textarea { width: 100%; }
 .check { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 18px; }
