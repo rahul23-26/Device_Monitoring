@@ -100,7 +100,11 @@ namespace EdgeAI.DemoRunner
             var good = await EnsureVersionAsync(modelId, "1.0.0", "vibration-anomaly-ae-1.0.0.onnx", ct);
             var better = await EnsureVersionAsync(modelId, "1.1.0", "vibration-anomaly-ae-1.1.0.onnx", ct);
             var faulty = await EnsureVersionAsync(modelId, "1.2.0", "vibration-anomaly-ae-1.2.0-faulty.onnx", ct);
-            Record("1 Package and sign", "Signature verified, version released", $"3 versions of {ModelName} released", true);
+            // The platform runs each model itself on generated data: the faulty version is recognised, and then used on purpose in step 3.
+            var (goodPassed, goodAlarms) = await TestAsync(modelId, better, ct);
+            var (faultyPassed, faultyAlarms) = await TestAsync(modelId, faulty, ct);
+            Record("1 Package and sign", "Signature verified, version released, model tested",
+                $"3 versions of {ModelName} released; false alarms in the model test: {goodAlarms:P0} for 1.1.0, {faultyAlarms:P0} for the faulty 1.2.0", goodPassed && !faultyPassed);
 
             var groupId = await EnsureGroupAsync(ct);
             await StartFleetAsync(groupId, ct);
@@ -162,6 +166,12 @@ namespace EdgeAI.DemoRunner
 
             Console.WriteLine($"Model {version} is packaged, signed, verified and released.");
             return id;
+        }
+
+        private async Task<(bool Passed, double FalseAlarms)> TestAsync(string modelId, string versionId, CancellationToken ct)
+        {
+            var result = await api.PostAsync($"/api/models/{modelId}/versions/{versionId}/evaluate", null, ct);
+            return ((bool)result["passed"]!, (double?)result["metrics"]!["falseAlarmRate"] ?? 1);
         }
 
         private async Task<string> EnsureGroupAsync(CancellationToken ct)

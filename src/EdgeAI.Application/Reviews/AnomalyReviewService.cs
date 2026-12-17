@@ -73,16 +73,17 @@ public sealed class AnomalyReviewService(IEdgeAiDbContext db, ISystemConfigReade
         }
 
         var deviceIds = candidates.Select(c => c.DeviceId).Distinct().ToList();
-        var latest = await db.AnomalyReviews.Where(r => deviceIds.Contains(r.DeviceId)).GroupBy(r => r.DeviceId).Select(g => new { g.Key, At = g.Max(r => r.WindowStart) }).ToDictionaryAsync(g => g.Key, g => g.At, ct);
+        var latest = await db.AnomalyReviews.Where(r => deviceIds.Contains(r.DeviceId)).GroupBy(r => new { r.DeviceId, r.ModelVersionId }).Select(g => new { g.Key.DeviceId, g.Key.ModelVersionId, At = g.Max(r => r.WindowStart) })
+            .ToDictionaryAsync(g => (g.DeviceId, g.ModelVersionId), g => g.At, ct);
         var added = 0;
         foreach (var c in candidates)
         {
-            if (latest.TryGetValue(c.DeviceId, out var last) && c.WindowStart <= last + pause)
+            if (latest.TryGetValue((c.DeviceId, c.ModelVersionId), out var last) && c.WindowStart <= last + pause)
             {
                 continue;
             }
 
-            latest[c.DeviceId] = c.WindowStart;
+            latest[(c.DeviceId, c.ModelVersionId)] = c.WindowStart;
             db.AnomalyReviews.Add(new AnomalyReview
             {
                 DeviceId = c.DeviceId, ModelVersionId = c.ModelVersionId, WindowStart = c.WindowStart, WindowEnd = c.WindowEnd,

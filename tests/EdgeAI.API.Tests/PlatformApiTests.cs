@@ -150,7 +150,7 @@ public sealed class PlatformApiTests(TestDatabase db) : IDisposable
         using var agent = DeviceEnroller.DeviceClient(_factory, device);
         var (_, version) = await UploadAsync(admin, SyntheticModels.Onnx(200), "1.0.0", null);
         var now = DateTimeOffset.UtcNow;
-        InferenceWindow Window(int ago, int anomalies, double score) => new(Guid.CreateVersion7(), version.Id, now.AddSeconds(-ago), now.AddSeconds(-ago + 10), 100, 100, 0, anomalies, 5, 5, 8, 9, 1000, 50, null, null, [new AnomalySample(now, score)]);
+        InferenceWindow Window(int ago, int anomalies, double score, Guid? versionId = null) => new(Guid.CreateVersion7(), versionId ?? version.Id, now.AddSeconds(-ago), now.AddSeconds(-ago + 10), 100, 100, 0, anomalies, 5, 5, 8, 9, 1000, 50, null, null, [new AnomalySample(now, score)]);
         (await agent.PostAsJsonAsync("/api/telemetry/inference", new InferenceTelemetryBatch([Window(120, 2, 1.5), Window(90, 40, 3.5), Window(60, 60, 9)]), ApiFactory.Json)).EnsureSuccessStatusCode();
 
         Assert.True(await CollectAsync() >= 1);
@@ -158,6 +158,11 @@ public sealed class PlatformApiTests(TestDatabase db) : IDisposable
         var review = Assert.Single(open.Items); // 2% is too few, and the last window falls into the pause after the second
         Assert.Equal((40, 3.5, ReviewStatus.Open), (review.AnomalyCount, review.MaxScore, review.Status));
         Assert.Equal(0, await CollectAsync());
+
+        // A new version on the same device is judged by itself, without waiting for the pause.
+        var (_, next) = await UploadAsync(admin, SyntheticModels.Onnx(201), "1.1.0", null);
+        (await agent.PostAsJsonAsync("/api/telemetry/inference", new InferenceTelemetryBatch([Window(40, 50, 4, next.Id)]), ApiFactory.Json)).EnsureSuccessStatusCode();
+        Assert.Equal(1, await CollectAsync());
 
         using var viewer = await SignInNewAsync(admin, RoleNames.Viewer);
         Assert.Equal(HttpStatusCode.Forbidden, (await viewer.PutAsJsonAsync($"/api/reviews/{review.Id}", new ReviewDecisionRequest(ReviewStatus.Confirmed, null), ApiFactory.Json)).StatusCode);

@@ -38,7 +38,7 @@ INSERT INTO system_configurations (key, value, value_type, description, is_secre
   ('feature.documents', 'true', 'Boolean', 'Feature flag: files attached to models, devices and rollouts.', false),
   ('review.min_anomaly_rate', '0.10', 'Decimal', 'A telemetry window with at least this share of anomalies (0..1) is put up for review.', false),
   ('review.min_anomalies', '5', 'Integer', 'A window needs at least this many anomalies to be put up for review.', false),
-  ('review.pause_minutes', '30', 'Integer', 'At most one review per device in this period, so one fault does not fill the list.', false),
+  ('review.pause_minutes', '30', 'Integer', 'At most one review per device and model version in this period, so one fault does not fill the list.', false),
   ('evaluation.required_for_release', 'false', 'Boolean', 'A version can be released only when its latest evaluation passed.', false),
   ('evaluation.min_auc', '0.90', 'Decimal', 'Evaluation: minimum area under the ROC curve on generated test data.', false),
   ('evaluation.max_false_alarm_rate', '0.05', 'Decimal', 'Evaluation: highest share of normal samples that may be reported as anomalies (0..1).', false),
