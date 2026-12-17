@@ -83,7 +83,7 @@ public sealed class AssistantService(
     public async Task<AssistantStatusDto> StatusAsync(CancellationToken ct)
     {
         var enabled = await config.GetBoolAsync(SystemConfigKeys.FeatureAssistant, true, ct);
-        return new AssistantStatusDto(enabled, client.Configured, client.Configured ? client.Model : null, "Anthropic Claude API");
+        return new AssistantStatusDto(enabled, client.Configured, client.Configured ? client.Model : null, client.Provider);
     }
 
     public async Task<AssistantAnswerDto> ExplainCampaignAsync(Guid campaignId, string language, CancellationToken ct)

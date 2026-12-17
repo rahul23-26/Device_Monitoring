@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EdgeAI.EdgeAgent.Configuration;
 using EdgeAI.EdgeAgent.Deployment;
 using EdgeAI.EdgeAgent.Sensors;
 using EdgeAI.EdgeAgent.Simulation;
@@ -6,6 +7,7 @@ using EdgeAI.EdgeAgent.Telemetry;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Manifest;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace EdgeAI.EdgeAgent.Inference;
 
@@ -21,6 +23,7 @@ public sealed class InferencePipeline(
     AgentState state,
     SqliteBuffer buffer,
     FaultInjection faults,
+    IOptions<AgentOptions> options,
     ILogger<InferencePipeline> logger)
 {
     private readonly Random _faultRandom = new(99);
@@ -40,8 +43,10 @@ public sealed class InferencePipeline(
 
         WindowAggregator? window = null;
         await using var sensors = sensorFactory();
+        using var recorder = string.IsNullOrWhiteSpace(options.Value.SampleLogFile) ? null : new SampleRecorder(options.Value.SampleLogFile, logger);
         await foreach (var sample in sensors.ReadAsync(ct))
         {
+            recorder?.Append(sample);
             if (reload)
             {
                 reload = false;

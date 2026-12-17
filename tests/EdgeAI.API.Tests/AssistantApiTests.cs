@@ -192,6 +192,7 @@ public sealed class AssistantApiTests(TestDatabase db) : IDisposable
             """;
 
         public bool Configured => true;
+        public string Provider => "Fake";
         public string Model => "fake-model";
         public decimal InputPricePerMillion => 4m;
         public decimal OutputPricePerMillion => 20m;

@@ -15,16 +15,47 @@ public sealed class AssistantOptions
 {
     public const string SectionName = "Assistant";
 
-    /// <summary>Anthropic API key (Assistant__ApiKey). Empty: the SDK's own ANTHROPIC_API_KEY is tried, else the assistant is off.</summary>
+    /// <summary>API key (Assistant__ApiKey). Empty: ANTHROPIC_API_KEY / OPENAI_API_KEY from the environment are tried, else the assistant is off.</summary>
     public string ApiKey { get; set; } = string.Empty;
+    /// <summary>auto (from the key: sk-ant-... is Anthropic, sk-... is OpenAI), anthropic or openai.</summary>
+    public string Provider { get; set; } = "auto";
+    /// <summary>claude-opus-5-5 for Anthropic; for OpenAI a Claude model name is replaced by gpt-4.1-mini.</summary>
     public string Model { get; set; } = "claude-opus-5-5";
+    /// <summary>OpenAI only: chat-completions URL of a compatible gateway. Empty = api.openai.com.</summary>
+    public string Endpoint { get; set; } = string.Empty;
     /// <summary>low, medium or high: how long the model may think. medium answers an operator's question in a few seconds.</summary>
     public string Effort { get; set; } = "medium";
     public int MaxTokens { get; set; } = 4096;
     public int TimeoutSeconds { get; set; } = 90;
-    /// <summary>List prices in USD per million tokens, for the cost shown next to every answer.</summary>
+    /// <summary>List prices in USD per million tokens, for the cost shown next to every answer (Claude Opus 5.5 by default; set them for another model).</summary>
     public decimal InputPricePerMillion { get; set; } = 4m;
     public decimal OutputPricePerMillion { get; set; } = 20m;
+
+    /// <summary>The provider that will serve requests: the configured one, else the one the key belongs to.</summary>
+    public string ResolvedProvider
+    {
+        get
+        {
+            var p = Provider?.Trim().ToLowerInvariant();
+            if (p is "anthropic" or "claude")
+            {
+                return "anthropic";
+            }
+
+            if (p is "openai")
+            {
+                return "openai";
+            }
+
+            var key = string.IsNullOrWhiteSpace(ApiKey) ? null : ApiKey;
+            if (key is null && !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("OPENAI_API_KEY")) && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")))
+            {
+                return "openai";
+            }
+
+            return OpenAiAssistantClient.IsOpenAiKey(key) ? "openai" : "anthropic";
+        }
+    }
 }
 
 /// <summary>Calls the Claude API with the platform's prompt and returns the JSON the model wrote for the given schema.</summary>
@@ -47,6 +78,7 @@ public sealed class ClaudeAssistantClient : IAssistantClient, IDisposable
     }
 
     public bool Configured => _client is not null;
+    public string Provider => "Anthropic Claude API";
 
     public void Dispose() => _client?.Dispose();
     public string Model => _options.Model;

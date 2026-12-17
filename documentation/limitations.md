@@ -23,7 +23,8 @@
 | Documents | Type and content are checked, viruses are not |
 | Job counters | Kept in memory; they start again with the platform |
 | Language | Help texts are in English only; the AI assistant answers in the language of the console |
-| AI assistant | Uses the Claude API over the internet: the records it is asked about (campaign, version, fleet figures, device names, alert texts) leave the server for that request. Answers are advice with a confidence level, not actions; the platform never acts on them. Each answer costs money (shown next to it and in the AI usage report); the same question on unchanged data is answered from a 10-minute cache |
+| AI assistant | Uses the Claude API or the OpenAI API over the internet: the records it is asked about (campaign, version, fleet figures, device names, alert texts) leave the server for that request. Answers are advice with a confidence level, not actions; the platform never acts on them. Each answer costs money (shown next to it and in the AI usage report); the same question on unchanged data is answered from a 10-minute cache |
+| Real devices | The `system` sensor source reads the health of the machine the agent runs on (CPU, memory, disk, network, processes), not an industrial sensor; industrial sensors reach the agent over MQTT. The model trained with `edgeai-modelforge train` is linear (PCA auto-encoder): good at a machine's load, memory or network leaving its normal range, blind to a change that stays inside the training distribution |
 | Simulated devices | The demonstration fleet runs the real agent with generated sensor data. Devices of both classes share one machine; the agent itself is built and started on real x64 and ARM64 machines in CI |
 
 ## Next steps, in order of value

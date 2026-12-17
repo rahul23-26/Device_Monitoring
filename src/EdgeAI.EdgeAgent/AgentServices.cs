@@ -48,9 +48,18 @@ public static class AgentServices
             var state = sp.GetRequiredService<AgentState>();
             var faults = sp.GetRequiredService<FaultInjection>();
             var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Sensors");
-            return () => state.Configuration.SensorSource.Equals("mqtt", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(o.MqttHost)
-                ? new MqttSensorSource(o.MqttHost, o.MqttTls ? o.MqttPort : o.MqttPort, state.DeviceId ?? Guid.Empty, logger)
-                : new SimulatedSensorSource(faults, state.Configuration.SensorRateHz, o.DeviceCode.GetHashCode(StringComparison.Ordinal));
+            return () =>
+            {
+                var source = string.IsNullOrWhiteSpace(o.SensorSource) ? state.Configuration.SensorSource : o.SensorSource;
+                if (source.Equals("system", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new SystemSensorSource(state.Configuration.SensorRateHz, o.DataDirectory, logger);
+                }
+
+                return source.Equals("mqtt", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(o.MqttHost)
+                    ? new MqttSensorSource(o.MqttHost, o.MqttTls ? o.MqttPort : o.MqttPort, state.DeviceId ?? Guid.Empty, logger)
+                    : new SimulatedSensorSource(faults, state.Configuration.SensorRateHz, o.DeviceCode.GetHashCode(StringComparison.Ordinal));
+            };
         });
         services.AddSingleton<HealthChecker>();
         services.AddSingleton<MqttConnection>();

@@ -15,6 +15,7 @@ using EdgeAI.Infrastructure.Telemetry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 
 namespace EdgeAI.Infrastructure;
@@ -94,7 +95,12 @@ public static class InfrastructureServiceCollectionExtensions
 
         // ---- Device CA: local ECDSA CA (dev/tests) or Vault PKI.
         services.AddOptions<AssistantOptions>().BindConfiguration(AssistantOptions.SectionName);
-        services.AddSingleton<IAssistantClient, ClaudeAssistantClient>();
+        services.AddSingleton<ClaudeAssistantClient>();
+        services.AddSingleton<OpenAiAssistantClient>();
+        services.AddSingleton<IAssistantClient>(sp =>
+            sp.GetRequiredService<IOptions<AssistantOptions>>().Value.ResolvedProvider == "openai"
+                ? sp.GetRequiredService<OpenAiAssistantClient>()
+                : sp.GetRequiredService<ClaudeAssistantClient>());
 
         services.AddOptions<CaOptions>().BindConfiguration(CaOptions.SectionName);
         services.AddSingleton<LocalCertificateAuthority>();

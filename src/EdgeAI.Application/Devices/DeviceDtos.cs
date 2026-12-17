@@ -243,7 +243,7 @@ public sealed class RenewCertificateRequestValidator : AbstractValidator<RenewCe
 
 public sealed class AgentConfigurationValidator : AbstractValidator<AgentConfiguration>
 {
-    public static readonly IReadOnlyList<string> SensorSources = ["simulated", "mqtt"];
+    public static readonly IReadOnlyList<string> SensorSources = ["simulated", "mqtt", "system"];
 
     public AgentConfigurationValidator()
     {
@@ -253,7 +253,7 @@ public sealed class AgentConfigurationValidator : AbstractValidator<AgentConfigu
         RuleFor(x => x.ResourceSampleIntervalSeconds).InclusiveBetween(5, 3600);
         RuleFor(x => x.BufferMaxMb).InclusiveBetween(1, 10 * 1024);
         RuleFor(x => x.AnomalyThreshold).GreaterThan(0).LessThanOrEqualTo(1_000_000);
-        RuleFor(x => x.SensorSource).NotEmpty().Must(s => SensorSources.Contains(s, StringComparer.OrdinalIgnoreCase)).WithMessage("sensorSource must be 'simulated' or 'mqtt'.");
+        RuleFor(x => x.SensorSource).NotEmpty().Must(s => SensorSources.Contains(s, StringComparer.OrdinalIgnoreCase)).WithMessage("sensorSource must be 'simulated', 'mqtt' or 'system' (the real metrics of the device).");
         RuleFor(x => x.SensorRateHz).InclusiveBetween(1, 10_000);
         When(x => x.Simulation is not null, () =>
         {

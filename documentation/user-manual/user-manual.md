@@ -36,6 +36,18 @@ changed at the top right, your password under your name.
 
 On the page of a device you see its resources, certificate, charts and history. **Maintenance** keeps it out of rollouts.
 
+### A real device with its own model
+
+Any Linux or Windows machine that can reach the platform can be a real device: the agent reads the machine's own CPU, memory, disk,
+network and process figures as its sensor stream (sensor source **System**, set in the device configuration or with
+`EDGEAGENT_Agent__SensorSource=system` on the device) and records them to a CSV file when `EDGEAGENT_Agent__SampleLogFile` is set.
+
+1. Start the agent on the machine with an enrolment token, the System sensor source and the sample file. Let it run for ten minutes or more while the machine does its normal work.
+2. On the platform server run `edgeai-modelforge train <samples.csv> <out-dir>`. It learns what "normal" looks like for that machine and prints the suggested anomaly threshold.
+3. Publish the ONNX file from `<out-dir>` as a new version: the input and output specification are in `specs.json`, the drift baseline in `baseline.json`. Package, sign, verify, test and release it as usual.
+4. Roll the version out to the device. Set the device's anomaly threshold to the suggested value in its configuration.
+5. Watch the device page: the anomaly rate rises when the machine leaves its normal range (a load spike, a memory leak, a network burst), drift alerts appear when its normal shifts, and **Brief me** on the dashboard explains what the figures mean.
+
 ## Roll out a version
 
 1. Open **Campaigns** and choose **New campaign**: version, groups, share of the first devices and health limits.

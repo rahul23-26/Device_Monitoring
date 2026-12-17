@@ -16,6 +16,9 @@ public interface IAssistantClient
 {
     /// <summary>False while no key is configured; the console then hides the assistant.</summary>
     bool Configured { get; }
+
+    /// <summary>Human-readable name of the service behind the client, shown on the status card.</summary>
+    string Provider { get; }
     string Model { get; }
     decimal InputPricePerMillion { get; }
     decimal OutputPricePerMillion { get; }

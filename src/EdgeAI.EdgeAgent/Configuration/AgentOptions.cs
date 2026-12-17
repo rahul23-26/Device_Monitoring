@@ -31,6 +31,11 @@ public sealed class AgentOptions
     public string HttpRuntimeUrl { get; set; } = "http://127.0.0.1:8100";
     public int InferenceThreads { get; set; } = 2;
 
+    /// <summary>Overrides the platform's sensorSource for this device: "system" reads the real metrics of this machine, "simulated" the demo signal. Empty: the platform decides.</summary>
+    public string SensorSource { get; set; } = string.Empty;
+    /// <summary>Optional CSV file every sensor sample is appended to (training data for edgeai-modelforge train). Empty: no recording.</summary>
+    public string SampleLogFile { get; set; } = string.Empty;
+
     /// <summary>Optional: trust this CA for the platform API/MQTT instead of the system store (dev profile).</summary>
     public string? CaCertificateFile { get; set; }
     /// <summary>Dev only: accept any server certificate.</summary>

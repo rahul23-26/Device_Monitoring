@@ -79,7 +79,7 @@ This is the way used for the rehearsals on Windows.
 | `Console__Root` | Folder with the built console |
 | `Kestrel__Endpoints__Console__Url` | `https://*:443` |
 | `Kestrel__Endpoints__Devices__Url` | `https://*:7443` |
-| `Assistant__ApiKey` | Optional. Anthropic API key of the AI assistant (module 30). Without it the assistant's buttons stay hidden. The server must reach `api.anthropic.com` on port 443. `Assistant__Model` (default `claude-opus-5-5`) and `Assistant__Effort` (`low`, `medium`, `high`) tune it |
+| `Assistant__ApiKey` | Optional. API key of the AI assistant (module 30): an Anthropic key (`sk-ant-...`) uses the Claude API, an OpenAI key (`sk-proj-...` or `sk-...`) the OpenAI API; `Assistant__Provider` (`auto`, `anthropic`, `openai`) overrides the choice. Without a key the assistant's buttons stay hidden. The server must reach `api.anthropic.com` or `api.openai.com` on port 443. `Assistant__Model` (default `claude-opus-5-5`, or `gpt-4.1-mini` for OpenAI), `Assistant__Effort` (`low`, `medium`, `high`, Claude only) and `Assistant__InputPricePerMillion` / `Assistant__OutputPricePerMillion` (USD, for the cost shown next to each answer) tune it |
 | `Kestrel__Endpoints__Devices__ClientCertificateMode` | `AllowCertificate` |
 | `Kestrel__Certificates__Default__Path`, `__KeyPath` | Server certificate and key, PEM |
 | `Agent__ApiBaseUrl` | `https://<server>:7443` |
@@ -120,6 +120,23 @@ on a machine with that processor). Copy `/opt/edgeai` from the image to the devi
 | `EDGEAGENT_Agent__ApiBaseUrl` | `https://<server>:7443` |
 | `EDGEAGENT_Agent__DeviceCode` | Unique name of the device |
 | File `/etc/edgeai/enrollment.token` | Token from the console, page "Enrolment" |
+| `EDGEAGENT_Agent__SensorSource` | `system` on a real device: the agent reads the machine's own CPU, memory, disk, network and process metrics (12 features) instead of the platform's sensor-source setting. `mqtt` for industrial sensors on a broker |
+| `EDGEAGENT_Agent__SampleLogFile` | Optional CSV file every sensor sample is appended to, the training data for `edgeai-modelforge train` |
+
+### A Windows laptop or workstation as a real device
+
+Publish the agent once on the build machine (`dotnet publish src/EdgeAI.EdgeAgent -c Release -r win-x64 --self-contained -p:PublishAot=false -o laptop-agent/bin`),
+put a `run.cmd` next to it that sets the variables above (`EDGEAGENT_Agent__SensorSource=system`, the token file, the platform's TLS
+certificate as `EDGEAGENT_Agent__CaCertificateFile`), copy the folder to the laptop and start `run.cmd`. The platform's certificate must name
+the address the laptop uses (`EDGEAI_HOST`, or the IP address in its subject alternative names) and port 7443 must be open in the
+server's firewall (`netsh advfirewall firewall add rule name="EdgeAI platform" dir=in action=allow protocol=TCP localport=7443,8443`, as administrator).
+
+### A model trained on the device's own data
+
+`dotnet EdgeAI.ModelForge.dll train <samples.csv> <out-dir> --name laptop-health --version 1.0.0` fits a linear auto-encoder (PCA, standardised
+inputs) to the recorded samples and writes the ONNX file, `baseline.json` (the drift reference of the same samples), `specs.json` (input and
+output specification for the upload) and `training-report.json` (components, explained variance, score percentiles and a suggested anomaly
+threshold for the device configuration). Upload the file in the console, test, release and roll it out like any other version.
 
 ## Problems
 

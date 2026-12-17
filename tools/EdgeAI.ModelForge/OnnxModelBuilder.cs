@@ -20,9 +20,18 @@ public sealed class OnnxModelBuilder
     public float DecoderGain { get; init; } = 1f;
     /// <summary>Constant added to every reconstructed feature; a non-zero value shifts every reconstruction so the error floor is bias^2 (faulty model).</summary>
     public float DecoderBias { get; init; }
+    /// <summary>Trained weights (edgeai-modelforge train). When set, the random demo weights are not used and the graph starts with
+    /// standardisation nodes (input - mean) / scale so the score is the reconstruction error in z-units.</summary>
+    public AutoencoderWeights? Weights { get; init; }
 
     public byte[] Build()
     {
+        if (Weights is { } trained)
+        {
+            return Encode(trained.W1, trained.B1, trained.W2, trained.B2, trained.Mean.Length, trained.Hidden, trained.Mean, trained.Scale,
+                $"Linear auto-encoder {trained.Mean.Length}->{trained.Hidden}->{trained.Mean.Length} trained on real samples (PCA); input standardised; output = per-sample MSE in z-units.");
+        }
+
         var rnd = new Random(Seed);
         // Encoder/decoder initialised as a scaled pseudo-inverse pair so normal (near-zero) inputs reconstruct well.
         var w1 = new float[Features * Hidden];
@@ -39,33 +48,52 @@ public sealed class OnnxModelBuilder
 
         var b1 = new float[Hidden];
         var b2 = Enumerable.Repeat(DecoderBias, Features).ToArray();
+        return Encode(w1, b1, w2, b2, Features, Hidden, null, null,
+            $"Dense auto-encoder {Features}->{Hidden}->{Features}; output = per-sample MSE. Seed {Seed}, decoder gain {DecoderGain}, decoder bias {DecoderBias}.");
+    }
 
+    private byte[] Encode(float[] w1, float[] b1, float[] w2, float[] b2, int features, int hidden, float[]? mean, float[]? scale, string description)
+    {
+        var normalised = mean is not null && scale is not null;
+        var reference = normalised ? "z" : InputName;
         var graph = new ProtoWriter();
         graph.String(2, "autoencoder");
-        graph.Message(1, Node(["input", "W1"], ["h_lin"], "MatMul", "enc_matmul"));
+        if (normalised)
+        {
+            graph.Message(1, Node([InputName, "mean"], ["centered"], "Sub", "norm_center"));
+            graph.Message(1, Node(["centered", "scale"], ["z"], "Div", "norm_scale"));
+        }
+
+        graph.Message(1, Node([reference, "W1"], ["h_lin"], "MatMul", "enc_matmul"));
         graph.Message(1, Node(["h_lin", "b1"], ["h_pre"], "Add", "enc_bias"));
         graph.Message(1, Node(["h_pre"], ["h"], "Relu", "enc_relu"));
         graph.Message(1, Node(["h", "W2"], ["x_lin"], "MatMul", "dec_matmul"));
         graph.Message(1, Node(["x_lin", "b2"], ["x_hat"], "Add", "dec_bias"));
-        graph.Message(1, Node(["x_hat", InputName], ["diff"], "Sub", "residual"));
+        graph.Message(1, Node(["x_hat", reference], ["diff"], "Sub", "residual"));
         graph.Message(1, Node(["diff", "diff"], ["sq"], "Mul", "square"));
         graph.Message(1, Node(["sq"], [OutputName], "ReduceMean", "mse", w =>
         {
             w.Message(5, Attr("axes", ints: [1]));
             w.Message(5, Attr("keepdims", i: 1));
         }));
-        graph.Message(5, Tensor("W1", [Features, Hidden], w1));
-        graph.Message(5, Tensor("b1", [Hidden], b1));
-        graph.Message(5, Tensor("W2", [Hidden, Features], w2));
-        graph.Message(5, Tensor("b2", [Features], b2));
-        graph.Message(11, ValueInfo(InputName, Features));
+        graph.Message(5, Tensor("W1", [features, hidden], w1));
+        graph.Message(5, Tensor("b1", [hidden], b1));
+        graph.Message(5, Tensor("W2", [hidden, features], w2));
+        graph.Message(5, Tensor("b2", [features], b2));
+        if (normalised)
+        {
+            graph.Message(5, Tensor("mean", [features], mean!));
+            graph.Message(5, Tensor("scale", [features], scale!));
+        }
+
+        graph.Message(11, ValueInfo(InputName, features));
         graph.Message(12, ValueInfo(OutputName, 1));
 
         var model = new ProtoWriter();
         model.Varint(1, 8); // ir_version
         model.String(2, ProducerName);
         model.String(3, "0.1");
-        model.String(6, $"Dense auto-encoder {Features}->{Hidden}->{Features}; output = per-sample MSE. Seed {Seed}, decoder gain {DecoderGain}, decoder bias {DecoderBias}.");
+        model.String(6, description);
         model.Message(7, graph);
         var opset = new ProtoWriter();
         opset.String(1, string.Empty);
