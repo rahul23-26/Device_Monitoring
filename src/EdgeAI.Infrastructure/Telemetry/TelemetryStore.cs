@@ -14,11 +14,11 @@ public sealed class TelemetryStore(EdgeAiDbContext db) : ITelemetryStore
 {
     private const string InsertWindows = """
         INSERT INTO inference_telemetry (device_id, model_version_id, batch_id, window_start, window_end, inference_count, success_count, failure_count,
-            anomaly_count, latency_avg_ms, latency_p50_ms, latency_p95_ms, latency_max_ms, bytes_raw_input, bytes_uploaded, input_stats, error_samples, anomaly_samples, received_at)
+            anomaly_count, latency_avg_ms, latency_p50_ms, latency_p95_ms, latency_max_ms, bytes_raw_input, bytes_uploaded, input_stats, error_samples, anomaly_samples, data_source, received_at)
         SELECT @device_id, "modelVersionId", "batchId", "windowStart", "windowEnd", "inferenceCount", "successCount", "failureCount",
-            "anomalyCount", "latencyAvgMs", "latencyP50Ms", "latencyP95Ms", "latencyMaxMs", "bytesRawInput", "bytesUploaded", "inputStats", "errorSamples", "anomalySamples", @received_at
+            "anomalyCount", "latencyAvgMs", "latencyP50Ms", "latencyP95Ms", "latencyMaxMs", "bytesRawInput", "bytesUploaded", "inputStats", "errorSamples", "anomalySamples", "dataSource", @received_at
         FROM jsonb_to_recordset(@rows) AS r("modelVersionId" uuid, "batchId" uuid, "windowStart" timestamptz, "windowEnd" timestamptz, "inferenceCount" int, "successCount" int, "failureCount" int,
-            "anomalyCount" int, "latencyAvgMs" real, "latencyP50Ms" real, "latencyP95Ms" real, "latencyMaxMs" real, "bytesRawInput" bigint, "bytesUploaded" bigint, "inputStats" jsonb, "errorSamples" jsonb, "anomalySamples" jsonb)
+            "anomalyCount" int, "latencyAvgMs" real, "latencyP50Ms" real, "latencyP95Ms" real, "latencyMaxMs" real, "bytesRawInput" bigint, "bytesUploaded" bigint, "inputStats" jsonb, "errorSamples" jsonb, "anomalySamples" jsonb, "dataSource" text)
         ON CONFLICT (device_id, batch_id) DO NOTHING
         """;
 

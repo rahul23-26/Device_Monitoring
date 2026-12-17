@@ -40,6 +40,7 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
     // Telemetry (DOM-05)
     public DbSet<InferenceTelemetry> InferenceTelemetry => Set<InferenceTelemetry>();
     public DbSet<DeviceTelemetry> DeviceTelemetry => Set<DeviceTelemetry>();
+    public DbSet<DeviceLatestTelemetry> DeviceLatestTelemetry => Set<DeviceLatestTelemetry>();
     public DbSet<ModelDriftMetric> ModelDriftMetrics => Set<ModelDriftMetric>();
 
     // Operations

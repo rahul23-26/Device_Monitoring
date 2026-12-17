@@ -46,6 +46,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeviceClassService, DeviceClassService>();
         services.AddScoped<IDeviceCertificateService, DeviceCertificateService>();
         services.AddScoped<IPresenceService, PresenceService>();
+        services.AddScoped<IEnvironmentService, EnvironmentService>();
         services.AddScoped<IAgentService, AgentService>();
         services.AddScoped<IDeploymentProgressHandler, DeploymentProgressService>();
         services.AddScoped<ICampaignService, CampaignService>();

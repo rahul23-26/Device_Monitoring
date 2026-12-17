@@ -4,7 +4,7 @@ namespace EdgeAI.Application.Abstractions;
 
 /// <summary>
 /// Sends a command to one device: into its mailbox (collected over HTTPS) and, when a broker is configured, on the
-/// MQTT topic edgeai/devices/{device code}/commands. Devices ignore the second copy.
+/// MQTT topic edge/{device code}/deployment/command. Devices ignore the second copy.
 /// </summary>
 public interface ICommandPublisher
 {

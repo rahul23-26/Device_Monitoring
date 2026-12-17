@@ -29,6 +29,8 @@ public class InferenceTelemetry
     public string? ErrorSamples { get; set; }
     /// <summary>JSON top anomalies [{ts, score}].</summary>
     public string? AnomalySamples { get; set; }
+    /// <summary>Where the samples of this window came from, as reported by the device.</summary>
+    public DeviceDataSource DataSource { get; set; } = DeviceDataSource.Unknown;
     public DateTimeOffset ReceivedAt { get; set; }
 
     public Device Device { get; set; } = null!;
@@ -57,6 +59,19 @@ public class DeviceTelemetry
 
     public Device Device { get; set; } = null!;
     public ModelVersion? ModelVersion { get; set; }
+}
+
+/// <summary>The newest resource sample of each device. Read from the view device_latest_telemetry.</summary>
+public class DeviceLatestTelemetry
+{
+    public Guid DeviceId { get; set; }
+    public DateTimeOffset CollectedAt { get; set; }
+    public float CpuPercent { get; set; }
+    public int MemoryUsedMb { get; set; }
+    public int MemoryTotalMb { get; set; }
+    public int DiskUsedMb { get; set; }
+    public int DiskTotalMb { get; set; }
+    public int BufferedItems { get; set; }
 }
 
 public class ModelDriftMetric

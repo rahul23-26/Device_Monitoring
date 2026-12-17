@@ -718,6 +718,13 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("current_model_version_id");
 
+                    b.Property<string>("DataSource")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Unknown")
+                        .HasColumnName("data_source");
+
                     b.Property<Guid>("DeviceClassId")
                         .HasColumnType("uuid")
                         .HasColumnName("device_class_id");
@@ -746,6 +753,10 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)")
                         .HasColumnName("ip_address");
+
+                    b.Property<DateTimeOffset?>("LastHeartbeatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_heartbeat_at");
 
                     b.Property<DateTimeOffset?>("LastSeenAt")
                         .HasColumnType("timestamp with time zone")
@@ -783,6 +794,11 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Offline")
                         .HasColumnName("status");
+
+                    b.Property<bool>("TestFaults")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("test_faults");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
@@ -1103,6 +1119,45 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                     b.ToTable("device_group_mapping", (string)null);
                 });
 
+            modelBuilder.Entity("EdgeAI.Domain.Entities.DeviceLatestTelemetry", b =>
+                {
+                    b.Property<int>("BufferedItems")
+                        .HasColumnType("integer")
+                        .HasColumnName("buffered_items");
+
+                    b.Property<DateTimeOffset>("CollectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("collected_at");
+
+                    b.Property<float>("CpuPercent")
+                        .HasColumnType("real")
+                        .HasColumnName("cpu_percent");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<int>("DiskTotalMb")
+                        .HasColumnType("integer")
+                        .HasColumnName("disk_total_mb");
+
+                    b.Property<int>("DiskUsedMb")
+                        .HasColumnType("integer")
+                        .HasColumnName("disk_used_mb");
+
+                    b.Property<int>("MemoryTotalMb")
+                        .HasColumnType("integer")
+                        .HasColumnName("memory_total_mb");
+
+                    b.Property<int>("MemoryUsedMb")
+                        .HasColumnType("integer")
+                        .HasColumnName("memory_used_mb");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("device_latest_telemetry", (string)null);
+                });
+
             modelBuilder.Entity("EdgeAI.Domain.Entities.DeviceModelCompatibility", b =>
                 {
                     b.Property<Guid>("ModelVersionId")
@@ -1317,6 +1372,13 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                     b.Property<long>("BytesUploaded")
                         .HasColumnType("bigint")
                         .HasColumnName("bytes_uploaded");
+
+                    b.Property<string>("DataSource")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasDefaultValue("Unknown")
+                        .HasColumnName("data_source");
 
                     b.Property<Guid>("DeviceId")
                         .HasColumnType("uuid")

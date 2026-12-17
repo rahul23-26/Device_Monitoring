@@ -259,8 +259,13 @@ public sealed class ReportsController(IReportService reports) : ControllerBase
 [ApiController]
 [Route("api/system")]
 [Produces("application/json")]
-public sealed class SystemInfoController(IFeatureService features, JobMonitor jobs) : ControllerBase
+public sealed class SystemInfoController(IFeatureService features, JobMonitor jobs, IEnvironmentService environment) : ControllerBase
 {
+    /// <summary>Is the database connected, is the broker connected, and do the online devices send real or generated data. Answers also during a database outage.</summary>
+    [HttpGet("environment")]
+    [Authorize(AuthenticationSchemes = AuthSchemes.UserJwt)]
+    public async Task<ActionResult<EnvironmentDto>> Environment(CancellationToken ct) => Ok(await environment.GetAsync(ct));
+
     /// <summary>Which optional modules are on.</summary>
     [HttpGet("features")]
     [Authorize(AuthenticationSchemes = AuthSchemes.UserJwt)]

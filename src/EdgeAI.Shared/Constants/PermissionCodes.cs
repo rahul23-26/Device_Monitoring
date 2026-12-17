@@ -1,6 +1,6 @@
 namespace EdgeAI.Shared.Constants;
 
-/// <summary>Permission catalog. Must match database/seed-data/001_permissions_roles.sql.</summary>
+/// <summary>Permission catalog. Must match database/07_seed_data/001_permissions_roles.sql.</summary>
 public static class PermissionCodes
 {
     public const string UsersRead = "users.read";
@@ -68,6 +68,8 @@ public static class SystemConfigKeys
 {
     public const string PresenceOfflineAfterSeconds = "presence.offline_after_seconds";
     public const string PresenceHeartbeatIntervalSeconds = "presence.heartbeat_interval_seconds";
+    /// <summary>False: real operating mode. Generated sensor data and fault switches are refused and never stored.</summary>
+    public const string SimulationAllowed = "simulation.allowed";
     public const string TelemetryWindowSeconds = "telemetry.window_seconds";
     public const string TelemetryRetentionDays = "telemetry.retention_days";
     public const string TelemetryMaxBatchSize = "telemetry.max_batch_size";

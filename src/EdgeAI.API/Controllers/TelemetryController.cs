@@ -34,18 +34,18 @@ public sealed class TelemetryController(ITelemetryIngestService ingest, ITelemet
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<TelemetryAck>> Device([FromBody] DeviceTelemetryBatch batch, CancellationToken ct) => Accepted(await ingest.IngestDeviceAsync(batch, ct));
 
-    /// <summary>The 12 dashboard KPIs, transfer savings, device health and the trend for 1h, 24h or 7d.</summary>
+    /// <summary>The 12 dashboard KPIs, transfer savings, device health and the trend for 1h, 24h or 7d. source=real leaves out generated and unlabelled data.</summary>
     [HttpGet("dashboard")]
     [RequirePermission(PermissionCodes.TelemetryRead)]
-    public async Task<ActionResult<DashboardDto>> Dashboard([FromQuery] string range = "1h", CancellationToken ct = default) => Ok(await DashboardAsync(queries, range, ct));
+    public async Task<ActionResult<DashboardDto>> Dashboard([FromQuery] string range = "1h", [FromQuery] string source = "all", CancellationToken ct = default) => Ok(await DashboardAsync(queries, range, source, ct));
 
     /// <summary>Server-sent events: the dashboard, refreshed every five seconds.</summary>
     [HttpGet("stream")]
     [RequirePermission(PermissionCodes.TelemetryRead)]
     [Produces("text/event-stream")]
-    public async Task Stream([FromQuery] string range = "1h", CancellationToken ct = default)
+    public async Task Stream([FromQuery] string range = "1h", [FromQuery] string source = "all", CancellationToken ct = default)
     {
-        var first = await DashboardAsync(queries, range, ct); // an invalid range fails before the stream starts
+        var first = await DashboardAsync(queries, range, source, ct); // an invalid range fails before the stream starts
         Response.Headers.ContentType = "text/event-stream";
         Response.Headers.CacheControl = "no-cache";
         Response.Headers["X-Accel-Buffering"] = "no";
@@ -57,7 +57,7 @@ public sealed class TelemetryController(ITelemetryIngestService ingest, ITelemet
             {
                 // A fresh scope per refresh: the request's own database connection is not held for the life of the stream.
                 using var scope = scopes.CreateScope();
-                await WriteAsync(await DashboardAsync(scope.ServiceProvider.GetRequiredService<ITelemetryQueryService>(), range, ct), ct);
+                await WriteAsync(await DashboardAsync(scope.ServiceProvider.GetRequiredService<ITelemetryQueryService>(), range, source, ct), ct);
             }
         }
         catch (OperationCanceledException)
@@ -90,8 +90,14 @@ public sealed class TelemetryController(ITelemetryIngestService ingest, ITelemet
     public async Task<ActionResult<TransferSavingsReportDto>> TransferSavings([FromQuery] TelemetryRangeQuery query, CancellationToken ct) => Ok(await queries.TransferSavingsAsync(query, ct));
 
     /// <summary>Cached briefly, so many open dashboards cost one set of queries.</summary>
-    private async Task<DashboardDto> DashboardAsync(ITelemetryQueryService service, string range, CancellationToken ct)
+    private async Task<DashboardDto> DashboardAsync(ITelemetryQueryService service, string range, string source, CancellationToken ct)
     {
+        var realOnly = source switch
+        {
+            "all" => false,
+            "real" => true,
+            _ => throw new FluentValidation.ValidationException([new FluentValidation.Results.ValidationFailure("source", "Use all or real.")]),
+        };
         var span = range switch
         {
             "1h" => TimeSpan.FromHours(1),
@@ -99,10 +105,10 @@ public sealed class TelemetryController(ITelemetryIngestService ingest, ITelemet
             "7d" => TimeSpan.FromDays(7),
             _ => throw new FluentValidation.ValidationException([new FluentValidation.Results.ValidationFailure("range", "Use 1h, 24h or 7d.")]),
         };
-        return (await cache.GetOrCreateAsync($"dashboard:{HttpContext.RequestServices.GetRequiredService<ICurrentActor>().OrganisationId}:{range}", entry =>
+        return (await cache.GetOrCreateAsync($"dashboard:{HttpContext.RequestServices.GetRequiredService<ICurrentActor>().OrganisationId}:{range}:{source}", entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(3);
-            return service.DashboardAsync(span, ct);
+            return service.DashboardAsync(span, realOnly, ct);
         }))!;
     }
 
