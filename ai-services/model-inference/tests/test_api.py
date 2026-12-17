@@ -69,6 +69,24 @@ def test_load_and_infer_onnx(onnx_model: Path) -> None:
     assert body["latencyMs"] >= 0
 
 
+@pytest.mark.skipif("EDGEAI_TEST_TFLITE" not in os.environ, reason="needs the exported model of ai-services/anomaly-detection")
+def test_trained_model_scores_the_same_as_tflite_and_onnx() -> None:
+    """EDGEAI_TEST_TFLITE: the .tflite file; the .onnx file of the same version lies next to it."""
+    source = Path(os.environ["EDGEAI_TEST_TFLITE"])
+    MODELS_ROOT.mkdir(exist_ok=True)
+    samples = np.random.default_rng(3).normal(size=(1, 16)).astype(np.float32)
+    scores = []
+    for path, name in ((source, "TFLITE"), (source.with_suffix(".onnx"), "ONNX")):
+        copy = MODELS_ROOT / path.name
+        copy.write_bytes(path.read_bytes())
+        response = client.post("/load", json={"modelPath": str(copy), "format": name, "threads": 1})
+        assert response.status_code == 200, response.text
+        response = client.post("/infer", json={"input": samples.reshape(-1).tolist(), "shape": [1, 16]})
+        assert response.status_code == 200, response.text
+        scores.append(response.json()["output"][0])
+    assert np.isclose(scores[0], scores[1], rtol=1e-3), scores
+
+
 def test_shape_mismatch_is_400(onnx_model: Path) -> None:
     client.post("/load", json={"modelPath": str(onnx_model), "format": "ONNX", "threads": 1})
     response = client.post("/infer", json={"input": [1, 2, 3], "shape": [1, 4]})

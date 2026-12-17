@@ -46,8 +46,9 @@ jobs:
         run: docker build -f infrastructure/docker/edge-agent.Dockerfile --build-arg RID=${{ matrix.rid }} -t edgeai/agent . 2>&1 | tee build.log; test ${PIPESTATUS[0]} = 0 || { grep -iE "error|warning IL" build.log | head -8 | sed 's/^/::error::/'; exit 1; }
       - name: The agent starts without .NET installed
         run: |
-          docker run --rm -d --name agent -e EDGEAGENT_Agent__DeviceCode=ci -e EDGEAGENT_Agent__ApiBaseUrl=https://127.0.0.1:1 edgeai/agent
-          sleep 5; docker logs agent 2>&1 | head -20 | sed 's/^/::notice::/'
+          docker run -d --name agent -e EDGEAGENT_Agent__DeviceCode=ci -e EDGEAGENT_Agent__ApiBaseUrl=https://127.0.0.1:1 edgeai/agent
+          sleep 5; docker logs agent 2>&1 | head -8 | sed 's/^/::notice::/'
+          docker logs agent 2>&1 | grep -q "EdgeAI" 
 
   python:
     runs-on: ubuntu-24.04
@@ -55,16 +56,30 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
+      - name: Train the anomaly model and export ONNX and TFLite
+        working-directory: ai-services/anomaly-detection
+        run: |
+          note() { tail -${2:-1} "$1" | sed "s/^/::$3::/"; }
+          pip install -q -r requirements.txt > pip.log 2>&1 || { note pip.log 4 error; exit 1; }
+          for step in "train.py --epochs 10" export_onnx.py export_tflite.py; do
+            python $step --version 1.0.0 > step.log 2>&1 || { note step.log 8 error; exit 1; }
+            note step.log 1 notice
+          done
       - name: Test the inference service
         working-directory: ai-services/model-inference
+        env: { EDGEAI_TEST_TFLITE: "${{ github.workspace }}/ai-services/anomaly-detection/models/1.0.0/vibration-anomaly-ae-1.0.0.tflite" }
         run: |
-          pip install -q -r requirements.txt pytest httpx onnx
+          python -m venv /tmp/service && . /tmp/service/bin/activate
+          pip install -q -r requirements.txt pytest httpx onnx > pip.log 2>&1 || { tail -4 pip.log | sed 's/^/::error::/'; exit 1; }
           python -m pytest -q 2>&1 | tee test.log; test ${PIPESTATUS[0]} = 0 || { tail -12 test.log | sed 's/^/::error::/'; exit 1; }
           tail -1 test.log | sed 's/^/::notice::/'
 
   platform:
-    # The server installation as documented, with ten gateways and the five-step demonstration.
-    runs-on: ubuntu-24.04
+    # The server installation as documented, with ten gateways and the five-step demonstration, on both processor types.
+    strategy:
+      fail-fast: false
+      matrix: { runner: [ubuntu-24.04, ubuntu-24.04-arm] }
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
       - name: Add the console, which has its own branch
@@ -87,7 +102,7 @@ jobs:
           check "api through the gateway" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test/health/ready)" 200
           check "api needs a sign-in" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test/api/devices)" 401
           check "agent api needs a certificate" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' 'https://edgeai.test:7443/api/agent/commands?wait=0')" 401
-          check "metrics are not public" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test:7443/metrics)" 404
+          check "metrics are not public" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test:7443/metrics)" 401 # not served on this port; unknown addresses ask for a sign-in
       - name: Demonstration
         working-directory: infrastructure/docker
         run: |

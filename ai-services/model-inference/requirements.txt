@@ -4,4 +4,4 @@ pydantic==2.11.4
 numpy==2.2.5
 onnxruntime==1.21.1
 # TFLite interpreter: LiteRT is the maintained package (Linux x86-64 / aarch64 wheels).
-ai-edge-litert==1.2.0; platform_system == "Linux"
+ai-edge-litert==2.1.2; platform_system == "Linux"

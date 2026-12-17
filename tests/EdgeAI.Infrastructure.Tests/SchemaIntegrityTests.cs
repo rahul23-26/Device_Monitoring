@@ -178,7 +178,7 @@ public class SchemaIntegrityTests(TestDatabase db)
 
         // Delete straight in the database (the change tracker would otherwise reject the severed required relationship client-side).
         var restrict = await Assert.ThrowsAsync<PostgresException>(() => ctx.ModelVersions.Where(v => v.Id == version.Id).ExecuteDeleteAsync());
-        Assert.Equal("23503", restrict.SqlState);
+        Assert.Contains(restrict.SqlState, new[] { "23503", "23001" }); // PostgreSQL 18 reports ON DELETE RESTRICT as 23001
     }
 
     [DatabaseFact]
