@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { ApiClient } from '../core/api-client';
 import { AuthService } from '../core/auth.service';
+import { Feature, Features } from '../core/features.service';
 import { Loader } from '../core/loader';
 import { Preferences, TranslatePipe } from '../core/preferences.service';
 
@@ -12,6 +13,7 @@ interface NavItem {
   link: string;
   permission?: string;
   exact?: boolean;
+  feature?: Feature;
 }
 
 const NAVIGATION: { title: string; items: NavItem[] }[] = [
@@ -35,6 +37,7 @@ const NAVIGATION: { title: string; items: NavItem[] }[] = [
     title: 'Deployments',
     items: [
       { label: 'Campaigns', link: '/deployments', permission: 'deployments.read', exact: true },
+      { label: 'Approvals', link: '/approvals', permission: 'deployments.read', feature: 'approval' },
       { label: 'Rollback history', link: '/deployments/rollbacks', permission: 'deployments.read' },
     ],
   },
@@ -44,14 +47,19 @@ const NAVIGATION: { title: string; items: NavItem[] }[] = [
       { label: 'Edge telemetry', link: '/telemetry', permission: 'telemetry.read' },
       { label: 'Model performance', link: '/performance', permission: 'telemetry.read' },
       { label: 'Drift monitoring', link: '/drift', permission: 'telemetry.read' },
+      { label: 'Anomaly review', link: '/reviews', permission: 'telemetry.read', feature: 'anomaly_review' },
+      { label: 'Reports', link: '/reports', feature: 'reports' },
     ],
   },
   {
     title: 'Administration',
     items: [
       { label: 'Users and roles', link: '/users', permission: 'users.read' },
+      { label: 'Organisations', link: '/organisations', permission: 'users.read' },
       { label: 'Audit log', link: '/audit', permission: 'audit.read' },
       { label: 'System configuration', link: '/settings', permission: 'system.manage' },
+      { label: 'Connected systems', link: '/connections', permission: 'system.manage', feature: 'webhooks' },
+      { label: 'Background jobs', link: '/jobs', permission: 'system.manage' },
     ],
   },
 ];
@@ -85,6 +93,7 @@ const NAVIGATION: { title: string; items: NavItem[] }[] = [
         </select>
         <button type="button" class="btn small" (click)="preferences.theme.set(preferences.theme() === 'dark' ? 'light' : 'dark')">{{ preferences.theme() === 'dark' ? 'Light' : 'Dark' }} theme</button>
         <a class="btn small" routerLink="/notifications">{{ 'Notifications' | tr }} @if (unread.data()) {<span class="count">{{ unread.data() }}</span>}</a>
+        <a class="btn small" routerLink="/help">{{ 'Help' | tr }}</a>
         <a class="btn small" routerLink="/account">{{ auth.user()?.fullName }}</a>
         <button type="button" class="btn small" (click)="auth.logout()">{{ 'Sign out' | tr }}</button>
       </div>
@@ -97,14 +106,16 @@ const NAVIGATION: { title: string; items: NavItem[] }[] = [
 export class Shell {
   readonly auth = inject(AuthService);
   readonly preferences = inject(Preferences);
+  private readonly features = inject(Features);
   private readonly api = inject(ApiClient);
   readonly menu = signal(false);
   readonly unread = new Loader(() => this.api.get<number>('notifications/unread-count')).load().every(30);
   readonly sections = computed(() =>
-    NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => !i.permission || this.auth.user()?.permissions.includes(i.permission)) })).filter((s) => s.items.length > 0),
+    NAVIGATION.map((s) => ({ ...s, items: s.items.filter((i) => (!i.permission || this.auth.can(i.permission)) && (!i.feature || this.features.on(i.feature))) })).filter((s) => s.items.length > 0),
   );
 
   constructor() {
+    this.features.load();
     inject(Router).events.pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed()).subscribe(() => {
       this.menu.set(false);
       this.unread.load();

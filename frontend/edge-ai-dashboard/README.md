@@ -1,6 +1,6 @@
 # Edge AI Console
 
-The Angular 21 admin console of the Universal Edge AI Deployment Framework: 17 screens for models, devices, rollouts,
+The Angular 21 admin console of the Universal Edge AI Deployment Framework: 25 screens for models, devices, rollouts, approvals, reports,
 monitoring and administration. No UI library; components, charts and styles are in `src/app/shared` and `src/styles.scss`.
 
 ## Run

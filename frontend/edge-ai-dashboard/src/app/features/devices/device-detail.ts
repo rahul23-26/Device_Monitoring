@@ -5,10 +5,12 @@ import { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api-client';
 import { AgentConfiguration, DeviceDeploymentDto, DeviceDetailDto, DeviceTelemetryDto, SimulationSwitches } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
+import { Features } from '../../core/features.service';
 import { AsPipe, words } from '../../core/format';
 import { Loader } from '../../core/loader';
 import { LineChart } from '../../shared/charts';
 import { Dialog, Feedback } from '../../shared/dialogs';
+import { Documents } from '../../shared/documents';
 import { RANGES, asCount, asMs, asPercent, finished, latency, problems, since, times, volume } from '../../shared/telemetry';
 import { Badge, Meter, PageHeader, State, Tabs } from '../../shared/ui';
 
@@ -18,7 +20,7 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
 
 @Component({
   selector: 'app-device-detail',
-  imports: [PageHeader, State, Badge, Meter, Tabs, LineChart, Dialog, FormsModule, RouterLink, AsPipe],
+  imports: [PageHeader, State, Badge, Meter, Tabs, LineChart, Dialog, Documents, FormsModule, RouterLink, AsPipe],
   template: `
     @if (device.data(); as d) {
       <app-page-header [heading]="d.name" [text]="d.deviceCode + ', ' + d.deviceClassName">
@@ -100,6 +102,7 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
             } @else {<p class="muted">Nothing was deployed to this device yet.</p>}
           } @else {<app-state [loader]="deployments" [lines]="3" />}
         </section>
+        @if (features.on('documents')) {<app-documents entityType="Device" [entityId]="d.id" [manage]="auth.can('devices.manage')" />}
       </div>
     } @else {<div class="card"><app-state [loader]="device" [lines]="8" /></div>}
 
@@ -143,6 +146,7 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
 })
 export class DeviceDetail {
   readonly auth = inject(AuthService);
+  readonly features = inject(Features);
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly feedback = inject(Feedback);

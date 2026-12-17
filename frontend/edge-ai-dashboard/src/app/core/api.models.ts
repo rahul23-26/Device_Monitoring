@@ -45,9 +45,88 @@ export interface AgentMeResponse {
   certificateExpiresAt: string;
 }
 
+export interface AiUsageDto {
+  from: string;
+  to: string;
+  currency: string;
+  cloudPer1000Inferences: number;
+  transferPerGb: number;
+  edgeDevicePerMonth: number;
+  inferences: number;
+  devices: number;
+  edgeCost: number;
+  cloudCost: number;
+  saved: number;
+  models: AiUsageRowDto[];
+}
+
+export interface AiUsageRowDto {
+  modelId: string;
+  modelName: string;
+  modelVersionId: string;
+  version: string;
+  devices: number;
+  inferences: number;
+  failures: number;
+  anomalies: number;
+  latencyAvgMs: number;
+  rawBytes: number;
+  uploadedBytes: number;
+  edgeTransferCost: number;
+  cloudCost: number;
+}
+
+export interface AnomalyReviewDto {
+  id: string;
+  deviceId: string;
+  deviceCode: string;
+  deviceName: string;
+  modelId: string;
+  modelName: string;
+  modelVersionId: string;
+  version: string;
+  windowStart: string;
+  windowEnd: string;
+  inferenceCount: number;
+  anomalyCount: number;
+  maxScore?: number | null;
+  status: ReviewStatus;
+  note?: string | null;
+  reviewedByName?: string | null;
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
 export interface AnomalySample {
   ts: string;
   score: number;
+}
+
+export interface ApprovalDecisionRequest {
+  comment?: string | null;
+}
+
+export interface ApprovalDto {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  summary: string;
+  status: ApprovalStatus;
+  requestedBy: string;
+  requestedByName: string;
+  requestedAt: string;
+  requestComment?: string | null;
+  decidedBy?: string | null;
+  decidedByName?: string | null;
+  decidedAt?: string | null;
+  decisionComment?: string | null;
+}
+
+export type ApprovalStatus = 'Pending' | 'Approved' | 'Rejected' | 'Withdrawn';
+
+export interface AssignGroupsRequest {
+  deviceGroupIds: string[];
 }
 
 export interface AuditLogDto {
@@ -106,6 +185,8 @@ export interface CampaignDto {
   createdBy: string;
   createdAt: string;
   updatedAt: string;
+  approvalRequired: boolean;
+  approval?: ApprovalDto | null;
 }
 
 export interface CampaignGroupDto {
@@ -162,6 +243,11 @@ export interface CreateModelRequest {
   taskType: string;
 }
 
+export interface CreateOrganisationRequest {
+  code: string;
+  name: string;
+}
+
 export interface CreateRoleRequest {
   name: string;
   description?: string | null;
@@ -174,6 +260,7 @@ export interface CreateUserRequest {
   fullName: string;
   roles: string[];
   password?: string | null;
+  organisationId?: string | null;
 }
 
 export interface CreatedUserDto {
@@ -188,6 +275,7 @@ export interface CurrentUserDto {
   fullName: string;
   roles: string[];
   permissions: string[];
+  organisationId?: string | null;
 }
 
 export interface DashboardDto {
@@ -215,6 +303,8 @@ export interface DashboardKpisDto {
   modelErrorRate: number;
   resourceUtilization: ResourceUtilizationDto;
 }
+
+export type DeliveryStatus = 'Pending' | 'Delivered' | 'Failed';
 
 export interface DeployCommand {
   campaignId: string;
@@ -474,6 +564,19 @@ export interface DeviceValidationDto {
   reason?: string | null;
 }
 
+export interface DocumentDto {
+  id: string;
+  entityType: string;
+  entityId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  checksumSha256: string;
+  description?: string | null;
+  uploadedByName: string;
+  uploadedAt: string;
+}
+
 export interface DownloadLinkDto {
   url: string;
   expiresAt: string;
@@ -560,6 +663,40 @@ export interface ErrorSourceDto {
   failures: number;
   inferences: number;
   errorRate: number;
+}
+
+export interface EvaluationCheck {
+  name: string;
+  limit: string;
+  measured: string;
+  passed: boolean;
+}
+
+export interface EvaluationDto {
+  id: string;
+  modelVersionId: string;
+  version: string;
+  dataset: string;
+  sampleCount: number;
+  passed: boolean;
+  metrics: EvaluationMetrics;
+  checks: EvaluationCheck[];
+  createdAt: string;
+}
+
+export interface EvaluationMetrics {
+  auc?: number | null;
+  precision?: number | null;
+  recall?: number | null;
+  f1?: number | null;
+  falseAlarmRate?: number | null;
+  latencyP50Ms: number;
+  latencyP95Ms: number;
+  loadMs: number;
+  failedSamples: number;
+  meanScoreNormal?: number | null;
+  meanScoreAnomalous?: number | null;
+  threshold: number;
 }
 
 export interface FeatureStats {
@@ -674,6 +811,19 @@ export interface InferenceWindow {
   anomalySamples?: AnomalySample[] | null;
 }
 
+export interface JobStatusDto {
+  name: string;
+  description: string;
+  intervalSeconds: number;
+  lastRunAt?: string | null;
+  lastDurationMs?: number | null;
+  runs: number;
+  failures: number;
+  lastError?: string | null;
+  lastFailureAt?: string | null;
+  lastResult?: string | null;
+}
+
 export type JsonElement = unknown;
 
 export interface LoginRequest {
@@ -746,6 +896,17 @@ export interface NotificationDto {
 
 export type NotificationSeverity = 'Info' | 'Warning' | 'Critical';
 
+export interface OrganisationDto {
+  id: string;
+  code: string;
+  name: string;
+  isActive: boolean;
+  userCount: number;
+  deviceCount: number;
+  groupCount: number;
+  createdAt: string;
+}
+
 export interface PackageSummaryDto {
   id: string;
   manifestSha256: string;
@@ -753,6 +914,22 @@ export interface PackageSummaryDto {
   sizeBytes: number;
   isCurrent: boolean;
   createdAt: string;
+}
+
+export interface PagedResultOfAnomalyReviewDto {
+  items: AnomalyReviewDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages?: number;
+}
+
+export interface PagedResultOfApprovalDto {
+  items: ApprovalDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages?: number;
 }
 
 export interface PagedResultOfAuditLogDto {
@@ -827,6 +1004,14 @@ export interface PagedResultOfUserDto {
   totalPages?: number;
 }
 
+export interface PagedResultOfWebhookDeliveryDto {
+  items: WebhookDeliveryDto[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages?: number;
+}
+
 export interface PermissionDto {
   code: string;
   description?: string | null;
@@ -879,6 +1064,12 @@ export interface RenewedCertificateDto {
   certificate: DeviceCertificateDto;
 }
 
+export interface ReportInfoDto {
+  name: string;
+  title: string;
+  description: string;
+}
+
 export interface ResetPasswordResponse {
   temporaryPassword: string;
 }
@@ -900,6 +1091,23 @@ export interface ResourceUtilizationDto {
   diskPercent: number;
   devicesReporting: number;
 }
+
+export interface ReviewDecisionRequest {
+  decision: ReviewStatus;
+  note?: string | null;
+}
+
+export interface ReviewQualityDto {
+  modelVersionId: string;
+  modelName: string;
+  version: string;
+  open: number;
+  confirmed: number;
+  falseAlarms: number;
+  precision?: number | null;
+}
+
+export type ReviewStatus = 'Open' | 'Confirmed' | 'FalseAlarm';
 
 export interface RevokeCertificateRequest {
   reason: string;
@@ -961,6 +1169,13 @@ export type RollbackStatus = 'InProgress' | 'Completed' | 'PartiallyCompleted' |
 
 export type RollbackTrigger = 'Auto' | 'Manual';
 
+export interface SaveWebhookConnectorRequest {
+  name: string;
+  url: string;
+  events: string[];
+  isEnabled?: boolean;
+}
+
 export interface SetDeviceStatusRequest {
   maintenance: boolean;
   reason?: string | null;
@@ -1000,6 +1215,10 @@ export interface SimulationSwitches {
   featureDrift: number;
   anomalyRate: number;
   disconnectSeconds?: number;
+}
+
+export interface SubmitApprovalRequest {
+  comment?: string | null;
 }
 
 export interface SystemConfigurationDto {
@@ -1109,6 +1328,11 @@ export interface UpdateModelVersionRequest {
   releaseNotes?: string | null;
 }
 
+export interface UpdateOrganisationRequest {
+  name: string;
+  isActive: boolean;
+}
+
 export interface UpdateUserRequest {
   email: string;
   fullName: string;
@@ -1125,6 +1349,8 @@ export interface UserDto {
   lastLoginAt?: string | null;
   createdAt: string;
   roles: string[];
+  organisationId?: string | null;
+  organisationName?: string | null;
 }
 
 export interface ValidationProblemDetails {
@@ -1190,4 +1416,33 @@ export interface WaveSummaryDto {
   wave: DeploymentWave;
   total: number;
   byStatus: Record<string, number>;
+}
+
+export interface WebhookConnectorDto {
+  id: string;
+  name: string;
+  url: string;
+  events: string[];
+  isEnabled: boolean;
+  pending: number;
+  failed: number;
+  lastDeliveredAt?: string | null;
+  createdAt: string;
+}
+
+export interface WebhookDeliveryDto {
+  id: string;
+  eventType: string;
+  status: DeliveryStatus;
+  attempts: number;
+  responseCode?: number | null;
+  lastError?: string | null;
+  nextAttemptAt: string;
+  createdAt: string;
+  deliveredAt?: string | null;
+}
+
+export interface WebhookSecretDto {
+  secret: string;
+  header: string;
 }

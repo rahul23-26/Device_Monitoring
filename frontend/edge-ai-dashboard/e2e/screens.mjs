@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 
 const [out = 'screens', base = 'http://localhost:4200', theme = 'light', width = '1440', language = 'en'] = process.argv.slice(2);
-const pages = ['/', '/models', '/models/upload', 'model', '/devices', '/devices/groups', '/devices/enrolment', 'device', '/deployments', '/deployments/new', 'campaign', '/deployments/rollbacks', '/telemetry', '/performance', '/drift', '/users', '/audit', '/settings', '/notifications', '/account', '/no-such-page'];
+const pages = ['/', '/models', '/models/upload', 'model', '/devices', '/devices/groups', '/devices/enrolment', 'device', '/deployments', '/deployments/new', 'campaign', '/deployments/rollbacks', '/approvals', '/telemetry', '/performance', '/drift', '/reviews', '/reports', '/users', '/organisations', '/connections', '/jobs', '/help', '/audit', '/settings', '/notifications', '/account', '/no-such-page'];
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome' });
 const context = await browser.newContext({ viewport: { width: Number(width), height: 900 }, colorScheme: theme, ignoreHTTPSErrors: true });

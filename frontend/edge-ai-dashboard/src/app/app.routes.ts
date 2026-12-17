@@ -33,7 +33,15 @@ export const routes: Routes = [
       { path: 'audit', title: 'Audit log', canActivate: [requires('audit.read')], loadComponent: () => import('./features/admin/audit-log').then((m) => m.AuditLog) },
       { path: 'settings', title: 'System configuration', canActivate: [requires('system.manage')], loadComponent: () => import('./features/admin/settings').then((m) => m.Settings) },
 
+      { path: 'approvals', title: 'Approvals', canActivate: [requires('deployments.read')], loadComponent: () => import('./features/deployments/approvals').then((m) => m.Approvals) },
+      { path: 'reviews', title: 'Anomaly review', canActivate: [requires('telemetry.read')], loadComponent: () => import('./features/monitoring/reviews').then((m) => m.Reviews) },
+      { path: 'reports', title: 'Reports', loadComponent: () => import('./features/reports/reports').then((m) => m.Reports) },
+      { path: 'organisations', title: 'Organisations', canActivate: [requires('users.read')], loadComponent: () => import('./features/admin/organisations').then((m) => m.Organisations) },
+      { path: 'connections', title: 'Connected systems', canActivate: [requires('system.manage')], loadComponent: () => import('./features/admin/webhooks').then((m) => m.Webhooks) },
+      { path: 'jobs', title: 'Background jobs', canActivate: [requires('system.manage')], loadComponent: () => import('./features/admin/jobs').then((m) => m.Jobs) },
+
       { path: 'notifications', title: 'Notifications', loadComponent: () => import('./features/account/notifications').then((m) => m.Notifications) },
+      { path: 'help', title: 'Help', loadComponent: () => import('./features/account/help').then((m) => m.Help) },
       { path: 'account', title: 'My account', loadComponent: () => import('./features/account/account').then((m) => m.Account) },
       { path: 'no-access', title: 'No access', loadComponent: () => import('./features/account/message-pages').then((m) => m.NoAccess) },
       { path: '**', title: 'Page not found', loadComponent: () => import('./features/account/message-pages').then((m) => m.NotFound) },

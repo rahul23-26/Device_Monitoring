@@ -5,16 +5,20 @@ import { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api-client';
 import { CompatibilityDto, ModelDto, ModelVersionDto, ModelVersionStatus, VerificationResultDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
+import { save } from '../../core/download';
+import { Features } from '../../core/features.service';
 import { AsPipe } from '../../core/format';
 import { Loader } from '../../core/loader';
 import { Dialog, Feedback } from '../../shared/dialogs';
+import { Documents } from '../../shared/documents';
 import { Badge, Empty, PageHeader, State } from '../../shared/ui';
+import { Evaluations } from './evaluations';
 
 const LIFECYCLE: ModelVersionStatus[] = ['Uploaded', 'Packaged', 'Signed', 'Verified', 'Released'];
 
 @Component({
   selector: 'app-model-detail',
-  imports: [PageHeader, State, Empty, Badge, Dialog, RouterLink, JsonPipe, AsPipe],
+  imports: [PageHeader, State, Empty, Badge, Dialog, RouterLink, JsonPipe, AsPipe, Evaluations, Documents],
   template: `
     @if (model.data(); as m) {
       <app-page-header [heading]="m.name" [text]="m.description ?? ''">
@@ -90,6 +94,12 @@ const LIFECYCLE: ModelVersionStatus[] = ['Uploaded', 'Packaged', 'Signed', 'Veri
     } @else {
       <div class="card"><app-state [loader]="versions" /></div>
     }
+    @if (model.data(); as m) {
+      <div class="stack gap">
+        @if (features.on('model_evaluation')) {<app-evaluations [modelId]="m.id" [version]="selected()" [manage]="auth.can('models.manage')" />}
+        @if (features.on('documents')) {<app-documents entityType="Model" [entityId]="m.id" [manage]="auth.can('models.manage')" />}
+      </div>
+    }
     @if (manifest()) {
       <app-dialog heading="Package manifest" [wide]="true" (closed)="manifest.set(null)"><div class="body"><pre>{{ manifest() | json }}</pre></div></app-dialog>
     }
@@ -115,6 +125,7 @@ const LIFECYCLE: ModelVersionStatus[] = ['Uploaded', 'Packaged', 'Signed', 'Veri
 })
 export class ModelDetail {
   readonly auth = inject(AuthService);
+  readonly features = inject(Features);
   private readonly api = inject(ApiClient);
   private readonly feedback = inject(Feedback);
   readonly id = input.required<string>();
@@ -222,12 +233,4 @@ export class ModelDetail {
       },
     });
   }
-}
-
-export function save(blob: Blob, name: string): void {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }

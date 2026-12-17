@@ -7,6 +7,7 @@ import { CampaignDto, DeviceGroupDto, ModelDto, ModelVersionDto, ValidationRepor
 import { Loader } from '../../core/loader';
 import { Feedback } from '../../shared/dialogs';
 import { Badge, Empty, PageHeader, State } from '../../shared/ui';
+import { Decisions } from './decisions';
 
 @Component({
   selector: 'app-campaign-form',
@@ -52,9 +53,10 @@ import { Badge, Empty, PageHeader, State } from '../../shared/ui';
               </dl>
               <p></p>
               @for (d of rejected(); track d.deviceId) {<div class="check"><app-badge value="Failed" /> {{ d.deviceName }}: {{ d.reason }}</div>}
-              <p class="hint">{{ r.isValid ? 'The campaign can start.' : 'The campaign cannot start. Change the groups or the version.' }}</p>
+              <p class="hint">{{ !r.isValid ? 'The campaign cannot start. Change the groups or the version.' : draft()!.approvalRequired ? 'The devices are ready. A second person must approve before the start.' : 'The campaign can start.' }}</p>
               <div class="actions">
-                @if (r.isValid && !scheduledAt()) {<button type="button" class="btn primary" [disabled]="busy()" (click)="start()">Start rollout</button>}
+                @if (r.isValid && draft()!.approvalRequired) {<button type="button" class="btn primary" [disabled]="busy()" (click)="decisions.ask(draft()!.id, open)">Ask for approval</button>}
+                @else if (r.isValid && !scheduledAt()) {<button type="button" class="btn primary" [disabled]="busy()" (click)="start()">Start rollout</button>}
                 <a class="btn" [routerLink]="['/deployments', draft()!.id]">{{ scheduledAt() ? 'Open scheduled campaign' : 'Keep as draft' }}</a>
               </div>
             } @else {<p class="muted">Shows which devices take part and whether each one can run the version. Nothing is sent yet.</p>}
@@ -67,6 +69,7 @@ import { Badge, Empty, PageHeader, State } from '../../shared/ui';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CampaignForm {
+  readonly decisions = inject(Decisions);
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly feedback = inject(Feedback);
@@ -91,6 +94,7 @@ export class CampaignForm {
   readonly draft = signal<CampaignDto | null>(null);
   readonly report = signal<ValidationReportDto | null>(null);
   readonly busy = signal(false);
+  readonly open = () => void this.router.navigate(['/deployments', this.draft()!.id]);
   readonly error = signal('');
   readonly ready = computed(() => this.name().trim() !== '' && this.versionId() !== '' && this.groupIds().length > 0);
   readonly rejected = computed(() => (this.report()?.devices ?? []).filter((d) => !d.isCompatible).slice(0, 20));
@@ -139,6 +143,6 @@ export class CampaignForm {
     if ((await this.feedback.confirm({ title: 'Start rollout', text: `${r.canaryCount} canary device(s) receive the version now, then the other ${r.deviceCount - r.canaryCount} if the canary stays healthy.`, confirm: 'Start rollout' })) === null) {
       return;
     }
-    this.api.post(`deployments/${this.draft()!.id}/start`).subscribe({ next: () => void this.router.navigate(['/deployments', this.draft()!.id]), error: (e) => this.feedback.failed(e) });
+    this.api.post(`deployments/${this.draft()!.id}/start`).subscribe({ next: this.open, error: (e) => this.feedback.failed(e) });
   }
 }

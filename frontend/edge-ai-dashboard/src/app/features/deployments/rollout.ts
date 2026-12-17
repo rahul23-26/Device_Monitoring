@@ -5,11 +5,14 @@ import { Subscription, interval } from 'rxjs';
 import { ApiClient } from '../../core/api-client';
 import { CampaignDto, HistoryEntryDto, RollbackDetailDto, TargetDto, TargetStatus, WaveSummaryDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
+import { Features } from '../../core/features.service';
 import { AsPipe, duration } from '../../core/format';
 import { LiveService } from '../../core/live.service';
 import { ListLoader, Loader } from '../../core/loader';
 import { Feedback } from '../../shared/dialogs';
+import { Documents } from '../../shared/documents';
 import { LIST_UI, Meter } from '../../shared/ui';
+import { Decisions } from './decisions';
 
 const RUNNING = ['Canary', 'InProgress', 'RollingBack', 'Paused'];
 const STATUSES: TargetStatus[] = ['Healthy', 'Installed', 'Installing', 'Verifying', 'Downloading', 'Notified', 'Pending', 'Skipped', 'RolledBack', 'Failed'];
@@ -17,13 +20,16 @@ const ROLLBACK_LIMIT_SECONDS = 120;
 
 @Component({
   selector: 'app-rollout',
-  imports: [LIST_UI, Meter, RouterLink],
+  imports: [LIST_UI, Meter, RouterLink, Documents],
   template: `
     @if (campaign.data(); as c) {
       <app-page-header [heading]="c.name" [text]="c.modelName + ' ' + c.version + ' to ' + groupNames(c)">
         <app-badge [value]="c.status" />
         @if (auth.can('deployments.manage')) {
-          @if (c.status === 'Draft' || c.status === 'Scheduled') {<button type="button" class="btn primary" (click)="start(c)">Start</button><button type="button" class="btn" (click)="cancel(c)">Cancel campaign</button>}
+          @if (editable(c)) {
+            @if (!c.approvalRequired || c.approval?.status === 'Approved') {<button type="button" class="btn primary" (click)="start(c)">Start</button>}
+            @else if (c.approval?.status !== 'Pending') {<button type="button" class="btn primary" (click)="decisions.ask(c.id, reload)">Ask for approval</button>}
+            <button type="button" class="btn" (click)="cancel(c)">Cancel campaign</button>}
           @if (c.status === 'Canary') {<button type="button" class="btn" (click)="promote(c)">Promote now</button>}
           @if (c.status === 'Canary' || c.status === 'InProgress') {<button type="button" class="btn" (click)="act('pause', 'Campaign paused')">Pause</button>}
           @if (c.status === 'Paused') {<button type="button" class="btn primary" (click)="act('resume', 'Campaign resumed')">Resume</button>}
@@ -31,6 +37,24 @@ const ROLLBACK_LIMIT_SECONDS = 120;
         @if (auth.can('deployments.rollback') && canRollBack(c)) {<button type="button" class="btn danger" (click)="rollback(c)">Roll back</button>}
       </app-page-header>
       <div class="stack">
+        @if (editable(c) && c.approvalRequired) {
+          <section class="card approval">
+            <div><strong>Approval by a second person</strong>
+              @if (c.approval; as a) {
+                <p>Asked by {{ a.requestedByName }} {{ a.requestedAt | as: 'ago' }}.@if (a.decidedByName) { Decided by {{ a.decidedByName }} {{ a.decidedAt | as: 'ago' }}.}@if (a.decisionComment) { {{ a.decisionComment }}}</p>
+              } @else {<p>Nobody was asked yet. Devices receive nothing before the approval.</p>}
+            </div>
+            <div class="actions">
+              @if (c.approval; as a) {
+                <app-badge [value]="a.status" />
+                @if (a.status === 'Pending') {
+                  @if (a.requestedBy === auth.user()?.id) {<button type="button" class="btn" (click)="decisions.withdraw(a, reload)">Withdraw request</button>}
+                  @else if (auth.can('deployments.approve')) {<button type="button" class="btn primary" (click)="decisions.approve(a, reload)">Approve</button><button type="button" class="btn" (click)="decisions.reject(a, reload)">Reject</button>}
+                }
+              } @else {<app-badge value="NotRequested" />}
+            </div>
+          </section>
+        }
         @if (c.failureReason) {<div class="form-error" role="alert"><strong>Canary failed.</strong> {{ c.failureReason }}</div>}
         <ol class="stages">
           @for (s of stages(); track s.name) {<li [class]="s.state"><strong>{{ s.name }}</strong><span>{{ s.text }}</span></li>}
@@ -95,10 +119,13 @@ const ROLLBACK_LIMIT_SECONDS = 120;
             </ol>
           } @else {<app-state [loader]="history" [lines]="4" />}
         </section>
+        @if (features.on('documents')) {<app-documents entityType="DeploymentCampaign" [entityId]="c.id" [manage]="auth.can('deployments.manage')" />}
       </div>
     } @else {<div class="card"><app-state [loader]="campaign" [lines]="8" /></div>}
   `,
   styles: `
+    .approval { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .approval p { margin: 2px 0 0; color: var(--muted); }
     .stages { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; }
     .stages li { display: grid; background: var(--surface); border: 1px solid var(--line); border-top: 4px solid var(--line); border-radius: 6px; padding: 10px 12px; }
     .stages span { color: var(--muted); font-size: 13px; }
@@ -113,6 +140,8 @@ const ROLLBACK_LIMIT_SECONDS = 120;
 })
 export class Rollout {
   readonly auth = inject(AuthService);
+  readonly features = inject(Features);
+  readonly decisions = inject(Decisions);
   private readonly api = inject(ApiClient);
   private readonly live = inject(LiveService);
   private readonly feedback = inject(Feedback);
@@ -172,6 +201,8 @@ export class Rollout {
 
   healthy = (w: WaveSummaryDto): number => w.byStatus['Healthy'] ?? 0;
   groupNames = (c: CampaignDto): string => c.groups.map((g) => g.name).join(', ');
+  readonly reload = () => this.refresh();
+  editable = (c: CampaignDto): boolean => c.status === 'Draft' || c.status === 'Scheduled';
   running = (c: CampaignDto): boolean => RUNNING.includes(c.status);
   canRollBack = (c: CampaignDto): boolean => ['Canary', 'InProgress', 'Paused', 'Successful'].includes(c.status);
   counts = (w: WaveSummaryDto): [string, number][] => STATUSES.filter((s) => w.byStatus[s]).map((s) => [s, w.byStatus[s]]);

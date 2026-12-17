@@ -6,8 +6,8 @@ import { TranslatePipe } from '../core/preferences.service';
 type Tone = 'good' | 'warning' | 'critical' | 'info' | 'neutral';
 
 const TONES: Record<string, Tone> = {
-  Online: 'good', Healthy: 'good', Active: 'good', Released: 'good', Successful: 'good', Completed: 'good', Verified: 'good', Success: 'good', Pass: 'good', Approved: 'good', Stable: 'good',
-  Degraded: 'warning', Warning: 'warning', Maintenance: 'warning', Paused: 'warning', RollingBack: 'warning', RolledBack: 'warning', PartiallyCompleted: 'warning', Deprecated: 'warning', Denied: 'warning', Pending: 'neutral',
+  Online: 'good', Healthy: 'good', Active: 'good', Released: 'good', Successful: 'good', Completed: 'good', Verified: 'good', Success: 'good', Pass: 'good', Approved: 'good', Stable: 'good', Delivered: 'good',
+  Degraded: 'warning', Warning: 'warning', Maintenance: 'warning', Paused: 'warning', RollingBack: 'warning', RolledBack: 'warning', PartiallyCompleted: 'warning', Deprecated: 'warning', Denied: 'warning', Late: 'warning', Suspended: 'warning', Open: 'warning', Pending: 'neutral',
   Error: 'critical', Unhealthy: 'critical', Failed: 'critical', Revoked: 'critical', Critical: 'critical', Fail: 'critical', Offline: 'critical', Rejected: 'critical',
   DeploymentInProgress: 'info', InProgress: 'info', Canary: 'info', Notified: 'info', Downloading: 'info', Verifying: 'info', Installing: 'info', Installed: 'info', Signed: 'info', Packaged: 'info', Scheduled: 'info',
 };
