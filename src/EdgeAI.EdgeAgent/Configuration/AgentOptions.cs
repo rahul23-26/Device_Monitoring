@@ -38,6 +38,8 @@ public sealed class AgentOptions
 
     public int DownloadRetryCount { get; set; } = 5;
     public int DownloadTimeoutSeconds { get; set; } = 600;
+    /// <summary>Renew the device certificate when fewer than this many days remain (platform default certificates.renew_before_days = 14).</summary>
+    public int CertificateRenewBeforeDays { get; set; } = 14;
 
     public string IdentityDirectory => Path.Combine(DataDirectory, "identity");
     public string ModelsDirectory => Path.Combine(DataDirectory, "models");

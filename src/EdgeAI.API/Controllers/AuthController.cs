@@ -58,4 +58,5 @@ public static class RateLimitPolicies
 {
     public const string Login = "login";
     public const string Global = "global";
+    public const string Enrollment = "enrollment";
 }

@@ -71,7 +71,7 @@ Conventions
 | POST | `/api/devices/enrollment-tokens` | JWT:devices.manage | Create one-time enrollment token (class, optional group, TTL) |
 | GET | `/api/devices/enrollment-tokens` | JWT:devices.read | List (hashed; shows used/expired) |
 | DELETE | `/api/devices/enrollment-tokens/{id}` | JWT:devices.manage | Revoke unused token |
-| POST | `/api/devices/register` | anonymous + enrollment token (rate limited) | Register device with CSR -> certificate, ids, endpoints, pinned signing public key |
+| POST | `/api/devices/register` | anonymous + enrollment token (rate limited, `RateLimiting:EnrollmentPerMinute`) | Register device with CSR -> certificate (CN = device code), CA chain, endpoints, trusted signing keys, configuration. 401 unknown/used/expired/revoked token, 403 class mismatch, 409 code already holds an active certificate, 422 CSR invalid or CN mismatch |
 | GET | `/api/devices` | JWT:devices.read | Paged; filters: `groupId`, `classId`, `location`, `status`, `health`, `modelVersionId`, `search` |
 | GET | `/api/devices/{id}` | JWT:devices.read | Device, class, groups, certificate, current model, last telemetry |
 | PUT | `/api/devices/{id}` | JWT:devices.manage | Name, location, maintenance flag |
@@ -81,7 +81,7 @@ Conventions
 | PUT | `/api/devices/{id}/status` | JWT:devices.manage | Set `Maintenance` / clear |
 | GET | `/api/devices/{id}/certificates` | JWT:devices.read | Certificate history |
 | POST | `/api/devices/{id}/certificates/revoke` | JWT:devices.manage | Revoke active cert (device must re-enrol) |
-| POST | `/api/devices/{id}/certificates/renew` | mTLS:device | Agent-initiated renewal with new CSR |
+| POST | `/api/devices/{id}/certificates/renew` | mTLS:device | Agent-initiated renewal with new CSR; 403 when `{id}` is not the caller. Previous certificate stays valid until it expires |
 | GET | `/api/devices/{id}/deployments` | JWT:devices.read | Per-device deployment history |
 | GET | `/api/device-classes` | JWT:devices.read | Classes |
 | GET | `/api/device-groups` | JWT:devices.read | Groups with device counts and status breakdown |
@@ -94,12 +94,14 @@ Conventions
 
 ## 5. Agent-facing endpoints (consumed by DOM-02, all mTLS)
 
+Device identity comes only from the client certificate: chain to the device CA, validity period, SHA-256 thumbprint matched to an `Active` row in `device_certificates`. Revoked -> 403, anything else -> 401 with `WWW-Authenticate: ClientCertificate`. Kestrel terminates mTLS directly; behind a TLS-terminating gateway the certificate arrives in the header named by `DeviceAuth:ForwardedCertificateHeader` (the gateway must strip it from inbound traffic).
+
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | GET | `/api/agent/me` | mTLS:device | Identity echo, server time, assigned configuration, current expected model version |
 | POST | `/api/agent/heartbeat` | mTLS:device | Fallback presence when MQTT unavailable (agent version, uptime) |
-| GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL, only if the device has a target for that package |
-| POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` |
+| GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL (or `.../download/content` streamed by the API), only if the device has a target in an active campaign shipping that package; 403 otherwise |
+| POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` (202). Monotonic: late/duplicate reports never move a target backwards; Healthy/RolledBack update the device's current version |
 | GET | `/api/agent/ping` | mTLS:device | Connectivity probe for the buffer's reconnect logic |
 
 ## 6. Deployments (DOM-04)

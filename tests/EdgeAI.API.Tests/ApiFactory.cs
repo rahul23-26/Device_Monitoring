@@ -15,6 +15,8 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100) : WebA
     public const string AdminUser = "admin";
     public const string AdminPassword = "Admin-Password-1234";
     public const string SigningKey = "test-signing-key-test-signing-key-test-signing-key";
+    /// <summary>Tests present device certificates through the gateway header instead of a TLS handshake (TestServer has no TLS).</summary>
+    public const string ClientCertificateHeader = "X-Client-Cert";
 
     /// <summary>Per-factory scratch directory for object storage and signing keys (deleted on dispose).</summary>
     public string ScratchRoot { get; } = Path.Combine(Path.GetTempPath(), "edgeai-tests", Guid.NewGuid().ToString("N"));
@@ -41,6 +43,15 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100) : WebA
                 ["Signing:Provider"] = "Local",
                 ["Signing:Local:KeyDirectory"] = Path.Combine(ScratchRoot, "keys"),
                 ["Signing:Local:KeyId"] = "test-signing-v1",
+                ["Ca:Provider"] = "Local",
+                ["Ca:Local:KeyDirectory"] = Path.Combine(ScratchRoot, "ca"),
+                ["Ca:Local:GenerateIfMissing"] = "true",
+                ["DeviceAuth:ForwardedCertificateHeader"] = ClientCertificateHeader,
+                ["Mqtt:Enabled"] = "false",
+                ["Agent:ApiBaseUrl"] = "",
+                ["Agent:MqttHost"] = "mqtt.test.local",
+                ["Agent:MqttPort"] = "8883",
+                ["RateLimiting:EnrollmentPerMinute"] = "1000",
             });
         });
     }

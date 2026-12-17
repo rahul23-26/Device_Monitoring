@@ -47,3 +47,6 @@ infrastructure/docker/data/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Local dev CA / local state
+.local/

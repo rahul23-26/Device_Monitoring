@@ -74,6 +74,31 @@ public sealed class EnrollmentService(IOptions<AgentOptions> options, Certificat
         }
     }
 
+    /// <summary>Renews the certificate over mTLS when it is close to expiry. Safe to call often; returns true when a new certificate was stored.</summary>
+    public async Task<bool> RenewCertificateIfNeededAsync(CancellationToken ct)
+    {
+        var expiry = store.CertificateExpiry();
+        if (expiry is null || expiry.Value - DateTimeOffset.UtcNow > TimeSpan.FromDays(Math.Max(1, _options.CertificateRenewBeforeDays)))
+        {
+            return false;
+        }
+
+        try
+        {
+            var deviceId = store.LoadDeviceId();
+            var renewed = await api.RenewCertificateAsync(deviceId, store.CreateCsr(_options.DeviceCode), ct);
+            store.Store(deviceId, renewed.CertificatePem, renewed.CaChainPem);
+            api.ResetIdentity();
+            logger.LogInformation("Device certificate renewed; new expiry {Expiry}", renewed.CertificateExpiresAt);
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or PlatformApiException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Certificate renewal failed ({Error}); will retry at the next heartbeat", ex.Message);
+            return false;
+        }
+    }
+
     private async Task RefreshFromServerAsync(CancellationToken ct)
     {
         try

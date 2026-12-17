@@ -24,6 +24,7 @@
     <PackageReference Include="Konscious.Security.Cryptography.Argon2" />
     <PackageReference Include="VaultSharp" />
     <PackageReference Include="Minio" />
+    <PackageReference Include="MQTTnet" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>

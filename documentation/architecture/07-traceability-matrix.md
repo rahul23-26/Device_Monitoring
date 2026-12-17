@@ -42,20 +42,20 @@ execution report.
 
 | Req | Requirement | Component | Planned implementation | Planned test | Status |
 |-----|-------------|-----------|------------------------|--------------|--------|
-| M3-01 | Registration | EnrollmentService | `Application/Devices/EnrollmentService.cs` | `RegistrationTests`, `Token_Single_Use`, `Expired_Token_401` | Planned |
-| M3-02 | Authentication | DeviceCertificateAuthHandler | `API/Authentication/DeviceCertificateAuthHandler.cs` | `SecurityTests.Agent_*` | Planned |
-| M3-03 | Inventory | `GET /api/devices` | `DeviceService.Search` | `DeviceApiTests.Pagination_And_Filters` | Planned |
-| M3-04 | Grouping | DeviceGroupService | `Application/Devices/DeviceGroupService.cs` | `DeviceGroupApiTests` | Planned |
-| M3-05 | Classification | `device_classes` | seed + `GET /api/device-classes` | `DeviceClassTests` | Planned |
-| M3-06 | Status monitoring | DevicePresenceService (LWT + timeout) | `BackgroundServices/Health/DevicePresenceService.cs` | `PresenceTests.Lwt_Marks_Offline`, `Timeout_Marks_Offline` | Planned |
-| M3-07 | Configuration | `PUT /api/devices/{id}/configuration` -> ConfigCommand | `DeviceService.PushConfiguration` | `ConfigPushTests` | Planned |
+| M3-01 | Registration | EnrollmentService (one-time hashed token, atomic claim, CSR -> certificate) | `Application/Devices/EnrollmentService.cs`, `EnrollmentTokenService.cs` | `DevicesApiTests.Register_with_one_time_token_*`, `Register_rejects_*` | Verified (Phase 6) |
+| M3-02 | Authentication | DeviceCertificateAuthHandler (chain to device CA, validity, thumbprint lookup, revoked -> 403) | `API/Authentication/DeviceCertificateAuthentication.cs` | `DevicesApiTests.Device_certificate_authenticates_agent_endpoints_and_nothing_else` | Verified (Phase 6) |
+| M3-03 | Inventory | `GET /api/devices`, `GET /api/devices/{id}` | `DeviceService.ListAsync/GetAsync` | `DevicesApiTests.Inventory_filters_groups_configuration_push_and_maintenance` | Verified (Phase 6) |
+| M3-04 | Grouping | DeviceGroupService (CRUD, membership, delete blocked by active campaign) | `Application/Devices/DeviceGroupService.cs` | `DevicesApiTests.Inventory_filters_*`, `Agent_reports_progress_*` (409 on delete) | Verified (Phase 6) |
+| M3-05 | Classification | `device_classes` seed + `GET /api/device-classes` with device counts; token bound to a class | `DeviceClassService` | `DevicesApiTests.Inventory_filters_*`, `Register_rejects_*` (class mismatch 403) | Verified (Phase 6) |
+| M3-06 | Status monitoring | PresenceService (heartbeat/ping/progress sightings) + PresenceMonitor sweep (`presence.offline_after_seconds`) | `Application/Devices/PresenceService.cs`, `API/Workers/PresenceMonitor.cs` | `DevicesApiTests.Presence_sweep_marks_stale_devices_offline` | Verified (Phase 6); MQTT LWT bridge Planned (Phase 11) |
+| M3-07 | Configuration | `PUT /api/devices/{id}/configuration` -> stored + `Config` DeviceCommand via `ICommandPublisher` (MQTT or in-memory) | `DeviceService.SetConfigurationAsync`, `Infrastructure/Messaging/CommandPublishers.cs` | `DevicesApiTests.Inventory_filters_*` (command observed, invalid config 400) | Verified (Phase 6); broker publish Planned to exercise (Phase 11) |
 | M3-08 | Device-model compatibility | CompatibilityValidator | `Domain/Rules/CompatibilityRule.cs` | `CompatibilityTests` | Planned |
-| M3-09 | Certificate management | CertificateService, CA | `Application/Devices/CertificateService.cs`, `Infrastructure/Security/*CertificateAuthority.cs` | `CertificateTests.Issue_Revoke_Renew` | Planned |
-| M3-10 | mTLS | Kestrel/Kong client cert, Mosquitto `require_certificate` | `API/Program.cs`, `infrastructure/docker/mosquitto/` | `SecurityTests.Mtls_*` | Planned |
-| M3-11 | Last-seen | `devices.last_seen_at` updated by presence/telemetry | `DevicePresenceService` | `PresenceTests` | Planned |
-| M3-12 | Health status | derived from telemetry thresholds + deployment state | `Application/Devices/DeviceHealthCalculator.cs` | `DeviceHealthTests` | Planned |
-| M3-13 | Statuses Online/Offline/Maintenance/DeploymentInProgress/Error | `DeviceStatus` enum + transitions | `Domain/Enums/DeviceStatus.cs` | `DeviceStatusTests` | Planned |
-| M3-14 | Filters by group/type/location/status | query filters | `DeviceService.Search` | `DeviceApiTests.Filters` | Planned |
+| M3-09 | Certificate management | DeviceCertificateService (list, revoke, agent renew) + LocalCertificateAuthority / VaultPkiCertificateAuthority; agent auto-renews before expiry | `Application/Devices/DeviceCertificateService.cs`, `Infrastructure/Security/*CertificateAuthority.cs`, `EdgeAgent/Identity/EnrollmentService.RenewCertificateIfNeededAsync` | `LocalCertificateAuthorityTests` (6), `DevicesApiTests.Device_renews_*`, `Device_certificate_*` | Verified (Phase 6); Vault PKI Planned to exercise (Phase 11) |
+| M3-10 | mTLS | Kestrel `AllowCertificate` + DeviceCertificate scheme; gateway header forwarding (`DeviceAuth:ForwardedCertificateHeader`); Mosquitto `require_certificate` | `API/Program.cs`, `API/Authentication/DeviceCertificateAuthentication.cs`, `infrastructure/docker/mosquitto/` | `DevicesApiTests.Device_certificate_*` (header path) | Verified (Phase 6, forwarded-header path); TLS handshake path + Mosquitto Planned (Phase 11) |
+| M3-11 | Last-seen | `devices.last_seen_at` set by `/api/agent/me`, heartbeat, ping, progress (telemetry in Phase 8) | `PresenceService.MarkSeenAsync` | `DevicesApiTests.Device_certificate_*` (health shows lastSeenAt) | Verified (Phase 6) |
+| M3-12 | Health status | `GET /api/devices/{id}/health` (status, online, last resource snapshot, active deployment, certificate); health grading from telemetry thresholds | `DeviceService.GetHealthAsync` | `DevicesApiTests` (health view) | Endpoint Verified (Phase 6); telemetry-derived grading Planned (Phase 8) |
+| M3-13 | Statuses Online/Offline/Maintenance/DeploymentInProgress/Error | `DeviceStatus` enum; `PUT /api/devices/{id}/status` (Maintenance sticky across heartbeats); presence toggles Online/Offline only | `DeviceService.SetStatusAsync`, `PresenceService` | `DevicesApiTests.Inventory_filters_*` | Verified (Phase 6); DeploymentInProgress set by orchestrator (Phase 7) |
+| M3-14 | Filters by group/type/location/status | `groupId`, `classId`, `location`, `status`, `health`, `modelVersionId`, `search`, sort whitelist | `DeviceService.ListAsync` | `DevicesApiTests.Inventory_filters_*` | Verified (Phase 6) |
 
 ## DOM-04 Rollout Manager
 
@@ -102,7 +102,7 @@ execution report.
 | UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard` + dashboard feature | `DashboardQueryTests.All_Twelve_Kpis` | Planned |
 | SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Verified (Phase 3) |
 | SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthApiTests.Viewer_*`, `ModelsApiTests.Model_endpoints_require_permissions` | Verified (Phase 3/4) |
-| SEC-03 | Secure device auth / mTLS | see M3-02, M3-10 | `SecurityTests.Mtls_*` | Planned |
+| SEC-03 | Secure device auth / mTLS | see M3-02, M3-10; device certificates open no console endpoint, user tokens open no agent endpoint | `DevicesApiTests.Device_certificate_authenticates_agent_endpoints_and_nothing_else` | Verified (Phase 6, forwarded-header path); TLS handshake path Planned (Phase 11) |
 | SEC-04 | Signed packages + SHA-256 | see M1-08, M2-05 | `PackageSecurityTests` (platform), `DeploymentTests` (agent) | Verified (Phase 4/5) |
 | SEC-05 | Secrets outside source | Vault provider, empty appsettings, MinIO/Transit credentials from Vault | Trivy secret scan, repo grep in CI | Implemented; CI scan Planned (Phase 11) |
 | SEC-06 | Upload validation | `ModelFileInspector` + size/extension from system configuration | `ModelFileInspectorTests`, `ModelsApiTests.Upload_rejects_*` | Verified (Phase 4) |

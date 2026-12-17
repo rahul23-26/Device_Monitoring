@@ -79,6 +79,7 @@ public sealed class AgentWorker(
                 try
                 {
                     await api.HeartbeatAsync(new Heartbeat(AgentState.AgentVersion, state.UptimeSeconds, state.CurrentVersionId, buffer.Count(), DateTimeOffset.UtcNow), ct);
+                    await enrollment.RenewCertificateIfNeededAsync(ct);
                 }
                 catch (Exception ex) when (ex is HttpRequestException or PlatformApiException or TaskCanceledException && !ct.IsCancellationRequested)
                 {

@@ -107,6 +107,11 @@ public static class ProgressStatus
 /// <summary>Retained presence message with Last-Will (online=false) on edgeai/devices/{deviceId}/status.</summary>
 public sealed record Presence(bool Online, string AgentVersion, Guid? CurrentVersionId, DateTimeOffset At);
 
+/// <summary>POST /api/devices/{id}/certificates/renew (mTLS): a fresh CSR for the same device key or a rotated one.</summary>
+public sealed record RenewCertificateRequest(string CsrPem);
+
+public sealed record RenewCertificateResponse(Guid DeviceId, string CertificatePem, string CaChainPem, DateTimeOffset CertificateExpiresAt);
+
 /// <summary>POST /api/agent/heartbeat.</summary>
 public sealed record Heartbeat(string AgentVersion, long UptimeSeconds, Guid? CurrentVersionId, int BufferedItems, DateTimeOffset At);
 
@@ -184,6 +189,8 @@ public sealed record LocalInferResponse(IReadOnlyList<float> Output, IReadOnlyLi
 [JsonSerializable(typeof(DeploymentProgress))]
 [JsonSerializable(typeof(Presence))]
 [JsonSerializable(typeof(Heartbeat))]
+[JsonSerializable(typeof(RenewCertificateRequest))]
+[JsonSerializable(typeof(RenewCertificateResponse))]
 [JsonSerializable(typeof(InferenceWindow))]
 [JsonSerializable(typeof(DeviceSample))]
 [JsonSerializable(typeof(InferenceTelemetryBatch))]

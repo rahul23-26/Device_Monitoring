@@ -3,6 +3,7 @@ using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Auth;
 using EdgeAI.Infrastructure.Audit;
+using EdgeAI.Infrastructure.Messaging;
 using EdgeAI.Infrastructure.Persistence;
 using EdgeAI.Infrastructure.Security;
 using EdgeAI.Infrastructure.Signing;
@@ -76,6 +77,24 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<VaultTransitSigner>();
         services.AddSingleton<IPackageSigner>(sp => ResolveSigner(sp));
         services.AddSingleton<ITrustedSigningKeys>(sp => (ITrustedSigningKeys)ResolveSigner(sp));
+
+        // ---- Device CA: local ECDSA CA (dev/tests) or Vault PKI.
+        services.AddOptions<CaOptions>().BindConfiguration(CaOptions.SectionName);
+        services.AddSingleton<LocalCertificateAuthority>();
+        services.AddSingleton<VaultPkiCertificateAuthority>();
+        services.AddSingleton<ICertificateAuthority>(sp =>
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<CaOptions>>().Value.Provider.Equals("VaultPki", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<VaultPkiCertificateAuthority>()
+                : sp.GetRequiredService<LocalCertificateAuthority>());
+
+        // ---- Device command channel: MQTT broker, or in-memory when Mqtt:Enabled is false.
+        services.AddOptions<MqttOptions>().BindConfiguration(MqttOptions.SectionName);
+        services.AddSingleton<InMemoryCommandPublisher>();
+        services.AddSingleton<MqttCommandPublisher>();
+        services.AddSingleton<ICommandPublisher>(sp =>
+            sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MqttOptions>>().Value.Enabled
+                ? sp.GetRequiredService<MqttCommandPublisher>()
+                : sp.GetRequiredService<InMemoryCommandPublisher>());
         return services;
     }
 }

@@ -4,6 +4,7 @@ using EdgeAI.API.Authentication;
 using EdgeAI.API.Controllers;
 using EdgeAI.API.Filters;
 using EdgeAI.API.Middleware;
+using EdgeAI.API.Workers;
 using EdgeAI.Application;
 using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Auth;
@@ -17,6 +18,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Server.Kestrel.Https;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -54,8 +56,19 @@ builder.Services.AddApplication();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentActor, CurrentActor>();
 
-// ---- Authentication (user JWT; device mTLS scheme is added in Phase 6). Options resolve lazily so Vault/test configuration applies.
-builder.Services.AddAuthentication(AuthSchemes.UserJwt).AddJwtBearer(AuthSchemes.UserJwt);
+// ---- Kestrel: accept client certificates at the TLS layer; the DeviceCertificate scheme validates them (chain, validity, registry).
+builder.WebHost.ConfigureKestrel(k => k.ConfigureHttpsDefaults(h =>
+{
+    h.ClientCertificateMode = ClientCertificateMode.AllowCertificate;
+    h.ClientCertificateValidation = (_, _, _) => true;
+}));
+
+// ---- Authentication: user JWT for the console, device client certificates (mTLS) for agents. Options resolve lazily so Vault/test configuration applies.
+builder.Services.AddOptions<DeviceAuthOptions>().BindConfiguration(DeviceAuthOptions.SectionName);
+builder.Services.AddOptions<EdgeAI.Application.Devices.AgentEndpointOptions>().BindConfiguration(EdgeAI.Application.Devices.AgentEndpointOptions.SectionName);
+builder.Services.AddAuthentication(AuthSchemes.UserJwt)
+    .AddJwtBearer(AuthSchemes.UserJwt)
+    .AddScheme<DeviceCertificateOptions, DeviceCertificateAuthHandler>(AuthSchemes.DeviceCertificate, _ => { });
 builder.Services.AddOptions<JwtBearerOptions>(AuthSchemes.UserJwt).Configure<IOptions<AuthOptions>>((o, auth) =>
 {
     o.MapInboundClaims = false;
@@ -78,6 +91,8 @@ builder.Services.AddAuthorization(o =>
 {
     // Deny by default: every endpoint needs an explicit [AllowAnonymous], [Authorize] or [RequirePermission].
     o.FallbackPolicy = new AuthorizationPolicyBuilder(AuthSchemes.UserJwt).RequireAuthenticatedUser().Build();
+    // Device-only endpoints: a principal built from a client certificate, never a user token.
+    o.AddPolicy(DevicePolicies.Device, p => p.AddAuthenticationSchemes(AuthSchemes.DeviceCertificate).RequireAuthenticatedUser().RequireClaim(ClaimNames.TokenType, ClaimNames.DeviceTokenType));
 });
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
@@ -89,6 +104,9 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(RateLimitPolicies.Login, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.AddPolicy(RateLimitPolicies.Enrollment, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:EnrollmentPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetSlidingWindowLimiter(
         ctx.User.FindFirst(ClaimNames.Subject)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new SlidingWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:GlobalPerMinute", 600), Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6, QueueLimit = 0 }));
@@ -118,6 +136,7 @@ builder.Services.AddOpenApi("v1", o =>
         doc.Components ??= new OpenApiComponents();
         doc.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
         doc.Components.SecuritySchemes["bearer"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" };
+        doc.Components.SecuritySchemes["mtls"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.MutualTLS, Description = "Device client certificate issued at enrolment." };
         return Task.CompletedTask;
     });
 });
@@ -127,6 +146,9 @@ builder.Services.AddHealthChecks().AddDbContextCheck<EdgeAiDbContext>("postgresq
 var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(CorrelationIdMiddleware.HeaderName)));
 builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+
+// ---- Background workers
+builder.Services.AddHostedService<PresenceMonitor>();
 
 var app = builder.Build();
 
@@ -145,6 +167,7 @@ if (!app.Environment.IsDevelopment())
 app.UseSerilogRequestLogging();
 app.UseCors();
 app.UseRateLimiter();
+app.UseMiddleware<ForwardedClientCertificateMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 

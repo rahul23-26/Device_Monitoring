@@ -49,6 +49,11 @@ public static class ClaimNames
     /// <summary>"user" for console tokens; device identity never uses JWTs (mTLS only).</summary>
     public const string TokenType = "typ";
     public const string UserTokenType = "user";
+    /// <summary>Principal built from a device client certificate (mTLS).</summary>
+    public const string DeviceTokenType = "device";
+    /// <summary>Device id claim on device principals.</summary>
+    public const string DeviceId = "device_id";
+    public const string DeviceCode = "device_code";
 }
 
 public static class SystemConfigKeys

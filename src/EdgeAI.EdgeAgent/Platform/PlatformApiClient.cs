@@ -76,6 +76,13 @@ public sealed class PlatformApiClient : IDisposable
         return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.AgentMeResponse, ct))!;
     }
 
+    public async Task<RenewCertificateResponse> RenewCertificateAsync(Guid deviceId, string csrPem, CancellationToken ct)
+    {
+        using var response = await Client.PostAsJsonAsync($"/api/devices/{deviceId}/certificates/renew", new RenewCertificateRequest(csrPem), AgentJsonContext.Default.RenewCertificateRequest, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.RenewCertificateResponse, ct))!;
+    }
+
     public async Task HeartbeatAsync(Heartbeat heartbeat, CancellationToken ct)
     {
         using var response = await Client.PostAsJsonAsync("/api/agent/heartbeat", heartbeat, AgentJsonContext.Default.Heartbeat, ct);

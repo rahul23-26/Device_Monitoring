@@ -1,5 +1,7 @@
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Auth;
+using EdgeAI.Application.Deployments;
+using EdgeAI.Application.Devices;
 using EdgeAI.Application.Models;
 using EdgeAI.Application.Notifications;
 using EdgeAI.Application.SystemConfig;
@@ -28,6 +30,15 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<ISigningService, SigningService>();
         services.AddScoped<IVerificationService, VerificationService>();
         services.AddScoped<ISigningKeyService, SigningKeyService>();
+        services.AddScoped<IEnrollmentTokenService, EnrollmentTokenService>();
+        services.AddScoped<IEnrollmentService, EnrollmentService>();
+        services.AddScoped<IDeviceService, DeviceService>();
+        services.AddScoped<IDeviceGroupService, DeviceGroupService>();
+        services.AddScoped<IDeviceClassService, DeviceClassService>();
+        services.AddScoped<IDeviceCertificateService, DeviceCertificateService>();
+        services.AddScoped<IPresenceService, PresenceService>();
+        services.AddScoped<IAgentService, AgentService>();
+        services.AddScoped<IDeploymentProgressHandler, DeploymentProgressService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
         services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());

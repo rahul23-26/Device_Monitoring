@@ -15,7 +15,8 @@
     "CaCertificateFile": "",
     "DangerousAcceptAnyServerCertificate": false,
     "DownloadRetryCount": 5,
-    "DownloadTimeoutSeconds": 600
+    "DownloadTimeoutSeconds": 600,
+    "CertificateRenewBeforeDays": 14
   },
   "Logging": {
     "LogLevel": {
