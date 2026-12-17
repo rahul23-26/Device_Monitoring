@@ -27,11 +27,11 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
 
     public bool IsConnected => _client.IsConnected;
 
-    public static string CommandsTopic(Guid deviceId) => $"edgeai/devices/{deviceId}/commands";
+    public static string CommandsTopic(string deviceCode) => $"edgeai/devices/{deviceCode}/commands";
 
-    public static string StatusTopic(Guid deviceId) => $"edgeai/devices/{deviceId}/status";
+    public static string StatusTopic(string deviceCode) => $"edgeai/devices/{deviceCode}/status";
 
-    public static string ProgressTopic(Guid deviceId, Guid campaignId) => $"edgeai/devices/{deviceId}/deployments/{campaignId}";
+    public static string ProgressTopic(string deviceCode, Guid campaignId) => $"edgeai/devices/{deviceCode}/deployments/{campaignId}";
 
     /// <param name="onCommand">Receives raw command payloads. Passed in by the worker: the dispatcher reports progress through this connection, so it cannot be a constructor dependency.</param>
     public async Task RunAsync(Func<byte[], CancellationToken, Task> onCommand, CancellationToken ct)
@@ -43,10 +43,9 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
             return;
         }
 
-        var deviceId = state.DeviceId ?? throw new InvalidOperationException("Device is not enrolled.");
         _client.ApplicationMessageReceivedAsync += async e =>
         {
-            if (e.ApplicationMessage.Topic == CommandsTopic(deviceId))
+            if (e.ApplicationMessage.Topic == CommandsTopic(_options.DeviceCode))
             {
                 await onCommand(e.ApplicationMessage.Payload.ToArray(), ct);
             }
@@ -71,11 +70,11 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
             {
                 try
                 {
-                    await _client.ConnectAsync(BuildOptions(deviceId), ct);
-                    await _client.SubscribeAsync(new MqttClientSubscribeOptionsBuilder().WithTopicFilter(CommandsTopic(deviceId), MqttQualityOfServiceLevel.AtLeastOnce).Build(), ct);
-                    await PublishPresenceAsync(deviceId, true, ct);
+                    await _client.ConnectAsync(BuildOptions(), ct);
+                    await _client.SubscribeAsync(new MqttClientSubscribeOptionsBuilder().WithTopicFilter(CommandsTopic(_options.DeviceCode), MqttQualityOfServiceLevel.AtLeastOnce).Build(), ct);
+                    await PublishPresenceAsync(true, ct);
                     attempt = 0;
-                    logger.LogInformation("MQTT connected to {Host}:{Port}, subscribed to {Topic}", _options.MqttHost, _options.MqttPort, CommandsTopic(deviceId));
+                    logger.LogInformation("MQTT connected to {Host}:{Port}, subscribed to {Topic}", _options.MqttHost, _options.MqttPort, CommandsTopic(_options.DeviceCode));
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested)
                 {
@@ -91,13 +90,13 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
             if (_client.IsConnected)
             {
                 // Refresh presence periodically so a stale retained message is corrected after broker restarts.
-                await PublishPresenceAsync(deviceId, true, ct);
+                await PublishPresenceAsync(true, ct);
             }
         }
 
         if (_client.IsConnected)
         {
-            await PublishPresenceAsync(deviceId, false, CancellationToken.None);
+            await PublishPresenceAsync(false, CancellationToken.None);
             await _client.DisconnectAsync(new MqttClientDisconnectOptions { Reason = MqttClientDisconnectOptionsReason.NormalDisconnection }, CancellationToken.None);
         }
     }
@@ -105,14 +104,14 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
     public async Task<bool> TryPublishProgressAsync(DeploymentProgress progress, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(progress);
-        if (!_client.IsConnected || state.DeviceId is not { } deviceId)
+        if (!_client.IsConnected || state.DeviceId is null)
         {
             return false;
         }
 
         try
         {
-            await PublishAsync(ProgressTopic(deviceId, progress.CampaignId), JsonSerializer.SerializeToUtf8Bytes(progress, AgentJsonContext.Default.DeploymentProgress), retain: false, ct);
+            await PublishAsync(ProgressTopic(_options.DeviceCode, progress.CampaignId), JsonSerializer.SerializeToUtf8Bytes(progress, AgentJsonContext.Default.DeploymentProgress), retain: false, ct);
             return true;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -122,12 +121,12 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
         }
     }
 
-    private async Task PublishPresenceAsync(Guid deviceId, bool online, CancellationToken ct)
+    private async Task PublishPresenceAsync(bool online, CancellationToken ct)
     {
         var presence = new Presence(online, AgentState.AgentVersion, state.CurrentVersionId, DateTimeOffset.UtcNow);
         try
         {
-            await PublishAsync(StatusTopic(deviceId), JsonSerializer.SerializeToUtf8Bytes(presence, AgentJsonContext.Default.Presence), retain: true, ct);
+            await PublishAsync(StatusTopic(_options.DeviceCode), JsonSerializer.SerializeToUtf8Bytes(presence, AgentJsonContext.Default.Presence), retain: true, ct);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
@@ -149,7 +148,7 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
         }
     }
 
-    private MqttClientOptions BuildOptions(Guid deviceId)
+    private MqttClientOptions BuildOptions()
     {
         var will = new Presence(false, AgentState.AgentVersion, state.CurrentVersionId, DateTimeOffset.UtcNow);
         var builder = new MqttClientOptionsBuilder()
@@ -158,7 +157,7 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
             .WithClientId($"device-{_options.DeviceCode}")
             .WithCleanSession()
             .WithKeepAlivePeriod(TimeSpan.FromSeconds(30))
-            .WithWillTopic(StatusTopic(deviceId))
+            .WithWillTopic(StatusTopic(_options.DeviceCode))
             .WithWillPayload(JsonSerializer.SerializeToUtf8Bytes(will, AgentJsonContext.Default.Presence))
             .WithWillRetain()
             .WithWillQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce);

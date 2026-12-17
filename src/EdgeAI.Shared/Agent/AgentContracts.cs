@@ -67,7 +67,7 @@ public sealed record AgentConfiguration(
 /// </summary>
 public sealed record SimulationSwitches(bool Disconnected, bool CpuSpike, double InferenceErrorRate, double FeatureDrift, double AnomalyRate, int DisconnectSeconds = 120);
 
-// ---- MQTT commands (server -> device), topic edgeai/devices/{deviceId}/commands
+// ---- MQTT commands (server -> device), topic edgeai/devices/{deviceCode}/commands
 
 public static class CommandTypes
 {
@@ -95,7 +95,7 @@ public sealed record RollbackCommand(Guid CampaignId, Guid TargetId, Guid ToVers
 
 // ---- device -> server
 
-/// <summary>Published on edgeai/devices/{deviceId}/deployments/{campaignId}; HTTP fallback POST /api/agent/deployments/{campaignId}/progress.</summary>
+/// <summary>Published on edgeai/devices/{deviceCode}/deployments/{campaignId}; HTTP fallback POST /api/agent/deployments/{campaignId}/progress.</summary>
 public sealed record DeploymentProgress(Guid CampaignId, Guid TargetId, string Status, string? ErrorCode, string? Message, int? HealthCheckLatencyMs, Guid? ActiveVersionId, DateTimeOffset At);
 
 /// <summary>Target statuses an agent reports (subset of the server's TargetStatus).</summary>
@@ -110,7 +110,7 @@ public static class ProgressStatus
     public const string RolledBack = "RolledBack";
 }
 
-/// <summary>Retained presence message with Last-Will (online=false) on edgeai/devices/{deviceId}/status.</summary>
+/// <summary>Retained presence message with Last-Will (online=false) on edgeai/devices/{deviceCode}/status.</summary>
 public sealed record Presence(bool Online, string AgentVersion, Guid? CurrentVersionId, DateTimeOffset At);
 
 /// <summary>POST /api/devices/{id}/certificates/renew (mTLS): a fresh CSR for the same device key or a rotated one.</summary>

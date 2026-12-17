@@ -2,7 +2,9 @@ using System.Buffers;
 using System.Text.Json;
 using EdgeAI.Application.Deployments;
 using EdgeAI.Application.Devices;
+using EdgeAI.Infrastructure.Persistence;
 using EdgeAI.Shared.Agent;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -14,8 +16,8 @@ namespace EdgeAI.Infrastructure.Messaging;
 
 /// <summary>
 /// Listens to what devices publish: presence (including the last will, which marks a device Offline the moment its
-/// session drops) and deployment progress. The device id comes from the topic, so the broker must allow each device
-/// to publish only below its own topic (access rules in infrastructure/mosquitto).
+/// session drops) and deployment progress. The sender is taken from the topic, so the broker must allow each device
+/// to publish only below its own code (access rules in infrastructure/docker/mosquitto/acl).
 /// </summary>
 public sealed class MqttDeviceBridge(IOptions<MqttOptions> options, IServiceScopeFactory scopes, ILogger<MqttDeviceBridge> logger) : BackgroundService
 {
@@ -64,7 +66,7 @@ public sealed class MqttDeviceBridge(IOptions<MqttOptions> options, IServiceScop
     internal async Task HandleAsync(string topic, byte[] payload, CancellationToken ct)
     {
         var parts = topic.Split('/');
-        if (parts.Length < 4 || !Guid.TryParse(parts[2], out var deviceId))
+        if (parts.Length < 4)
         {
             return;
         }
@@ -72,6 +74,13 @@ public sealed class MqttDeviceBridge(IOptions<MqttOptions> options, IServiceScop
         try
         {
             using var scope = scopes.CreateScope();
+            var code = parts[2];
+            var deviceId = await scope.ServiceProvider.GetRequiredService<EdgeAiDbContext>().Devices.Where(d => d.DeviceCode == code).Select(d => d.Id).SingleOrDefaultAsync(ct);
+            if (deviceId == Guid.Empty)
+            {
+                return;
+            }
+
             var presence = scope.ServiceProvider.GetRequiredService<IPresenceService>();
             if (parts is [_, _, _, "status"] && JsonSerializer.Deserialize(payload, AgentJsonContext.Default.Presence) is { } status)
             {

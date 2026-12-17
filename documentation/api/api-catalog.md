@@ -182,9 +182,9 @@ deployments.read), **FleetOperator** (devices.*, deployments.*, models.read, tel
 
 | Channel | Topic | Direction | Message |
 |---------|-------|-----------|---------|
-| MQTT | `edgeai/devices/{deviceId}/commands` | server -> device | `DeployCommand{campaignId,targetId,packageId,versionId,downloadUrl,sha256,manifest}`, `RollbackCommand{campaignId,targetId,toVersionId}`, `ConfigCommand{configuration}`, `PingCommand` |
-| MQTT | `edgeai/devices/{deviceId}/deployments/{campaignId}` | device -> server | `DeploymentProgress{targetId,status,errorCode?,message?,latencyMs?,at}` |
-| MQTT | `edgeai/devices/{deviceId}/status` (retained, LWT) | device -> server | `Presence{online,agentVersion,currentVersionId,at}` |
+| MQTT | `edgeai/devices/{deviceCode}/commands` | server -> device | `DeployCommand{campaignId,targetId,packageId,versionId,downloadUrl,sha256,manifest}`, `RollbackCommand{campaignId,targetId,toVersionId}`, `ConfigCommand{configuration}`, `PingCommand` |
+| MQTT | `edgeai/devices/{deviceCode}/deployments/{campaignId}` | device -> server | `DeploymentProgress{targetId,status,errorCode?,message?,latencyMs?,at}` |
+| MQTT | `edgeai/devices/{deviceCode}/status` (retained, LWT) | device -> server | `Presence{online,agentVersion,currentVersionId,at}` |
 | MQTT | `sensors/{deviceId}/stream` | generator -> device | `{ts, features{temperature,vibration,pressure,current}}` |
 | Kafka | `telemetry.inference` (key deviceId) | API -> ingestion | `InferenceWindow` |
 | Kafka | `telemetry.device` (key deviceId) | API -> ingestion | `DeviceSample` |

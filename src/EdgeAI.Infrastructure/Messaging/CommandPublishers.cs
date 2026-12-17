@@ -3,7 +3,9 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Threading.Channels;
 using EdgeAI.Application.Abstractions;
+using EdgeAI.Infrastructure.Persistence;
 using EdgeAI.Shared.Agent;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MQTTnet;
@@ -28,15 +30,16 @@ public sealed class MqttOptions
     public bool DangerousAcceptAnyServerCertificate { get; set; }
 }
 
+/// <summary>Topics use the device code: it is the common name of the device certificate, so the broker can limit each device to its own topics.</summary>
 public static class MqttTopics
 {
-    public static string Commands(Guid deviceId) => $"edgeai/devices/{deviceId}/commands";
-    public static string Status(Guid deviceId) => $"edgeai/devices/{deviceId}/status";
-    public static string Deployments(Guid deviceId, Guid campaignId) => $"edgeai/devices/{deviceId}/deployments/{campaignId}";
+    public static string Commands(string deviceCode) => $"edgeai/devices/{deviceCode}/commands";
+    public static string Status(string deviceCode) => $"edgeai/devices/{deviceCode}/status";
+    public static string Deployments(string deviceCode, Guid campaignId) => $"edgeai/devices/{deviceCode}/deployments/{campaignId}";
 }
 
 /// <summary>Record of one published command, kept by the in-memory publisher for diagnostics and tests.</summary>
-public sealed record PublishedCommand(Guid DeviceId, string Topic, DeviceCommand Command, DateTimeOffset PublishedAt);
+public sealed record PublishedCommand(Guid DeviceId, DeviceCommand Command, DateTimeOffset PublishedAt);
 
 /// <summary>
 /// One mailbox per device, collected over HTTPS. Commands are kept in memory only: the rollout re-sends unanswered
@@ -58,8 +61,7 @@ public sealed class InMemoryCommandPublisher(ILogger<InMemoryCommandPublisher> l
     public Task PublishAsync(Guid deviceId, DeviceCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var topic = MqttTopics.Commands(deviceId);
-        _published.Enqueue(new PublishedCommand(deviceId, topic, command, clock.GetUtcNow()));
+        _published.Enqueue(new PublishedCommand(deviceId, command, clock.GetUtcNow()));
         while (_published.Count > Capacity && _published.TryDequeue(out _))
         {
         }
@@ -125,19 +127,28 @@ public sealed class BrokerCommandPublisher(InMemoryCommandPublisher mailbox, Mqt
 }
 
 /// <summary>Publishes commands to the broker with QoS 1. Connects lazily and reconnects on the next publish after a drop.</summary>
-public sealed class MqttCommandPublisher(IOptions<MqttOptions> options, ILogger<MqttCommandPublisher> logger) : ICommandPublisher, IAsyncDisposable
+public sealed class MqttCommandPublisher(IOptions<MqttOptions> options, IDbContextFactory<EdgeAiDbContext> databases, ILogger<MqttCommandPublisher> logger) : ICommandPublisher, IAsyncDisposable
 {
     private readonly MqttOptions _options = options.Value;
     private readonly SemaphoreSlim _connectLock = new(1, 1);
+    /// <summary>A device keeps its code for life.</summary>
+    private readonly ConcurrentDictionary<Guid, string> _codes = new();
     private IMqttClient? _client;
 
     public async Task PublishAsync(Guid deviceId, DeviceCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (!_codes.TryGetValue(deviceId, out var code))
+        {
+            await using var db = await databases.CreateDbContextAsync(ct);
+            code = await db.Devices.Where(d => d.Id == deviceId).Select(d => d.DeviceCode).SingleAsync(ct);
+            _codes[deviceId] = code;
+        }
+
         var client = await GetClientAsync(ct);
         var payload = JsonSerializer.SerializeToUtf8Bytes(command, AgentJsonContext.Default.DeviceCommand);
         var message = new MqttApplicationMessageBuilder()
-            .WithTopic(MqttTopics.Commands(deviceId))
+            .WithTopic(MqttTopics.Commands(code))
             .WithPayload(payload)
             .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce)
             .WithRetainFlag(false)

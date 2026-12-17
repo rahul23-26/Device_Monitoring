@@ -1,0 +1,115 @@
+# Builds, tests, scans and starts the complete platform. The GitLab equivalent is .gitlab-ci.yml.
+name: CI
+on:
+  push: { branches: [main, developement-backend] }
+  pull_request:
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_HOST_AUTH_METHOD: trust }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - run: dotnet build EdgeAI.slnx -c Release
+      - name: Test
+        env: { EDGEAI_TEST_DB: "Host=localhost;Username=postgres;Database=postgres" }
+        run: |
+          set -o pipefail
+          dotnet test EdgeAI.slnx -c Release --no-build --logger "console;verbosity=normal" | tee test.log || { grep -E "^\s+Failed |Error Message|Assert" test.log | head -8 | sed 's/^/::error::/'; exit 1; }
+          grep -E "^Passed!|Total tests|Passed:" test.log | sed 's/^/::notice::/' | head -8
+      - name: Known vulnerabilities in packages
+        run: dotnet list EdgeAI.slnx package --vulnerable --include-transitive | tee v.log; ! grep -q "has the following vulnerable" v.log
+
+  agent:
+    # A native build on the processor of each device class, then a start on that machine.
+    strategy:
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, rid: linux-x64 }
+          - { runner: ubuntu-24.04-arm, rid: linux-arm64 }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the native agent
+        run: docker build -f infrastructure/docker/edge-agent.Dockerfile --build-arg RID=${{ matrix.rid }} -t edgeai/agent . 2>&1 | tee build.log; test ${PIPESTATUS[0]} = 0 || { grep -iE "error|warning IL" build.log | head -8 | sed 's/^/::error::/'; exit 1; }
+      - name: The agent starts without .NET installed
+        run: |
+          docker run --rm -d --name agent -e EDGEAGENT_Agent__DeviceCode=ci -e EDGEAGENT_Agent__ApiBaseUrl=https://127.0.0.1:1 edgeai/agent
+          sleep 5; docker logs agent 2>&1 | head -20 | sed 's/^/::notice::/'
+
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Test the inference service
+        working-directory: ai-services/model-inference
+        run: |
+          pip install -q -r requirements.txt pytest httpx onnx
+          python -m pytest -q 2>&1 | tee test.log; test ${PIPESTATUS[0]} = 0 || { tail -12 test.log | sed 's/^/::error::/'; exit 1; }
+          tail -1 test.log | sed 's/^/::notice::/'
+
+  platform:
+    # The server installation as documented, with ten gateways and the five-step demonstration.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add the console, which has its own branch
+        run: |
+          [ -d frontend/edge-ai-dashboard ] || { git fetch --depth 1 origin devlopment-frontend && git checkout FETCH_HEAD -- frontend; }
+      - name: Install
+        working-directory: infrastructure/docker
+        run: |
+          ./setup.sh edgeai.test
+          echo "127.0.0.1 edgeai.test" | sudo tee -a /etc/hosts
+          docker compose --profile demo --profile monitoring build -q
+          docker compose up -d --wait --wait-timeout 300 || { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | sed 's/^/::error::/'; docker compose logs --tail 5 api gateway broker | sed 's/^/::error::/' | head -20; exit 1; }
+      - name: Browser and device entry
+        working-directory: infrastructure/docker
+        run: |
+          ca=(--cacert secrets/platform-ca.crt -sS)
+          check() { [ "$2" = "$3" ] && echo "::notice::$1: $2" || { echo "::error::$1: expected $3, got $2"; exit 1; }; }
+          check "http is redirected" "$(curl -sS -o /dev/null -w '%{http_code}' http://edgeai.test/)" 308
+          check "console" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test/devices/1)" 200
+          check "api through the gateway" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test/health/ready)" 200
+          check "api needs a sign-in" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test/api/devices)" 401
+          check "agent api needs a certificate" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' 'https://edgeai.test:7443/api/agent/commands?wait=0')" 401
+          check "metrics are not public" "$(curl "${ca[@]}" -o /dev/null -w '%{http_code}' https://edgeai.test:7443/metrics)" 404
+      - name: Demonstration
+        working-directory: infrastructure/docker
+        run: |
+          docker compose run --rm -T fleet --report /var/lib/edgeai-fleet/report.md 2>&1 | tee demo.log; result=${PIPESTATUS[0]}
+          grep -E '^\| ' demo.log | sed "s/^/::$([ $result = 0 ] && echo notice || echo error)::/" | head -9
+          [ $result = 0 ] || { docker compose logs --tail 8 api broker | sed 's/^/::error::/'; exit 1; }
+      - name: Devices used the broker
+        working-directory: infrastructure/docker
+        run: |
+          docker compose logs broker > broker.log
+          connected=$(grep -c "as device-demo-gw" broker.log || true)
+          echo "::notice::$connected broker sessions of devices"; [ "$connected" -ge 10 ]
+      - name: Backup and monitoring
+        working-directory: infrastructure/docker
+        run: |
+          docker compose run --rm backup once | sed 's/^/::notice::/'
+          docker compose --profile monitoring up -d prometheus grafana; sleep 40
+          curl -sS 'http://127.0.0.1:9090/api/v1/query?query=up' | grep -o '"job":"[a-z]*"},"value":\[[0-9.]*,"[01]"' | sed 's/^/::notice::/'
+          [ "$(curl -sS 'http://127.0.0.1:9090/api/v1/query?query=sum(up)' | grep -o '"2"')" = '"2"' ]
+      - name: Scan images and repository
+        run: |
+          for image in edgeai/api edgeai/console edgeai/fleet; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 $image || { echo "::error::critical vulnerability in $image"; exit 1; }
+          done
+          docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:latest fs --quiet --scanners secret --skip-dirs infrastructure/docker/secrets --exit-code 1 /repo

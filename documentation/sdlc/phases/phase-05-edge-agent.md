@@ -42,9 +42,9 @@ local inference runtime, training/export pipeline with a faulty variant, and the
 - **Enrolment (M2-01/02).** First start: generate key, build CSR, `POST /api/devices/register` with the one-time
   token; store certificate, CA chain, device id, pinned signing keys and configuration; delete the token file.
   Later starts: load identity, refresh configuration from `GET /api/agent/me`.
-- **Commands (M2-03).** `edgeai/devices/{id}/commands` carries one envelope type with `type` =
+- **Commands (M2-03).** `edgeai/devices/{code}/commands` carries one envelope type with `type` =
   Deploy/Rollback/Config/Ping (no polymorphic JSON, AOT-safe). Presence is retained on
-  `edgeai/devices/{id}/status` with a Last-Will `online=false`, so an unplanned drop is visible immediately.
+  `edgeai/devices/{code}/status` with a Last-Will `online=false`, so an unplanned drop is visible immediately.
 - **Deploy (M2-04/05/06).** The agent only trusts keys pinned at enrolment (refreshed via `/me`); it rejects
   unsigned packages, untrusted keys, hash mismatches, extra files, manifests whose package/version ids differ from
   the command, packages that do not target its device class, and TFLite packages when no local runtime is

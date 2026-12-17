@@ -112,7 +112,8 @@ public sealed class LocalEcdsaSigner : IPackageSigner, ITrustedSigningKeys, IDis
             }
 
             var now = _clock.GetUtcNow();
-            var keyId = $"{_options.KeyId.Split(":v")[0]}:v{now:yyyyMMddHHmmss}";
+            // The id is also a file name: no colon, which Windows would store as a hidden stream of another file.
+            var keyId = $"{_options.KeyId}-{now:yyyyMMddHHmmss}";
             var key = EcdsaP256.GenerateKey();
             var pub = EcdsaP256.ExportPublicKeyPem(key);
             Directory.CreateDirectory(_options.KeyDirectory);

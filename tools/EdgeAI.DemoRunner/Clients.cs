@@ -145,7 +145,9 @@ internal sealed class AgentFleet(DemoOptions options) : IDisposable
 
         void Set(string name, string value) => info.Environment["EDGEAGENT_Agent__" + name] = value;
         Set("ApiBaseUrl", options.Api);
-        Set("MqttHost", string.Empty); // commands over HTTPS
+        var broker = options.Mqtt?.Split(':');
+        Set("MqttHost", broker?[0] ?? string.Empty); // empty: commands over HTTPS only
+        Set("MqttPort", broker?[1] ?? "8883");
         Set("DeviceCode", code);
         Set("DeviceName", "Demo gateway " + code[^3..]);
         Set("DeviceClassCode", deviceClass);

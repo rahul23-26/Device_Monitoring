@@ -32,8 +32,9 @@ using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---- Configuration: appsettings (no secrets) < environment < Vault KV (when configured)
+// ---- Configuration: appsettings (no secrets) < environment < container secrets < Vault KV (when configured)
 builder.Configuration.AddEnvironmentVariables("EDGEAI_");
+builder.Configuration.AddKeyPerFile(builder.Configuration["SecretsDirectory"] ?? "/run/secrets", optional: true); // file Jwt__SigningKey -> Jwt:SigningKey
 builder.Configuration.AddVaultKvIfConfigured();
 
 // ---- Logging: structured JSON in production, readable console in development
@@ -167,7 +168,15 @@ builder.Services.AddOpenApi("v1", o =>
 builder.Services.AddHealthChecks().AddDbContextCheck<EdgeAiDbContext>("postgresql", tags: ["ready"]);
 var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(CorrelationIdMiddleware.HeaderName)));
-builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Only the gateway may state the client address and scheme. Without an entry, only a proxy on this machine is trusted.
+    foreach (var network in builder.Configuration.GetSection("ForwardedHeaders:TrustedNetworks").Get<string[]>() ?? [])
+    {
+        o.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    }
+});
 
 // ---- Background workers
 builder.Services.AddHostedService<PresenceMonitor>();
@@ -192,7 +201,8 @@ app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
-    app.UseHttpsRedirection();
+    // Probes and Prometheus call from the internal network without TLS.
+    app.UseWhen(c => !c.Request.Path.StartsWithSegments("/health") && !c.Request.Path.StartsWithSegments("/metrics"), b => b.UseHttpsRedirection());
 }
 
 app.UseConsole();

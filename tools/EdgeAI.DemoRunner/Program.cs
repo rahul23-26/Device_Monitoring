@@ -6,7 +6,7 @@ using EdgeAI.DemoRunner;
 
 // Runs the five-step demonstration against a live platform with real agent processes and measures every result.
 //   EDGEAI_DEMO_PASSWORD=... dotnet run --project tools/EdgeAI.DemoRunner -- --api https://localhost:5001 --agent <edgeai-agent> --models <folder>
-// Options: --user admin --devices 10 --data <folder> --ca <pem> --report <file.md> --keep (leave the fleet running) --only-fleet (register and run devices, no campaigns)
+// Options: --mqtt <host:port> (commands over the broker as well) --user admin --devices 10 --data <folder> --ca <pem> --report <file.md> --keep (leave the fleet running) --only-fleet (register and run devices, no campaigns)
 var options = DemoOptions.Parse(args);
 if (options is null)
 {
@@ -68,7 +68,7 @@ namespace EdgeAI.DemoRunner
 {
     internal sealed class DemoException(string message) : Exception(message);
 
-    internal sealed record DemoOptions(string Api, string User, string Password, string Agent, string Models, string Data, string? Ca, string? Report, int Devices, bool Keep, bool OnlyFleet)
+    internal sealed record DemoOptions(string Api, string User, string Password, string Agent, string Models, string Data, string? Ca, string? Report, string? Mqtt, int Devices, bool Keep, bool OnlyFleet)
     {
         public static DemoOptions? Parse(string[] args)
         {
@@ -80,7 +80,7 @@ namespace EdgeAI.DemoRunner
             }
 
             return new DemoOptions(api.TrimEnd('/'), Value("--user") ?? "admin", password, Path.GetFullPath(agent), Path.GetFullPath(models),
-                Path.GetFullPath(Value("--data") ?? Path.Combine(Path.GetTempPath(), "edgeai-fleet")), Value("--ca") is { } ca ? Path.GetFullPath(ca) : null, Value("--report"),
+                Path.GetFullPath(Value("--data") ?? Path.Combine(Path.GetTempPath(), "edgeai-fleet")), Value("--ca") is { } ca ? Path.GetFullPath(ca) : null, Value("--report"), Value("--mqtt") is { Length: > 0 } mqtt ? mqtt : null,
                 int.Parse(Value("--devices") ?? "10", CultureInfo.InvariantCulture), args.Contains("--keep"), args.Contains("--only-fleet"));
         }
     }

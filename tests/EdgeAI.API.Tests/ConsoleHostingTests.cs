@@ -28,5 +28,15 @@ public sealed class ConsoleHostingTests(TestDatabase db) : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health/live")).StatusCode);
     }
 
+    [DatabaseFact]
+    public async Task Secrets_can_come_from_files_with_the_name_of_the_setting()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_root, "Bootstrap__AdminEmail"), "from-file@example.test");
+        using var factory = new ApiFactory(db);
+        using var hosted = factory.WithWebHostBuilder(b => b.UseSetting("SecretsDirectory", _root));
+        var configuration = (Microsoft.Extensions.Configuration.IConfiguration)hosted.Services.GetService(typeof(Microsoft.Extensions.Configuration.IConfiguration))!;
+        Assert.Equal("from-file@example.test", configuration["Bootstrap:AdminEmail"]);
+    }
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 }

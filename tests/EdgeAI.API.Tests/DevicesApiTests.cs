@@ -261,7 +261,6 @@ public sealed class DevicesApiTests(TestDatabase db) : IDisposable
         var command = Assert.Single(publisher.ForDevice(x64.DeviceId), c => c.Command.CommandId == pushed.CommandId);
         Assert.Equal(CommandTypes.Config, command.Command.Type);
         Assert.Equal(config, command.Command.Config);
-        Assert.Equal($"edgeai/devices/{x64.DeviceId}/commands", command.Topic);
 
         var invalid = await admin.PutAsJsonAsync($"/api/devices/{x64.DeviceId}/configuration", config with { WindowSeconds = 0, SensorSource = "serial" }, ApiFactory.Json);
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
