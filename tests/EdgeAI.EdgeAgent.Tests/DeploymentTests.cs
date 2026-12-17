@@ -181,6 +181,24 @@ public sealed class DeploymentTests : IDisposable
     }
 
     [Fact]
+    public async Task Rollback_without_previous_version_deactivates_the_faulty_model()
+    {
+        var v1 = _kit.BuildPackage("1.0.0");
+        _served["https://platform.test/packages/v1.edgepkg"] = v1.Bytes;
+        var store = new ModelStore(_kit.Options.ModelsDirectory, NullLogger<ModelStore>.Instance);
+        using var executor = CreateExecutor(store);
+        await executor.DeployAsync(AgentTestKit.DeployFor(v1, "https://platform.test/packages/v1.edgepkg"), CancellationToken.None);
+        Assert.NotNull(_kit.State.CurrentVersionId);
+
+        var rollback = await executor.RollbackAsync(new RollbackCommand(Guid.CreateVersion7(), Guid.CreateVersion7(), Guid.Empty, "error rate"), CancellationToken.None);
+        Assert.Equal(ProgressStatus.RolledBack, rollback.Status);
+        Assert.Null(rollback.ActiveVersionId);
+        Assert.Null(_kit.State.CurrentVersionId);
+        executor.RestoreActiveModel(); // a restart must not bring the faulty model back
+        Assert.Null(_kit.State.CurrentVersionId);
+    }
+
+    [Fact]
     public async Task Active_model_is_restored_after_restart_and_prune_keeps_current_and_previous()
     {
         var v1 = _kit.BuildPackage("1.0.0");

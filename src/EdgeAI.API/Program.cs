@@ -72,6 +72,19 @@ builder.Services.AddAuthentication(AuthSchemes.UserJwt)
 builder.Services.AddOptions<JwtBearerOptions>(AuthSchemes.UserJwt).Configure<IOptions<AuthOptions>>((o, auth) =>
 {
     o.MapInboundClaims = false;
+    // EventSource cannot set headers: the SSE stream accepts the access token as a query parameter (only on /stream paths).
+    o.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = ctx =>
+        {
+            if (ctx.Request.Path.Value?.EndsWith("/stream", StringComparison.OrdinalIgnoreCase) == true && ctx.Request.Query.TryGetValue("access_token", out var token) && !string.IsNullOrEmpty(token))
+            {
+                ctx.Token = token;
+            }
+
+            return Task.CompletedTask;
+        },
+    };
     o.TokenValidationParameters = new TokenValidationParameters
     {
         ValidIssuer = auth.Value.Issuer,
@@ -149,6 +162,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = Fo
 
 // ---- Background workers
 builder.Services.AddHostedService<PresenceMonitor>();
+builder.Services.AddHostedService<RolloutWorker>();
 
 var app = builder.Build();
 

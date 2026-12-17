@@ -16,7 +16,7 @@ execution report.
 | M1-06 | Version history | `GET /api/models/{id}/versions`, UK (model_id, version), checksum dedupe | `ModelService.ListVersionsAsync` | `ModelsApiTests.Upload_rejects_wrong_content_wrong_extension_and_duplicates` | Verified (Phase 4) |
 | M1-07 | Package manifests | PackagingService, `EdgeAI.Shared/Manifest`, `Shared/Packaging/PackageWriter` | `Application/Models/PackagingService.cs` | `PackageSecurityTests.Packaging_is_deterministic`, `ModelsApiTests.Full_lifecycle_*` (manifest hashes, classes, baseline) | Verified (Phase 4) |
 | M1-08 | Digital signing | SigningService, Vault Transit / local ECDSA P-256 | `Infrastructure/Signing/VaultTransitSigner.cs`, `LocalEcdsaSigner.cs`, `Shared/Security/EcdsaP256.cs` | `PackageSecurityTests.Signature_is_der_encoded_ecdsa_over_sha256_as_cosign_expects`, `ModelsApiTests.Key_rotation_keeps_old_packages_verifiable`; `scripts/verify-package-with-cosign.sh` (cosign binary not available on the dev PC, see phase report) | Verified (local signer); Vault Transit implemented, not yet exercised |
-| M1-09 | Verify before deployment | VerificationService (+ CampaignService guard in Phase 7) | `Application/Models/VerificationService.cs`, `Shared/Packaging/PackageVerifier.cs` | `PackageSecurityTests.Tampered_*`, `Unsigned_*`, `Untrusted_*`, `ModelsApiTests.Tampered_package_in_storage_fails_verification_and_blocks_release` | Verified (Phase 4); campaign guard Planned (Phase 7) |
+| M1-09 | Verify before deployment | VerificationService (+ CampaignService guard in Phase 7) | `Application/Models/VerificationService.cs`, `Shared/Packaging/PackageVerifier.cs` | `PackageSecurityTests.Tampered_*`, `Unsigned_*`, `Untrusted_*`, `ModelsApiTests.Tampered_package_in_storage_fails_verification_and_blocks_release` | Verified (Phase 4); campaign guard verified (Phase 7) |
 | M1-10 | Lifecycle status | `ModelVersionLifecycle` state machine | `Domain/StateMachines/ModelVersionLifecycle.cs` | `ModelVersionLifecycleTests`, `ModelsApiTests.Revoked_version_cannot_be_verified_or_released`, `Editing_specs_after_packaging_resets_to_uploaded_and_requires_repackaging` | Verified (Phase 4) |
 
 ## DOM-02 Edge Agent
@@ -49,7 +49,7 @@ execution report.
 | M3-05 | Classification | `device_classes` seed + `GET /api/device-classes` with device counts; token bound to a class | `DeviceClassService` | `DevicesApiTests.Inventory_filters_*`, `Register_rejects_*` (class mismatch 403) | Verified (Phase 6) |
 | M3-06 | Status monitoring | PresenceService (heartbeat/ping/progress sightings) + PresenceMonitor sweep (`presence.offline_after_seconds`) | `Application/Devices/PresenceService.cs`, `API/Workers/PresenceMonitor.cs` | `DevicesApiTests.Presence_sweep_marks_stale_devices_offline` | Verified (Phase 6); MQTT LWT bridge Planned (Phase 11) |
 | M3-07 | Configuration | `PUT /api/devices/{id}/configuration` -> stored + `Config` DeviceCommand via `ICommandPublisher` (MQTT or in-memory) | `DeviceService.SetConfigurationAsync`, `Infrastructure/Messaging/CommandPublishers.cs` | `DevicesApiTests.Inventory_filters_*` (command observed, invalid config 400) | Verified (Phase 6); broker publish Planned to exercise (Phase 11) |
-| M3-08 | Device-model compatibility | CompatibilityValidator | `Domain/Rules/CompatibilityRule.cs` | `CompatibilityTests` | Planned |
+| M3-08 | Device-model compatibility | Compatibility rule, enforced by campaigns | `Domain/Rules/CompatibilityRule.cs` | `RolloutApiTests.Guards_reject_incompatible_unreleased_overlapping_and_illegal_actions` | Verified (Phase 7) |
 | M3-09 | Certificate management | DeviceCertificateService (list, revoke, agent renew) + LocalCertificateAuthority / VaultPkiCertificateAuthority; agent auto-renews before expiry | `Application/Devices/DeviceCertificateService.cs`, `Infrastructure/Security/*CertificateAuthority.cs`, `EdgeAgent/Identity/EnrollmentService.RenewCertificateIfNeededAsync` | `LocalCertificateAuthorityTests` (6), `DevicesApiTests.Device_renews_*`, `Device_certificate_*` | Verified (Phase 6); Vault PKI Planned to exercise (Phase 11) |
 | M3-10 | mTLS | Kestrel `AllowCertificate` + DeviceCertificate scheme; gateway header forwarding (`DeviceAuth:ForwardedCertificateHeader`); Mosquitto `require_certificate` | `API/Program.cs`, `API/Authentication/DeviceCertificateAuthentication.cs`, `infrastructure/docker/mosquitto/` | `DevicesApiTests.Device_certificate_*` (header path) | Verified (Phase 6, forwarded-header path); TLS handshake path + Mosquitto Planned (Phase 11) |
 | M3-11 | Last-seen | `devices.last_seen_at` set by `/api/agent/me`, heartbeat, ping, progress (telemetry in Phase 8) | `PresenceService.MarkSeenAsync` | `DevicesApiTests.Device_certificate_*` (health shows lastSeenAt) | Verified (Phase 6) |
@@ -61,20 +61,20 @@ execution report.
 
 | Req | Requirement | Component | Planned implementation | Planned test | Status |
 |-----|-------------|-----------|------------------------|--------------|--------|
-| M4-01 | Create campaigns | CampaignService | `Application/Deployments/CampaignService.cs` | `CampaignApiTests.Create` | Planned |
-| M4-02 | Select model version | version must be Released | same | `CampaignTests.Rejects_Unreleased_Version` | Planned |
-| M4-03 | Select device groups | `deployment_campaign_groups` | same | `CampaignApiTests.Groups` | Planned |
-| M4-04 | Validate compatibility | CompatibilityValidator, `/validate` | `Application/Deployments/CompatibilityValidator.cs` | `CampaignTests.Rejects_Incompatible_Targets` | Planned |
-| M4-05 | Start staged deployment | `/start`, RolloutPlanner | `Application/Deployments/RolloutPlanner.cs` | `RolloutTests.Start_Snapshots_Targets` | Planned |
-| M4-06 | Deploy to first 10% | canary wave = ceil(10%) min 1 | same | `RolloutTests.Canary_Wave_Is_Ten_Percent` | Planned |
-| M4-07 | Monitor health | CanaryHealthEvaluatorService | `BackgroundServices/Health/CanaryHealthEvaluatorService.cs` | `HealthEvaluatorTests.*` | Planned |
-| M4-08 | Continue to 100% | promotion | `BackgroundServices/Rollout/RolloutOrchestratorService.cs` | `RolloutTests.Promotes_To_Full_After_Health_Pass` | Planned |
-| M4-09 | Stop on failure | Failed state | same | `RolloutTests.Faulty_Version_Fails_Canary` | Planned |
-| M4-10 | Automatic rollback | RollbackService + RollbackCommand | `Application/Deployments/RollbackService.cs` | `RollbackTests.Auto_Rollback_Completes_Within_Two_Minutes` | Planned |
-| M4-11 | Deployment history | `deployment_history`, `/history` | `Application/Deployments/DeploymentHistoryWriter.cs` | `HistoryTests.Every_Transition_Logged` | Planned |
-| M4-12 | Statuses (8) | `CampaignStateMachine` | `Domain/StateMachines/CampaignStateMachine.cs` | `CampaignStateMachineTests.Illegal_Transition_Throws` | Planned |
-| M4-13 | Prevent incompatible deployment | guard on create/start | `CampaignService` | `CampaignTests.Rejects_Incompatible_Targets` | Planned |
-| M4-14 | Audit all actions | AuditActionFilter + IAuditWriter | `API/Filters/AuditActionFilter.cs` | `AuditTests.Deployment_Actions_Audited` | Planned |
+| M4-01 | Create campaigns | CampaignService, `POST /api/deployments` | `Application/Deployments/CampaignService.cs` | `RolloutApiTests.Rollout_goes_to_ten_percent_then_to_the_whole_fleet` | Verified (Phase 7) |
+| M4-02 | Select model version | Version must be Released | `Application/Deployments/CampaignService.cs` | `RolloutApiTests.Guards_reject_incompatible_unreleased_overlapping_and_illegal_actions` | Verified (Phase 7) |
+| M4-03 | Select device groups | `deployment_campaign_groups` | `Application/Deployments/CampaignService.cs` | `RolloutApiTests.Rollout_goes_to_ten_percent_then_to_the_whole_fleet` | Verified (Phase 7) |
+| M4-04 | Validate compatibility | `/validate`; checked on create and start | `Application/Deployments/CampaignService.cs` | `RolloutApiTests.Guards_reject_incompatible_unreleased_overlapping_and_illegal_actions` | Verified (Phase 7) |
+| M4-05 | Start staged deployment | `/start`, target snapshot | `Application/Deployments/RolloutOrchestrator.cs` | `RolloutApiTests.Rollout_goes_to_ten_percent_then_to_the_whole_fleet` | Verified (Phase 7) |
+| M4-06 | Deploy to first 10% | Canary wave = ceil(10 %), at least 1 | `Application/Deployments/RolloutOrchestrator.cs` | `RolloutApiTests.Rollout_goes_to_ten_percent_then_to_the_whole_fleet` | Verified (Phase 7) |
+| M4-07 | Monitor health | Health evaluation from device reports and telemetry | `Application/Deployments/RolloutOrchestrator.cs` | `RolloutApiTests.High_error_rate_in_telemetry_rolls_back_devices_that_reported_healthy`, `RolloutApiTests.Slow_install_does_not_consume_the_health_window_but_a_stuck_one_fails` | Verified (Phase 7) |
+| M4-08 | Continue to 100% | Promotion after health passes | `Application/Deployments/RolloutOrchestrator.cs` | `RolloutApiTests.Rollout_goes_to_ten_percent_then_to_the_whole_fleet` | Verified (Phase 7) |
+| M4-09 | Stop on failure | Campaign stops on failure | `Application/Deployments/RolloutOrchestrator.cs` | `RolloutApiTests.Faulty_version_fails_the_canary_and_rolls_back_within_two_minutes` | Verified (Phase 7) |
+| M4-10 | Automatic rollback | Rollback command to every affected device | `Application/Deployments/RolloutOrchestrator.cs` | `RolloutApiTests.Faulty_version_fails_the_canary_and_rolls_back_within_two_minutes`, `RolloutApiTests.High_error_rate_in_telemetry_rolls_back_devices_that_reported_healthy` | Verified (Phase 7) with simulated devices; real-device timing in Phase 10/11 |
+| M4-11 | Deployment history | `deployment_history`, `/history` | `Application/Deployments/RolloutOrchestrator.cs` | `RolloutApiTests.Rollout_goes_to_ten_percent_then_to_the_whole_fleet` | Verified (Phase 7) |
+| M4-12 | Statuses (8) | Campaign state machine | `Domain/StateMachines` | `RolloutApiTests.Guards_reject_incompatible_unreleased_overlapping_and_illegal_actions` | Verified (Phase 7) |
+| M4-13 | Prevent incompatible deployment | Guard on create and start | `Application/Deployments/CampaignService.cs` | `RolloutApiTests.Guards_reject_incompatible_unreleased_overlapping_and_illegal_actions` | Verified (Phase 7) |
+| M4-14 | Audit all actions | Audit log entries for campaign actions | `Application/Deployments/CampaignService.cs` | `RolloutApiTests.Rollout_goes_to_ten_percent_then_to_the_whole_fleet` | Verified (Phase 7); start action asserted |
 
 ## DOM-05 Telemetry and Drift
 

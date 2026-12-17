@@ -41,5 +41,7 @@ public interface IEdgeAiDbContext
     DbSet<SystemConfiguration> SystemConfigurations { get; }
 
     DatabaseFacade Database { get; }
+    /// <summary>Detaches every tracked entity so the next query reads current rows (after a concurrency conflict or before a re-evaluation).</summary>
+    void ClearTracking();
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

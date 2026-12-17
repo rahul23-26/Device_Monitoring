@@ -114,6 +114,24 @@ public sealed class ModelStore
         }
     }
 
+    /// <summary>Removes the current pointer: the device runs no model until the next activation.</summary>
+    public void Deactivate()
+    {
+        lock (_lock)
+        {
+            foreach (var name in new[] { "current.link", "current" })
+            {
+                var path = Path.Combine(_root, name);
+                if (File.Exists(path) || new FileInfo(path).LinkTarget is not null)
+                {
+                    File.Delete(path);
+                }
+            }
+
+            _logger.LogInformation("Model deactivated; no version is current");
+        }
+    }
+
     /// <summary>Removes installed versions that are neither current nor previous (keeps the rollback target on disk).</summary>
     public int Prune()
     {

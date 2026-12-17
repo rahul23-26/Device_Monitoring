@@ -39,6 +39,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IPresenceService, PresenceService>();
         services.AddScoped<IAgentService, AgentService>();
         services.AddScoped<IDeploymentProgressHandler, DeploymentProgressService>();
+        services.AddScoped<ICampaignService, CampaignService>();
+        services.AddScoped<IRollbackQueryService, RollbackQueryService>();
+        services.AddScoped<IRolloutOrchestrator, RolloutOrchestrator>();
+        services.AddSingleton<ICampaignEventBus, CampaignEventBus>();
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());
         services.AddScoped<INotificationPublisher>(sp => sp.GetRequiredService<NotificationService>());

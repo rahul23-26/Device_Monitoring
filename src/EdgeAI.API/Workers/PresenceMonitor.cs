@@ -7,12 +7,17 @@ namespace EdgeAI.API.Workers;
 /// MQTT last-will messages flip devices Offline immediately once the broker bridge is wired; this sweep is the
 /// safety net for lost wills and HTTP-only agents.
 /// </summary>
-public sealed class PresenceMonitor(IServiceScopeFactory scopes, ILogger<PresenceMonitor> logger) : BackgroundService
+public sealed class PresenceMonitor(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<PresenceMonitor> logger) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!configuration.GetValue("Workers:Enabled", true))
+        {
+            return;
+        }
+
         using var timer = new PeriodicTimer(Interval);
         try
         {

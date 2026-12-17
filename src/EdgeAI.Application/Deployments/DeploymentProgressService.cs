@@ -2,6 +2,7 @@ using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Common;
 using EdgeAI.Domain.Entities;
 using EdgeAI.Domain.Enums;
+using EdgeAI.Domain.StateMachines;
 using EdgeAI.Shared.Agent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -17,7 +18,7 @@ public interface IDeploymentProgressHandler
     Task HandleAsync(Guid deviceId, DeploymentProgress progress, CancellationToken ct);
 }
 
-public sealed class DeploymentProgressService(IEdgeAiDbContext db, ICurrentActor actor, TimeProvider clock, ILogger<DeploymentProgressService> logger) : IDeploymentProgressHandler
+public sealed class DeploymentProgressService(IEdgeAiDbContext db, IRolloutOrchestrator orchestrator, ICurrentActor actor, TimeProvider clock, ILogger<DeploymentProgressService> logger) : IDeploymentProgressHandler
 {
     /// <summary>Monotonic ranks: a late or duplicated report never moves a target backwards.</summary>
     private static readonly IReadOnlyDictionary<TargetStatus, int> Rank = new Dictionary<TargetStatus, int>
@@ -74,6 +75,7 @@ public sealed class DeploymentProgressService(IEdgeAiDbContext db, ICurrentActor
             return;
         }
 
+        // Server time only: device clocks drift, and the rollback SLA and ordering depend on these timestamps. The device time stays in the history details.
         target.Status = next;
         target.UpdatedAt = now;
         switch (next)
@@ -82,24 +84,29 @@ public sealed class DeploymentProgressService(IEdgeAiDbContext db, ICurrentActor
                 target.AttemptCount++;
                 break;
             case TargetStatus.Installed:
-                target.InstalledAt = progress.At;
+                target.InstalledAt = now;
                 target.HealthCheckLatencyMs = progress.HealthCheckLatencyMs ?? target.HealthCheckLatencyMs;
                 break;
             case TargetStatus.Healthy:
-                target.HealthyAt = progress.At;
-                target.InstalledAt ??= progress.At;
+                target.HealthyAt = now;
+                target.InstalledAt ??= now;
                 target.HealthCheckLatencyMs = progress.HealthCheckLatencyMs ?? target.HealthCheckLatencyMs;
                 target.Device.CurrentModelVersionId = progress.ActiveVersionId ?? target.Campaign.ModelVersionId;
                 break;
             case TargetStatus.Failed:
-                target.FailedAt = progress.At;
+                target.FailedAt = now;
                 target.LastError = Truncate($"{progress.ErrorCode}: {progress.Message}", 1024);
                 break;
             case TargetStatus.RolledBack:
-                target.RolledBackAt = progress.At;
+                target.RolledBackAt = now;
                 target.LastError ??= progress.Message is null ? null : Truncate(progress.Message, 1024);
                 target.Device.CurrentModelVersionId = progress.ActiveVersionId ?? target.PreviousVersionId;
                 break;
+        }
+
+        if (TargetStateMachine.IsSettled(next) && target.Device.Status == DeviceStatus.DeploymentInProgress)
+        {
+            target.Device.Status = DeviceStatus.Online;
         }
 
         target.Device.UpdatedAt = now;
@@ -116,8 +123,8 @@ public sealed class DeploymentProgressService(IEdgeAiDbContext db, ICurrentActor
             OccurredAt = now,
         });
         await db.SaveChangesAsync(ct);
+        await orchestrator.EvaluateAsync(target.CampaignId, ct);
     }
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
-
 }

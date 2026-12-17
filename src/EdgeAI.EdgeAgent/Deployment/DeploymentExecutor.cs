@@ -94,6 +94,17 @@ public sealed class DeploymentExecutor(
         try
         {
             var target = command.ToVersionId;
+            if (target == Guid.Empty)
+            {
+                // The device had no model before this campaign: stop running the faulty one.
+                store.Deactivate();
+                state.SetActiveModel(null);
+                logger.LogInformation("Faulty model deactivated; no previous version to restore ({Reason})", command.Reason);
+                var cleared = new DeploymentProgress(command.CampaignId, command.TargetId, ProgressStatus.RolledBack, null, "No previous version; faulty version deactivated.", null, null, DateTimeOffset.UtcNow);
+                await reporter.ReportAsync(cleared, ct);
+                return cleared;
+            }
+
             if (!store.IsInstalled(target))
             {
                 var progress = new DeploymentProgress(command.CampaignId, command.TargetId, ProgressStatus.Failed, "version_not_present", $"Rollback target {target} is not installed on this device.", null, state.CurrentVersionId, DateTimeOffset.UtcNow);

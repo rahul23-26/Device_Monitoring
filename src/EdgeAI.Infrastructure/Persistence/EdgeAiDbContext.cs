@@ -1,6 +1,7 @@
 using EdgeAI.Application.Abstractions;
 using EdgeAI.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 
 namespace EdgeAI.Infrastructure.Persistence;
 
@@ -46,9 +47,20 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SystemConfiguration> SystemConfigurations => Set<SystemConfiguration>();
 
+    public void ClearTracking() => ChangeTracker.Clear();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EdgeAiDbContext).Assembly);
+
+        // A column default must never replace a value the application set. EF treats the CLR default (0, false) as
+        // "not set" and would store MaxErrorRate = 0 as 0.05; every such property is initialised in code instead.
+        // The defaults stay in the schema for rows inserted by SQL scripts.
+        foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(e => e.GetProperties())
+            .Where(p => p.FindAnnotation(RelationalAnnotationNames.DefaultValue) is not null && !p.IsConcurrencyToken))
+        {
+            property.ValueGenerated = ValueGenerated.Never;
+        }
     }
 }
