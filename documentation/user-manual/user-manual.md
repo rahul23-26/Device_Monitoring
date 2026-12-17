@@ -1,0 +1,89 @@
+# User manual
+
+The console also has a Help page that shows only the tasks of your roles.
+
+## Roles
+
+| Role | Can do |
+|------|--------|
+| ML engineer | Upload, test, sign and release models; judge anomalies |
+| Fleet operator | Add and configure devices; prepare, start and roll back rollouts; judge anomalies |
+| Release approver | Approve or reject rollouts; roll back; read the audit log |
+| Viewer | Read everything except the system configuration |
+| Administrator | Everything, but cannot approve own rollouts |
+
+## Sign in
+
+Open the address of your platform. After five wrong passwords the account is locked for 15 minutes. Language and colours can be
+changed at the top right, your password under your name.
+
+## Publish a model
+
+1. Open **Upload and package**. Choose the model, enter a version number such as `1.2.0` and select the ONNX or TFLite file. Add
+   the file with the training statistics; without it drift cannot be measured.
+2. Choose **Upload, package and sign**. Four steps turn green.
+3. Choose **Open version**, then **Test version**. The platform runs the model on generated samples. A red result names the check
+   that failed.
+4. Choose **Release**. Only released versions can be sent to devices.
+
+**Revoke** withdraws a version for good. Devices refuse it from then on.
+
+## Add a device
+
+1. Open **Enrolment**, choose **New token**, then the device class and group. The token is shown once.
+2. Start the agent on the device with this token.
+3. The device appears in **Device inventory** as online.
+
+On the page of a device you see its resources, certificate, charts and history. **Maintenance** keeps it out of rollouts.
+
+## Roll out a version
+
+1. Open **Campaigns** and choose **New campaign**: version, groups, share of the first devices and health limits.
+2. Choose **Check devices**. Devices that cannot run the version are listed with the reason.
+3. Choose **Ask for approval**. A release approver receives a notification.
+4. After the approval choose **Start**. The page shows the progress live.
+
+The first 10% get the version. If they stay healthy for the chosen time, all others follow. If not, the platform restores the
+previous version by itself. **Roll back** does the same by hand and needs a reason.
+
+## Approve a rollout
+
+Open **Approvals**. Read the summary, open the rollout if you need details, then choose **Approve** or **Reject**. A rejection
+needs a reason. You cannot approve what you prepared yourself.
+
+## Watch the fleet
+
+| Page | Answers |
+|------|---------|
+| Dashboard | Is everything running? |
+| Edge telemetry | Which devices are slow, full or offline? |
+| Model performance | Does the new version work as well as the old one? |
+| Drift monitoring | Does the sensor data still look like the training data? |
+| Anomaly review | Were the reported anomalies real? |
+| Reports | What did it cost, and how much was saved? Files for spreadsheets |
+
+### Ask the AI assistant
+
+When the platform has an API key for the assistant, three pages carry a button for it: **Brief me** on the dashboard, **Explain this
+campaign** on a campaign page and **Review version** under the test results of a model. The assistant reads the platform's own
+records behind the page and answers with a verdict, a short summary, the findings that matter and suggested next steps, with a
+confidence level. It answers in the language of the console. The answer is advice: check it against the figures on the page, then use
+the usual buttons. Each answer shows the model, the tokens and the cost; the AI usage report adds them up.
+
+## Administration
+
+| Page | Use |
+|------|-----|
+| Users and roles | New users receive a temporary password, shown once |
+| Organisations | Separates plants or customers. Users of an organisation see only its devices |
+| Connected systems | Sends notifications to other systems. **Send test** checks the connection |
+| Background jobs | Shows whether the automatic work runs |
+| Audit log | Who did what |
+| System configuration | Limits, prices and switches for optional functions. The second person for rollouts can be switched off here |
+
+## Questions
+
+**A button is missing.** Your role does not include the action.
+**A device is offline.** It keeps working and stores its results. They arrive when the connection is back.
+**Start is missing on a rollout.** It is not approved yet.
+**A figure shows "–".** Nothing was measured in this period.

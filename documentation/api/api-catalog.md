@@ -168,17 +168,49 @@ Device identity comes only from the client certificate: chain to the device CA, 
 | GET | `/metrics` | internal network | Prometheus |
 | GET | `/openapi/v1.json`, `/swagger` | anonymous in dev, JWT in prod | Contract |
 
+## 9a. Common modules
+
+Functions marked with a flag answer 404 while the flag is off.
+
+| Method | Path | Access | Purpose |
+|--------|------|--------|---------|
+| GET | `/api/approvals` | deployments.read | Requests, newest first; `status`, `search` |
+| POST | `/api/approvals/deployments/{campaignId}` | deployments.manage | Asks for approval of a rollout |
+| POST | `/api/approvals/{id}/approve`, `/reject` | deployments.approve | Decision by another person; a rejection needs `comment` |
+| POST | `/api/approvals/{id}/withdraw` | deployments.manage | Only by the person who asked |
+| GET, POST, PUT | `/api/organisations`, `/{id}` | users.read / system.manage | Organisations |
+| POST | `/api/organisations/{id}/device-groups` | system.manage | Moves groups and their devices |
+| GET | `/api/reviews`, `/api/reviews/quality` | telemetry.read | Anomalies to judge, agreement per version. Flag `anomaly_review` |
+| PUT | `/api/reviews/{id}` | reviews.manage | `Confirmed` or `FalseAlarm` |
+| GET | `/api/models/{id}/evaluations`, `/versions/{vid}/evaluations` | models.read | Model tests. Flag `model_evaluation` |
+| POST | `/api/models/{id}/versions/{vid}/evaluate` | models.manage | Runs the test |
+| GET, POST, PUT, DELETE | `/api/connectors/webhooks`, `/{id}` | system.manage | Connected systems. Flag `webhooks` |
+| GET, POST | `/api/connectors/webhooks/{id}/secret`, `/deliveries`, `/test` | system.manage | Key, sent messages, test message |
+| GET, POST, DELETE | `/api/documents`, `/{id}`, `/{id}/content` | of the record | Files. Flag `documents` |
+| GET | `/api/reports`, `/api/reports/{name}.csv` | of the report | CSV files with `from`, `to`. Flag `reports` |
+| GET | `/api/reports/ai-usage` | telemetry.read | Use and cost per version, and the spend of the AI assistant (`assistant`) |
+| GET | `/api/assistant/status` | signed in | Whether the AI assistant is on and has a key, and which model answers |
+| POST | `/api/assistant/campaigns/{id}/explain` | deployments.read | Explains the campaign: canary verdicts, failed devices, rollback, next steps. `language=en|hi`. Flag `assistant` |
+| POST | `/api/assistant/models/{id}/versions/{vid}/review` | models.read | Judges whether the version is ready for release |
+| POST | `/api/assistant/briefing` | telemetry.read | The fleet of the last 24 hours: what needs attention first |
+| GET | `/api/system/features` | signed in | Flags |
+| GET | `/api/system/jobs` | system.manage | Background jobs |
+
 ## 10. Permission catalog
 
 `users.read`, `users.manage`, `roles.manage`, `models.read`, `models.manage`, `models.sign`,
 `devices.read`, `devices.manage`, `deployments.read`, `deployments.manage`, `deployments.rollback`,
-`telemetry.read`, `audit.read`, `system.manage`.
+`telemetry.read`, `audit.read`, `system.manage`, `deployments.approve`, `reviews.manage`.
 
 Seeded roles: **Administrator** (all), **MLEngineer** (models.*, telemetry.read, devices.read,
 deployments.read), **FleetOperator** (devices.*, deployments.*, models.read, telemetry.read),
-**Viewer** (all `*.read`).
+**Viewer** (all `*.read`), **ReleaseApprover** (`deployments.approve`, `deployments.rollback`, reads what is needed to decide).
+ML engineers and fleet operators also have `reviews.manage`.
 
 ## 11. MQTT and Kafka contracts
+
+The Kafka rows were planned and not built, see [limitations](../limitations.md). Devices can also collect commands with
+`GET /api/agent/commands`.
 
 | Channel | Topic | Direction | Message |
 |---------|-------|-----------|---------|

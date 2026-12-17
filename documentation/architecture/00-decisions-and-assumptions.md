@@ -2,7 +2,8 @@
 
 Project: Universal Edge AI Deployment Framework (SARJAN 2.0 - Use Case 31)
 Phase: 1 - Requirement analysis and architecture design
-Status: **Awaiting approval before implementation**
+Status: approved on 2026-12-17. Where the result differs from a decision (no Kafka, Valkey, Keycloak; own components instead of
+Angular Material), [limitations](../limitations.md) and the phase reports say so.
 
 Every decision below is stated before implementation, as required by Development Rule 15.
 Each one can be changed during the approval review; the rest of the architecture documents

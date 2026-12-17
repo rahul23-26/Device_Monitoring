@@ -18,9 +18,12 @@ automatic rollback, offline buffering and a central Angular console.
 | 8 Telemetry, device health and drift | Delivered, 194 tests green (`documentation/sdlc/phases/phase-08-telemetry-drift.md`) |
 | Demo rehearsal: five jury steps with 10 agent processes | Passed, 206 tests green (`documentation/testing/demo-rehearsal-report.md`) |
 | 9 Console | Delivered, 25 unit tests and browser checks green (`documentation/sdlc/phases/phase-09-console.md`) |
-| 10+ | In progress |
+| 10 Common modules, integration and load tests | Delivered, 232 backend and 33 console tests green (`documentation/sdlc/phases/phase-10-common-modules-and-tests.md`) |
+| 11 Containers, server installation, CI/CD | Delivered; installation on the target server open (`documentation/sdlc/phases/phase-11-deployment.md`) |
+| 12 Documentation | Delivered |
 
 Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).
+Install on a server: `documentation/deployment/deployment-guide.md`. All 34 modules: `documentation/modules/module-catalogue.md`.
 
 ## Branches
 
@@ -36,23 +39,23 @@ The architecture documents and the OpenAPI contract are kept identical on both d
 
 | # | Document | Location | Status |
 |---|----------|----------|--------|
-| 1 | Project overview | this README, `documentation/architecture/01-problem-understanding.md` | Draft |
-| 2 | Problem statement | `documentation/architecture/01-problem-understanding.md` | Draft |
-| 3 | Functional requirements | `documentation/architecture/07-traceability-matrix.md` | Draft |
-| 4 | Non-functional requirements | `documentation/architecture/01-problem-understanding.md` section 4 | Draft |
-| 5 | Software architecture | `documentation/architecture/02-solution-architecture.md` | Draft |
+| 1 | Project overview | this README, `documentation/architecture/01-problem-understanding.md` | Done |
+| 2 | Problem statement | `documentation/architecture/01-problem-understanding.md` | Done |
+| 3 | Functional requirements | `documentation/architecture/07-traceability-matrix.md` | Done |
+| 4 | Non-functional requirements | `documentation/architecture/01-problem-understanding.md` section 4 | Done |
+| 5 | Software architecture | `documentation/architecture/02-solution-architecture.md` | Done |
 | 6 | Database ER diagram | `documentation/database/er-diagram.md`, column level: `documentation/database/schema.md` | Done (Phase 2) |
-| 7 | API documentation | `documentation/api/api-catalog.md` | Draft (catalog) |
-| 8 | Module-wise technical documentation | `documentation/modules/` | Pending |
-| 9 | Deployment guide | `documentation/deployment/` | Pending |
-| 10 | Environment setup guide | `documentation/deployment/environment-prerequisites.md` | Draft |
-| 11 | Security architecture | `documentation/security/` | Pending |
-| 12 | Testing strategy | `documentation/testing/` | Pending |
-| 13 | Test execution report | `documentation/testing/test-execution-report.md` | Pending |
-| 14 | User manual | `documentation/user-manual/` | Pending |
-| 15 | Demo execution guide | `documentation/architecture/08-demo-strategy.md` (strategy); guide pending | Draft |
-| 16 | SDLC documentation | `documentation/architecture/05-timeline-and-phases.md`, phase reports in `documentation/sdlc/phases/` | In progress |
-| 17 | Known limitations and future enhancements | `documentation/limitations.md` | Pending |
+| 7 | API documentation | `documentation/api/api-catalog.md` | Done |
+| 8 | Module-wise technical documentation | `documentation/modules/module-catalogue.md` | Done |
+| 9 | Deployment guide | `documentation/deployment/deployment-guide.md` | Done |
+| 10 | Environment setup guide | `documentation/deployment/environment-prerequisites.md` | Done |
+| 11 | Security architecture | `documentation/security/security-architecture.md` | Done |
+| 12 | Testing strategy | `documentation/testing/testing-strategy.md` | Done |
+| 13 | Test execution report | `documentation/testing/test-execution-report.md` | Done |
+| 14 | User manual | `documentation/user-manual/user-manual.md` | Done |
+| 15 | Demo execution guide | `documentation/testing/demo-execution-guide.md` | Done |
+| 16 | SDLC documentation | `documentation/architecture/05-timeline-and-phases.md`, phase reports in `documentation/sdlc/phases/` | Done |
+| 17 | Known limitations and future enhancements | `documentation/limitations.md` | Done |
 
 Also: decisions and assumptions (`00-decisions-and-assumptions.md`), project structure (`03-`),
 technology justification (`04-`), risks (`06-`), traceability (`07-`).

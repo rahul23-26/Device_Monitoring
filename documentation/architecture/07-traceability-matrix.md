@@ -23,20 +23,20 @@ execution report.
 
 | Req | Requirement | Component | Planned implementation | Planned test | Status |
 |-----|-------------|-----------|------------------------|--------------|--------|
-| M2-01 | Register device | EnrollmentService | `EdgeAgent/Identity/EnrollmentService.cs`, `CertificateStore.cs` | end-to-end in Phase 6 (`RegistrationTests`) | Implemented (agent side) |
-| M2-02 | Authenticate | mTLS client cert | `EdgeAgent/Platform/PlatformApiClient.cs`, API `DeviceCertificateAuthHandler` (Phase 6) | `SecurityTests.Agent_Without_Cert_401`, `Revoked_Cert_403` | Implemented (agent side) |
-| M2-03 | Receive deployment instructions | MqttConnection + CommandDispatcher | `EdgeAgent/Commands/*` | `DeploymentTests.Command_dispatcher_parses_envelopes_and_rejects_garbage`; broker session in Phase 11 | Verified (parsing/dispatch); MQTT session Implemented |
+| M2-01 | Register device | EnrollmentService | `EdgeAgent/Identity/EnrollmentService.cs`, `CertificateStore.cs` | end-to-end in Phase 6 (`RegistrationTests`) | Verified (Phase 6, demo) |
+| M2-02 | Authenticate | mTLS client cert | `EdgeAgent/Platform/PlatformApiClient.cs`, API `DeviceCertificateAuthHandler` (Phase 6) | `SecurityTests.Agent_Without_Cert_401`, `Revoked_Cert_403` | Verified (Phase 6, demo) |
+| M2-03 | Receive deployment instructions | MqttConnection + CommandDispatcher | `EdgeAgent/Commands/*` | `DeploymentTests.Command_dispatcher_parses_envelopes_and_rejects_garbage`; broker session in Phase 11 | Verified (Phase 11: broker sessions counted in CI) |
 | M2-04 | Download packages | PackageDownloader (presigned URL / API stream) | `EdgeAgent/Deployment/PackageDownloader.cs` | `DeploymentTests.Download_retries_transient_failures_with_backoff`, `Announced_checksum_mismatch_fails_after_retries` | Verified (Phase 5) |
 | M2-05 | Verify integrity + signature | `EdgeAI.Shared/Packaging/PackageVerifier` with pinned keys | `EdgeAgent/Deployment/DeploymentExecutor.Verify` | `DeploymentTests.Tampered_package_fails_verification_and_current_model_stays`, `Unsigned_package_and_unknown_key_are_rejected`, `Manifest_ids_must_match_the_command`, `Package_for_another_device_class_is_refused` | Verified (Phase 5) |
 | M2-06 | Install and execute | ModelStore (pointer/symlink swap), runtime load | `EdgeAgent/Deployment/ModelStore.cs` | `DeploymentTests.Deploy_downloads_verifies_installs_health_checks_and_activates`, `Rollback_reactivates_previous_version_locally_without_download`, `Active_model_is_restored_after_restart_and_prune_keeps_current_and_previous` | Verified (Phase 5) |
 | M2-07 | Inference on sensor data | InferencePipeline, `IInferenceRuntime` | `EdgeAgent/Inference/*` | `InferenceTests.Onnx_runtime_loads_forged_model_and_scores_normal_input_low_and_outliers_high`, `Faulty_model_variant_scores_everything_as_anomalous` | Verified (ONNX); TFLite via HTTP runtime Implemented |
 | M2-08 | Collect results | WindowAggregator | `EdgeAgent/Inference/WindowAggregator.cs` | `InferenceTests.Window_aggregator_computes_counts_quantiles_feature_stats_and_histograms` | Verified (Phase 5) |
 | M2-09 | Record latency | per-inference stopwatch, p50/p95/max | same | same, `Quantile_interpolates` | Verified (Phase 5) |
-| M2-10 | Errors and resource consumption | ResourceSampler (/proc), error samples | `EdgeAgent/Telemetry/ResourceSampler.cs` | aggregator error samples verified; /proc parsing exercised on Linux in Phase 11 | Implemented |
+| M2-10 | Errors and resource consumption | ResourceSampler (/proc), error samples | `EdgeAgent/Telemetry/ResourceSampler.cs` | aggregator error samples verified; /proc parsing exercised on Linux in Phase 11 | Verified (Phase 11: agents on Linux report resources) |
 | M2-11 | Buffer offline | SqliteBuffer | `EdgeAgent/Telemetry/SqliteBuffer.cs` | `BufferTests.Windows_persist_across_restart_and_are_drained_oldest_first`, `Buffer_is_bounded_and_drops_device_samples_before_windows_and_never_progress` | Verified (Phase 5) |
 | M2-12 | Sync after reconnect | TelemetryUploader | `EdgeAgent/Telemetry/TelemetryUploader.cs` | `BufferTests.Uploader_resumes_after_reconnect_without_duplicates_and_keeps_unacknowledged_items` | Verified (Phase 5) |
-| M2-13 | Native AOT | `PublishAot`, `edge-agent.Dockerfile` | `EdgeAgent/EdgeAI.EdgeAgent.csproj`, `infrastructure/docker/edge-agent.Dockerfile` | CI `publish -r linux-x64 -p:PublishAot=true` | Implemented (publish not yet executed, needs Docker/Linux) |
-| M2-14 | Two device classes | `GATEWAY_X64`, `GATEWAY_ARM64` | seed data, `DeploymentExecutor` class check, compose scale | `DeploymentTests.Package_for_another_device_class_is_refused`, demo fleet | Verified (class guard); fleet in Phase 11 |
+| M2-13 | Native AOT | `PublishAot`, `edge-agent.Dockerfile` | `EdgeAgent/EdgeAI.EdgeAgent.csproj`, `infrastructure/docker/edge-agent.Dockerfile` | CI `publish -r linux-x64 -p:PublishAot=true` | Verified (Phase 11: built and started on x64 and ARM64) |
+| M2-14 | Two device classes | `GATEWAY_X64`, `GATEWAY_ARM64` | seed data, `DeploymentExecutor` class check, compose scale | `DeploymentTests.Package_for_another_device_class_is_refused`, demo fleet | Verified (class guard, demo) |
 
 ## DOM-03 Device Fleet Manager
 
@@ -98,24 +98,28 @@ execution report.
 
 | Req | Requirement | Implementation | Test / evidence | Status |
 |-----|-------------|----------------|-----------------|--------|
-| UI-01..17 | 17 screens | `frontend/edge-ai-dashboard/src/app/features/*` | `e2e/screens.mjs` (all screens), `e2e/flows.mjs` (write actions), 25 unit tests; list in `sdlc/phases/phase-09-console.md` | Verified (Phase 9) |
+| UI-01..17 | 17 screens | `frontend/edge-ai-dashboard/src/app/features/*` | `e2e/screens.mjs` (all screens), `e2e/flows.mjs` (write actions), 33 unit tests; list in `sdlc/phases/phase-09-console.md` | Verified (Phase 9) |
 | UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard`, `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified (Phase 8 server, Phase 9 screen) |
 | SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Verified (Phase 3) |
 | SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthApiTests.Viewer_*`, `ModelsApiTests.Model_endpoints_require_permissions` | Verified (Phase 3/4) |
-| SEC-03 | Secure device auth / mTLS | see M3-02, M3-10; device certificates open no console endpoint, user tokens open no agent endpoint | `DevicesApiTests.Device_certificate_authenticates_agent_endpoints_and_nothing_else` | Verified (Phase 6, forwarded-header path); TLS handshake path Planned (Phase 11) |
+| SEC-03 | Secure device auth / mTLS | see M3-02, M3-10; device certificates open no console endpoint, user tokens open no agent endpoint | `DevicesApiTests.Device_certificate_*`; demo over real TLS connections | Verified (Phase 11) |
 | SEC-04 | Signed packages + SHA-256 | see M1-08, M2-05 | `PackageSecurityTests` (platform), `DeploymentTests` (agent) | Verified (Phase 4/5) |
-| SEC-05 | Secrets outside source | Vault provider, empty appsettings, MinIO/Transit credentials from Vault | Trivy secret scan, repo grep in CI | Implemented; CI scan Planned (Phase 11) |
+| SEC-05 | Secrets outside source | Vault provider, empty appsettings, MinIO/Transit credentials from Vault | Trivy secret scan in CI | Verified (Phase 11); Vault adapter not run |
 | SEC-06 | Upload validation | `ModelFileInspector` + size/extension from system configuration | `ModelFileInspectorTests`, `ModelsApiTests.Upload_rejects_*` | Verified (Phase 4) |
 | SEC-07 | Rate limiting | ASP.NET rate limiter / Kong | `AuthApiTests.Login_rate_limited_429` | Verified (Phase 3) |
 | SEC-08 | Audit logging | `IAuditWriter` | `AuthApiTests` (denied/success audit), model actions audited | Verified (Phase 3) |
 | SEC-09 | Input validation | FluentValidation | `AuthApiTests.Empty_credentials_*`, `SpecParsingTests` | Verified (Phase 3/4) |
-| SEC-10 | HTTPS | Kestrel/Kong TLS | compose config, `SecurityTests.Http_Redirects` | Planned |
-| SEC-11 | No hardcoded credentials | policy + CI scan | CI | Planned |
+| SEC-10 | HTTPS | Kestrel/Kong TLS | CI step "Browser and device entry": HTTP answers 308 | Verified (Phase 11) |
+| SEC-11 | No hardcoded credentials | policy + CI scan | Trivy secret scan in CI | Verified (Phase 11) |
 | SEC-12 | No unauthorised model execution | agent refuses unverified packages and foreign classes | `DeploymentTests.*` | Verified (Phase 5) |
-| PERF-01 | Fleet deployment <= 30 min | measured in demo | test execution report | Planned |
-| PERF-02 | 100% failed-update recovery | `RollbackTests` | test execution report | Planned |
-| PERF-03 | >= 80% transfer reduction | `/telemetry/transfer-savings` | `TransferSavingsTests`, report | Planned |
-| PERF-04 | >= 2 device classes | seed + fleet | demo | Planned |
+| PERF-01 | Fleet deployment <= 30 min | measured in demo | `testing/test-execution-report.md` | Verified |
+| PERF-02 | 100% failed-update recovery | `RollbackTests` | `testing/test-execution-report.md` | Verified |
+| PERF-03 | >= 80% transfer reduction | `/telemetry/transfer-savings` | `testing/test-execution-report.md` | Verified |
+| PERF-04 | >= 2 device classes | seed + fleet | `testing/test-execution-report.md` | Verified |
 | DEMO-01..13 | 13 demo steps | `tools/EdgeAI.DemoRunner`, `08-demo-strategy.md` | `documentation/testing/demo-rehearsal-report.md` (five jury steps); `e2e/flows.mjs` (same steps in the console) | Verified locally (Phase 9); server rehearsal open |
-| TEST-01..11 | 11 test categories | `tests/*` | test execution report | Planned |
-| DOC-01..17 | 17 documents | `documentation/*` | README index | 1 of 17 in progress (architecture) |
+| TEST-01..11 | 11 test categories | `tests/*` | `testing/test-execution-report.md` | Verified |
+| DOC-01..17 | 17 documents | `documentation/*` | README index | Done |
+
+## Common modules
+
+All 34 modules of the brief with code and proof: [module catalogue](../modules/module-catalogue.md).
