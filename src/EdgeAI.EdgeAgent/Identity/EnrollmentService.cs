@@ -1,0 +1,102 @@
+using EdgeAI.EdgeAgent.Configuration;
+using EdgeAI.EdgeAgent.Platform;
+using EdgeAI.Shared.Agent;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace EdgeAI.EdgeAgent.Identity;
+
+/// <summary>Registers the device once (token + CSR -> certificate) and loads the stored identity on later starts.</summary>
+public sealed class EnrollmentService(IOptions<AgentOptions> options, CertificateStore store, PlatformApiClient api, AgentState state, ILogger<EnrollmentService> logger)
+{
+    private readonly AgentOptions _options = options.Value;
+
+    public async Task EnsureEnrolledAsync(CancellationToken ct)
+    {
+        if (store.HasIdentity)
+        {
+            state.DeviceId = store.LoadDeviceId();
+            logger.LogInformation("Device {DeviceCode} already enrolled as {DeviceId}; certificate expires {Expiry}", _options.DeviceCode, state.DeviceId, store.CertificateExpiry());
+            await RefreshFromServerAsync(ct);
+            return;
+        }
+
+        var token = _options.EnrollmentToken;
+        if (string.IsNullOrWhiteSpace(token) && File.Exists(_options.EnrollmentTokenFile))
+        {
+            token = (await File.ReadAllTextAsync(_options.EnrollmentTokenFile, ct)).Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new InvalidOperationException($"No identity and no enrollment token (Agent:EnrollmentToken or file {_options.EnrollmentTokenFile}).");
+        }
+
+        var csr = store.CreateCsr(_options.DeviceCode);
+        var request = new RegisterDeviceRequest(token, _options.DeviceCode, string.IsNullOrWhiteSpace(_options.DeviceName) ? _options.DeviceCode : _options.DeviceName,
+            _options.DeviceClassCode, csr, AgentState.AgentVersion, Environment.OSVersion.VersionString, HardwareProbe.Describe());
+
+        var attempt = 0;
+        while (true)
+        {
+            try
+            {
+                var response = await api.RegisterAsync(request, ct);
+                store.Store(response.DeviceId, response.CertificatePem, response.CaChainPem);
+                state.DeviceId = response.DeviceId;
+                state.Configuration = response.Configuration;
+                state.SigningKeys = response.SigningKeys;
+                if (!string.IsNullOrWhiteSpace(response.Endpoints.ApiBaseUrl))
+                {
+                    api.BaseUrl = response.Endpoints.ApiBaseUrl;
+                }
+
+                api.ResetIdentity();
+                if (File.Exists(_options.EnrollmentTokenFile))
+                {
+                    File.Delete(_options.EnrollmentTokenFile); // single use
+                }
+
+                logger.LogInformation("Enrolled as device {DeviceId}; {Keys} signing key(s) pinned", response.DeviceId, response.SigningKeys.Count);
+                return;
+            }
+            catch (PlatformApiException ex) when (!ex.IsTransient)
+            {
+                throw new InvalidOperationException("Enrollment rejected: " + ex.Message, ex);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or PlatformApiException or TaskCanceledException && !ct.IsCancellationRequested)
+            {
+                attempt++;
+                var delay = TimeSpan.FromSeconds(Math.Min(60, Math.Pow(2, attempt)));
+                logger.LogWarning("Enrollment attempt {Attempt} failed ({Error}); retrying in {Delay}", attempt, ex.Message, delay);
+                await Task.Delay(delay, ct);
+            }
+        }
+    }
+
+    private async Task RefreshFromServerAsync(CancellationToken ct)
+    {
+        try
+        {
+            var me = await api.GetMeAsync(ct);
+            state.Configuration = me.Configuration;
+            state.SigningKeys = me.SigningKeys;
+            logger.LogInformation("Configuration refreshed from platform; expected model version {Version}", me.ExpectedModelVersionId);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or PlatformApiException or TaskCanceledException)
+        {
+            logger.LogWarning("Platform unreachable at start ({Error}); continuing with cached state", ex.Message);
+        }
+    }
+}
+
+public static class HardwareProbe
+{
+    public static HardwareInfo Describe()
+    {
+        var arch = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
+        var (memTotal, _) = Telemetry.ResourceSampler.ReadMemoryMb();
+        var (diskTotal, _) = Telemetry.ResourceSampler.ReadDiskMb(Path.GetTempPath());
+        return new HardwareInfo(arch, Environment.ProcessorCount, memTotal, diskTotal, null);
+    }
+}

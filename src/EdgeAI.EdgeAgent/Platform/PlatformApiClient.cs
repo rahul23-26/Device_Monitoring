@@ -1,0 +1,264 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography.X509Certificates;
+using System.Text.Json;
+using EdgeAI.EdgeAgent.Configuration;
+using EdgeAI.EdgeAgent.Identity;
+using EdgeAI.Shared.Agent;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace EdgeAI.EdgeAgent.Platform;
+
+/// <summary>
+/// HTTP client for the platform: anonymous registration, then mTLS for everything else. Telemetry uploads are
+/// idempotent (client batch ids + Idempotency-Key) so retries after a lost acknowledgement never duplicate data.
+/// </summary>
+public sealed class PlatformApiClient : IDisposable
+{
+    private readonly AgentOptions _options;
+    private readonly CertificateStore _store;
+    private readonly ILogger<PlatformApiClient> _logger;
+    private readonly object _lock = new();
+    private readonly HttpMessageHandler? _testHandler;
+    private HttpClient? _client;
+    private string _baseUrl;
+
+    public PlatformApiClient(IOptions<AgentOptions> options, CertificateStore store, ILogger<PlatformApiClient> logger) : this(options, store, logger, null) { }
+
+    /// <summary>Test constructor: all traffic goes through the given handler.</summary>
+    internal PlatformApiClient(IOptions<AgentOptions> options, CertificateStore store, ILogger<PlatformApiClient> logger, HttpMessageHandler? testHandler)
+    {
+        _options = options.Value;
+        _store = store;
+        _logger = logger;
+        _testHandler = testHandler;
+        _baseUrl = _options.ApiBaseUrl.TrimEnd('/');
+    }
+
+    public string BaseUrl
+    {
+        get => _baseUrl;
+        set
+        {
+            lock (_lock)
+            {
+                _baseUrl = value.TrimEnd('/');
+                _client?.Dispose();
+                _client = null;
+            }
+        }
+    }
+
+    /// <summary>Drops the cached client so the next call picks up a new certificate.</summary>
+    public void ResetIdentity()
+    {
+        lock (_lock)
+        {
+            _client?.Dispose();
+            _client = null;
+        }
+    }
+
+    public async Task<RegisterDeviceResponse> RegisterAsync(RegisterDeviceRequest request, CancellationToken ct)
+    {
+        using var client = CreateClient(withClientCertificate: false);
+        using var response = await client.PostAsJsonAsync("/api/devices/register", request, AgentJsonContext.Default.RegisterDeviceRequest, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.RegisterDeviceResponse, ct))!;
+    }
+
+    public async Task<AgentMeResponse> GetMeAsync(CancellationToken ct)
+    {
+        using var response = await Client.GetAsync("/api/agent/me", ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.AgentMeResponse, ct))!;
+    }
+
+    public async Task HeartbeatAsync(Heartbeat heartbeat, CancellationToken ct)
+    {
+        using var response = await Client.PostAsJsonAsync("/api/agent/heartbeat", heartbeat, AgentJsonContext.Default.Heartbeat, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public async Task<bool> PingAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var response = await Client.GetAsync("/api/agent/ping", ct);
+            return response.IsSuccessStatusCode;
+        }
+        catch (HttpRequestException)
+        {
+            return false;
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    public async Task ReportProgressAsync(DeploymentProgress progress, CancellationToken ct)
+    {
+        using var response = await Client.PostAsJsonAsync($"/api/agent/deployments/{progress.CampaignId}/progress", progress, AgentJsonContext.Default.DeploymentProgress, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
+    public async Task<TelemetryAck> UploadInferenceAsync(InferenceTelemetryBatch batch, Guid idempotencyKey, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/telemetry/inference")
+        {
+            Content = JsonContent.Create(batch, AgentJsonContext.Default.InferenceTelemetryBatch),
+        };
+        request.Headers.Add("Idempotency-Key", idempotencyKey.ToString());
+        using var response = await Client.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.TelemetryAck, ct))!;
+    }
+
+    public async Task<TelemetryAck> UploadDeviceSamplesAsync(DeviceTelemetryBatch batch, Guid idempotencyKey, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/telemetry/device")
+        {
+            Content = JsonContent.Create(batch, AgentJsonContext.Default.DeviceTelemetryBatch),
+        };
+        request.Headers.Add("Idempotency-Key", idempotencyKey.ToString());
+        using var response = await Client.SendAsync(request, ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.TelemetryAck, ct))!;
+    }
+
+    /// <summary>Streams a package download (absolute presigned URL or an API-relative path) to a file.</summary>
+    public async Task DownloadToFileAsync(string url, string destination, IProgress<long>? progress, CancellationToken ct)
+    {
+        var absolute = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : new Uri(BaseUrl + "/" + url.TrimStart('/'));
+        var client = absolute.Host.Equals(new Uri(BaseUrl).Host, StringComparison.OrdinalIgnoreCase) ? Client : Anonymous;
+        using var response = await client.GetAsync(absolute, HttpCompletionOption.ResponseHeadersRead, ct);
+        await EnsureSuccessAsync(response, ct);
+        await using var input = await response.Content.ReadAsStreamAsync(ct);
+        await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), ct);
+            total += read;
+            progress?.Report(total);
+        }
+    }
+
+    private HttpClient Client
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _client ??= CreateClient(withClientCertificate: true);
+            }
+        }
+    }
+
+    private HttpClient? _anonymous;
+
+    private HttpClient Anonymous
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _anonymous ??= CreateClient(withClientCertificate: false, absoluteOnly: true);
+            }
+        }
+    }
+
+    private HttpClient CreateClient(bool withClientCertificate, bool absoluteOnly = false)
+    {
+        if (_testHandler is not null)
+        {
+            var test = new HttpClient(_testHandler, disposeHandler: false);
+            if (!absoluteOnly && !string.IsNullOrEmpty(_baseUrl))
+            {
+                test.BaseAddress = new Uri(_baseUrl + "/");
+            }
+
+            return test;
+        }
+
+        var handler = new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AutomaticDecompression = DecompressionMethods.All };
+        if (withClientCertificate && _store.HasIdentity)
+        {
+            handler.SslOptions.ClientCertificates = [_store.LoadClientCertificate()];
+        }
+
+        ConfigureServerTrust(handler);
+        var client = new HttpClient(handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(_options.DownloadTimeoutSeconds) };
+        if (!absoluteOnly && !string.IsNullOrEmpty(_baseUrl))
+        {
+            client.BaseAddress = new Uri(_baseUrl + "/");
+        }
+
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("edgeai-agent", AgentState.AgentVersion));
+        return client;
+    }
+
+    private void ConfigureServerTrust(SocketsHttpHandler handler)
+    {
+        if (_options.DangerousAcceptAnyServerCertificate)
+        {
+            _logger.LogWarning("TLS server certificate validation is DISABLED (Agent:DangerousAcceptAnyServerCertificate). Development only.");
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
+            return;
+        }
+
+        var ca = new X509Certificate2Collection();
+        if (!string.IsNullOrEmpty(_options.CaCertificateFile) && File.Exists(_options.CaCertificateFile))
+        {
+            ca.ImportFromPemFile(_options.CaCertificateFile);
+        }
+
+        ca.AddRange(_store.LoadCaChain());
+        if (ca.Count > 0)
+        {
+            handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, _) =>
+            {
+                if (certificate is null)
+                {
+                    return false;
+                }
+
+                using var chain = new X509Chain();
+                chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+                chain.ChainPolicy.CustomTrustStore.AddRange(ca);
+                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                using var leaf = new X509Certificate2(certificate);
+                return chain.Build(leaf);
+            };
+        }
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        throw new PlatformApiException(response.StatusCode, body.Length > 512 ? body[..512] : body);
+    }
+
+    public void Dispose()
+    {
+        _client?.Dispose();
+        _anonymous?.Dispose();
+    }
+}
+
+public sealed class PlatformApiException(HttpStatusCode status, string body) : Exception($"Platform API returned {(int)status} {status}: {body}")
+{
+    public HttpStatusCode Status { get; } = status;
+    public string Body { get; } = body;
+    public bool IsTransient => (int)Status >= 500 || Status == HttpStatusCode.TooManyRequests || Status == HttpStatusCode.RequestTimeout;
+}

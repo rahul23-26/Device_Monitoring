@@ -12,7 +12,8 @@ automatic rollback, offline buffering and a central Angular console.
 | 2 Database design and migrations | Delivered (`documentation/sdlc/phases/phase-02-database.md`) |
 | 3 Backend setup and authentication | Delivered, 100 tests green (`documentation/sdlc/phases/phase-03-backend-auth.md`) |
 | 4 Model packaging and signature verification | Delivered, 136 tests green (`documentation/sdlc/phases/phase-04-model-packaging.md`) |
-| 5+ | In progress |
+| 5 Edge agent and AI services | Delivered, 156 tests green (`documentation/sdlc/phases/phase-05-edge-agent.md`) |
+| 6+ | In progress |
 
 Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).
 

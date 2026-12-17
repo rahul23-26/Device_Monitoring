@@ -3,13 +3,18 @@
     <Project Path="src/EdgeAI.API/EdgeAI.API.csproj" />
     <Project Path="src/EdgeAI.Application/EdgeAI.Application.csproj" />
     <Project Path="src/EdgeAI.Domain/EdgeAI.Domain.csproj" />
+    <Project Path="src/EdgeAI.EdgeAgent/EdgeAI.EdgeAgent.csproj" />
     <Project Path="src/EdgeAI.Infrastructure/EdgeAI.Infrastructure.csproj" />
     <Project Path="src/EdgeAI.Shared/EdgeAI.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/EdgeAI.ModelForge/EdgeAI.ModelForge.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/EdgeAI.API.Tests/EdgeAI.API.Tests.csproj" />
     <Project Path="tests/EdgeAI.Application.Tests/EdgeAI.Application.Tests.csproj" />
     <Project Path="tests/EdgeAI.Domain.Tests/EdgeAI.Domain.Tests.csproj" />
+    <Project Path="tests/EdgeAI.EdgeAgent.Tests/EdgeAI.EdgeAgent.Tests.csproj" />
     <Project Path="tests/EdgeAI.Infrastructure.Tests/EdgeAI.Infrastructure.Tests.csproj" />
     <Project Path="tests/EdgeAI.TestSupport/EdgeAI.TestSupport.csproj" />
   </Folder>

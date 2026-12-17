@@ -23,20 +23,20 @@ execution report.
 
 | Req | Requirement | Component | Planned implementation | Planned test | Status |
 |-----|-------------|-----------|------------------------|--------------|--------|
-| M2-01 | Register device | EnrollmentClient | `EdgeAgent/Registration/EnrollmentClient.cs` | `RegistrationTests.Device_Registers_With_Token_And_Csr` | Planned |
-| M2-02 | Authenticate | mTLS client cert | `EdgeAgent/Registration/CertificateStore.cs`, API `DeviceCertificateAuthHandler` | `SecurityTests.Agent_Without_Cert_401`, `Revoked_Cert_403` | Planned |
-| M2-03 | Receive deployment instructions | MqttCommandListener | `EdgeAgent/Commands/MqttCommandListener.cs` | `CommandDispatchTests` | Planned |
-| M2-04 | Download packages | PackageDownloader (presigned URL) | `EdgeAgent/Deployment/PackageDownloader.cs` | `DownloaderTests.Retries_With_Backoff` | Planned |
-| M2-05 | Verify integrity + signature | PackageVerifier (`EdgeAI.Shared/Security`) | `EdgeAgent/Deployment/PackageVerifier.cs` | `VerifierTests.Rejects_Bad_Hash`, `Rejects_Bad_Signature`, `Rejects_Unknown_Key` | Planned |
-| M2-06 | Install and execute | PackageInstaller (symlink swap), runtime load | `EdgeAgent/Deployment/PackageInstaller.cs` | `InstallerTests.Activate_Swaps_Symlink_Keeps_Previous` | Planned |
-| M2-07 | Inference on sensor data | InferencePipeline, `IInferenceRuntime` | `EdgeAgent/Inference/*` | `OnnxRuntimeTests.Scores_Sample`, `HttpRuntimeTests` | Planned |
-| M2-08 | Collect results | WindowAggregator | `EdgeAgent/Inference/WindowAggregator.cs` | `AggregatorTests.Quantiles_And_Counts` | Planned |
-| M2-09 | Record latency | Stopwatch per inference, p50/p95/max | same | same | Planned |
-| M2-10 | Errors and resource consumption | ResourceSampler (/proc), error samples | `EdgeAgent/Telemetry/ResourceSampler.cs` | `ResourceSamplerTests` | Planned |
-| M2-11 | Buffer offline | SqliteBuffer | `EdgeAgent/Telemetry/SqliteBuffer.cs` | `BufferTests.Windows_Persist_While_Offline`, `Survives_Restart`, `Bounded_Size_Compacts` | Planned |
-| M2-12 | Sync after reconnect | TelemetryUploader | `EdgeAgent/Telemetry/TelemetryUploader.cs` | `SyncTests.Reconnect_Uploads_All_Without_Duplicates` | Planned |
-| M2-13 | Native AOT | publish profile | `EdgeAgent/EdgeAI.EdgeAgent.csproj`, `edge-agent.Dockerfile` | CI `publish -r linux-x64 -p:PublishAot=true` | Planned |
-| M2-14 | Two device classes | `GATEWAY_X64`, `GATEWAY_ARM64` | seed data, compose scale | `DeviceClassTests`, demo fleet | Planned |
+| M2-01 | Register device | EnrollmentService | `EdgeAgent/Identity/EnrollmentService.cs`, `CertificateStore.cs` | end-to-end in Phase 6 (`RegistrationTests`) | Implemented (agent side) |
+| M2-02 | Authenticate | mTLS client cert | `EdgeAgent/Platform/PlatformApiClient.cs`, API `DeviceCertificateAuthHandler` (Phase 6) | `SecurityTests.Agent_Without_Cert_401`, `Revoked_Cert_403` | Implemented (agent side) |
+| M2-03 | Receive deployment instructions | MqttConnection + CommandDispatcher | `EdgeAgent/Commands/*` | `DeploymentTests.Command_dispatcher_parses_envelopes_and_rejects_garbage`; broker session in Phase 11 | Verified (parsing/dispatch); MQTT session Implemented |
+| M2-04 | Download packages | PackageDownloader (presigned URL / API stream) | `EdgeAgent/Deployment/PackageDownloader.cs` | `DeploymentTests.Download_retries_transient_failures_with_backoff`, `Announced_checksum_mismatch_fails_after_retries` | Verified (Phase 5) |
+| M2-05 | Verify integrity + signature | `EdgeAI.Shared/Packaging/PackageVerifier` with pinned keys | `EdgeAgent/Deployment/DeploymentExecutor.Verify` | `DeploymentTests.Tampered_package_fails_verification_and_current_model_stays`, `Unsigned_package_and_unknown_key_are_rejected`, `Manifest_ids_must_match_the_command`, `Package_for_another_device_class_is_refused` | Verified (Phase 5) |
+| M2-06 | Install and execute | ModelStore (pointer/symlink swap), runtime load | `EdgeAgent/Deployment/ModelStore.cs` | `DeploymentTests.Deploy_downloads_verifies_installs_health_checks_and_activates`, `Rollback_reactivates_previous_version_locally_without_download`, `Active_model_is_restored_after_restart_and_prune_keeps_current_and_previous` | Verified (Phase 5) |
+| M2-07 | Inference on sensor data | InferencePipeline, `IInferenceRuntime` | `EdgeAgent/Inference/*` | `InferenceTests.Onnx_runtime_loads_forged_model_and_scores_normal_input_low_and_outliers_high`, `Faulty_model_variant_scores_everything_as_anomalous` | Verified (ONNX); TFLite via HTTP runtime Implemented |
+| M2-08 | Collect results | WindowAggregator | `EdgeAgent/Inference/WindowAggregator.cs` | `InferenceTests.Window_aggregator_computes_counts_quantiles_feature_stats_and_histograms` | Verified (Phase 5) |
+| M2-09 | Record latency | per-inference stopwatch, p50/p95/max | same | same, `Quantile_interpolates` | Verified (Phase 5) |
+| M2-10 | Errors and resource consumption | ResourceSampler (/proc), error samples | `EdgeAgent/Telemetry/ResourceSampler.cs` | aggregator error samples verified; /proc parsing exercised on Linux in Phase 11 | Implemented |
+| M2-11 | Buffer offline | SqliteBuffer | `EdgeAgent/Telemetry/SqliteBuffer.cs` | `BufferTests.Windows_persist_across_restart_and_are_drained_oldest_first`, `Buffer_is_bounded_and_drops_device_samples_before_windows_and_never_progress` | Verified (Phase 5) |
+| M2-12 | Sync after reconnect | TelemetryUploader | `EdgeAgent/Telemetry/TelemetryUploader.cs` | `BufferTests.Uploader_resumes_after_reconnect_without_duplicates_and_keeps_unacknowledged_items` | Verified (Phase 5) |
+| M2-13 | Native AOT | `PublishAot`, `edge-agent.Dockerfile` | `EdgeAgent/EdgeAI.EdgeAgent.csproj`, `infrastructure/docker/edge-agent.Dockerfile` | CI `publish -r linux-x64 -p:PublishAot=true` | Implemented (publish not yet executed, needs Docker/Linux) |
+| M2-14 | Two device classes | `GATEWAY_X64`, `GATEWAY_ARM64` | seed data, `DeploymentExecutor` class check, compose scale | `DeploymentTests.Package_for_another_device_class_is_refused`, demo fleet | Verified (class guard); fleet in Phase 11 |
 
 ## DOM-03 Device Fleet Manager
 
@@ -103,7 +103,7 @@ execution report.
 | SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Verified (Phase 3) |
 | SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthApiTests.Viewer_*`, `ModelsApiTests.Model_endpoints_require_permissions` | Verified (Phase 3/4) |
 | SEC-03 | Secure device auth / mTLS | see M3-02, M3-10 | `SecurityTests.Mtls_*` | Planned |
-| SEC-04 | Signed packages + SHA-256 | see M1-08, M2-05 | `PackageSecurityTests` (platform side); agent side in Phase 5 | Verified (platform) / Planned (agent) |
+| SEC-04 | Signed packages + SHA-256 | see M1-08, M2-05 | `PackageSecurityTests` (platform), `DeploymentTests` (agent) | Verified (Phase 4/5) |
 | SEC-05 | Secrets outside source | Vault provider, empty appsettings, MinIO/Transit credentials from Vault | Trivy secret scan, repo grep in CI | Implemented; CI scan Planned (Phase 11) |
 | SEC-06 | Upload validation | `ModelFileInspector` + size/extension from system configuration | `ModelFileInspectorTests`, `ModelsApiTests.Upload_rejects_*` | Verified (Phase 4) |
 | SEC-07 | Rate limiting | ASP.NET rate limiter / Kong | `AuthApiTests.Login_rate_limited_429` | Verified (Phase 3) |
@@ -111,7 +111,7 @@ execution report.
 | SEC-09 | Input validation | FluentValidation | `AuthApiTests.Empty_credentials_*`, `SpecParsingTests` | Verified (Phase 3/4) |
 | SEC-10 | HTTPS | Kestrel/Kong TLS | compose config, `SecurityTests.Http_Redirects` | Planned |
 | SEC-11 | No hardcoded credentials | policy + CI scan | CI | Planned |
-| SEC-12 | No unauthorised model execution | agent refuses unverified/unassigned | `VerifierTests`, `InstallerTests.Refuses_Unassigned_Package` | Planned |
+| SEC-12 | No unauthorised model execution | agent refuses unverified packages and foreign classes | `DeploymentTests.*` | Verified (Phase 5) |
 | PERF-01 | Fleet deployment <= 30 min | measured in demo | test execution report | Planned |
 | PERF-02 | 100% failed-update recovery | `RollbackTests` | test execution report | Planned |
 | PERF-03 | >= 80% transfer reduction | `/telemetry/transfer-savings` | `TransferSavingsTests`, report | Planned |
