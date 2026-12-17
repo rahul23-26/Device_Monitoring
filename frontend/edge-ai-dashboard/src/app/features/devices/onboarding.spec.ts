@@ -110,7 +110,7 @@ describe('onboarding', () => {
       http.expectOne('/api/device-groups/g1/devices').flush({ id: 'g1', deviceCount: 1 });
       http.expectOne('/api/deployments').flush({ id: 'c1', modelName: 'pump', version: '1.0.0', approvalRequired: true } as CampaignDto);
       fixture.detectChanges();
-      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ask for approval');
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ask for Approval');
       vi.advanceTimersByTime(20000);
       http.expectNone((r) => r.url === '/api/devices');
     });

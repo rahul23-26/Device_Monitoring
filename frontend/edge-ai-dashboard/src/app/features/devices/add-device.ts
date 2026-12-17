@@ -6,94 +6,151 @@ import { EMPTY, catchError, exhaustMap, filter, of, switchMap, take, throwError,
 import { ApiClient, errorMessage } from '../../core/api-client';
 import { CampaignDto, DeviceClassDto, DeviceSummaryDto, EnrollmentTokenCreatedDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
+import { shortClass } from '../../core/device-classes.service';
 import { save } from '../../core/download';
 import { AsPipe } from '../../core/format';
 import { Loader } from '../../core/loader';
 import { TranslatePipe } from '../../core/preferences.service';
-import { Badge, PageHeader, State } from '../../shared/ui';
+import { Icon } from '../../shared/icons';
+import { PageHeader, State } from '../../shared/ui';
 import { Stepper } from '../../shared/widgets';
 import { Decisions } from '../deployments/decisions';
 import { releasedVersions } from '../deployments/released-versions';
 import { AgentDownloads, Onboarding, SensorSource, System, isDeviceAddress, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
 
-const STEPS = ['Device and model', 'Start on the device', 'Model rollout'];
+const STEPS = ['Describe the Device', 'Start the Agent', 'Deploy the First Model'];
 const POLL_MS = 5000;
 
-/** Adds one device and its first model. The device registers itself: this page creates the start file, waits for the registration and then prepares the rollout. */
+/** Adds one device and its first model. The device registers itself: this page creates the start file, waits for the registration and then prepares the deployment. */
 @Component({
   selector: 'app-add-device',
-  imports: [PageHeader, State, Badge, Stepper, FormsModule, RouterLink, AsPipe, TranslatePipe],
+  imports: [PageHeader, State, Icon, Stepper, FormsModule, RouterLink, AsPipe, TranslatePipe],
   template: `
-    <app-page-header heading="Add device" text="Enter the device and its model, then run the start file on the device. It registers by itself." />
+    <app-page-header heading="Add Device" text="Connect one edge device and choose its first model. The device registers itself with a start file.">
+      <a class="btn" routerLink="/devices/enrolment"><app-icon name="key" [size]="15" />{{ 'Access Keys' | tr }}</a>
+    </app-page-header>
     @if (classes.data(); as all) {
-      <div class="card">
-        <app-stepper [steps]="steps" [current]="step()" [locked]="true" />
-        @if (error()) {<div class="form-error" role="alert">{{ error() }}</div>}
-        @switch (step()) {
-          @case (0) {
-            <form (ngSubmit)="create()">
-              <div class="form-grid">
-                <label class="field"><span>IP address or host name</span><input name="address" required maxlength="60" placeholder="172.20.1.40" autocomplete="off" [(ngModel)]="address" /></label>
-                <label class="field"><span>Device name</span><input name="name" required maxlength="128" [(ngModel)]="name" /></label>
-                <label class="field"><span>Device code</span><input name="code" required maxlength="64" [(ngModel)]="code" /><small>Permanent. Letters, digits, dot, dash and underscore.</small></label>
-                <label class="field"><span>Operating system</span><select name="system" [(ngModel)]="system"><option value="windows">Windows</option><option value="linux">Linux</option></select></label>
-                <label class="field"><span>Device class</span><select name="class" [(ngModel)]="classId">@for (c of all; track c.id) {<option [value]="c.id">{{ c.name }}</option>}</select></label>
-              </div>
-              @if (canDeploy()) {
-                <h3>Model</h3>
-                <div class="form-grid">
-                  <label class="field"><span>Model for this device</span>
-                    <select name="version" [(ngModel)]="versionId"><option value="">No model yet</option>@for (v of versions(); track v.id) {<option [value]="v.id">{{ v.modelName }} {{ v.version }}</option>}</select>
-                    @if (released.error()) {<small>{{ released.error() }}</small>}
-                  </label>
-                  <label class="field"><span>Sensor data</span><select name="source" [(ngModel)]="source"><option value="system">Real metrics of this machine</option><option value="simulated">Simulated</option></select><small>Chosen to match the model</small></label>
-                  <label class="field"><span>Anomaly threshold</span><input type="number" name="threshold" step="any" min="0.0001" [(ngModel)]="threshold" /><small>Use the value suggested by the training report</small></label>
-                </div>
-                @if (mismatch()) {<p class="hint">This model was not trained on this kind of sensor data. Its scores will have no meaning.</p>}
-                @else if (version() && source() === 'system') {<p class="hint">Choose this model only if it was trained on this machine. Every machine has its own normal values; a model from another one reports nearly everything as an anomaly and is rolled back. For a new machine choose "No model yet": the agent records its values, and a model trained on them follows with Deploy model on the page of the device.</p>}
-              }
-              <h3>Connection</h3>
-              <label class="field"><span>Platform address for the device</span><input name="platform" required placeholder="https://172.20.10.42:7443" [(ngModel)]="platformUrl" /><small>As seen from the device, so not localhost.</small></label>
-              <div class="actions"><button class="btn primary" [disabled]="busy() || !ready()">{{ busy() ? 'Creating…' : 'Create start file' }}</button><a class="btn" routerLink="/devices">{{ 'Cancel' | tr }}</a></div>
-            </form>
-          }
-          @case (1) {
-            <h3>On {{ address() }}</h3>
-            <ol>
-              <li>
-                @if (packageUrl(); as url) {Download the <a [href]="url" download>agent package</a> and extract it, for example to {{ folder() }}. On the device itself, open <span class="mono">{{ url }}</span>.}
-                @else {Copy the agent package to the device, for example to {{ folder() }}. Your platform administrator has it.}
-              </li>
-              <li><button type="button" class="btn small" (click)="download()">Download {{ file()!.name }}</button> and put it into that folder, next to the folder <span class="mono">bin</span>. It contains a token for one registration, valid until {{ created()!.expiresAt | as: 'date' }}. Do not share it.</li>
-              <li>Run {{ file()!.name }} on the device and leave the window open.</li>
-            </ol>
-            <p class="hint" role="status">Waiting for {{ code() }} to register. This page continues by itself; keep it open.</p>
-            <p class="muted">Nothing happens? The window on the device shows the reason. If it cannot connect, the firewall of the platform must allow incoming connections to {{ platformUrl() }}.</p>
-          }
-          @case (2) {
-            <p><app-badge value="Online" /> <a [routerLink]="['/devices', device()!.id]">{{ device()!.name }}</a> has registered.</p>
-            @if (campaign(); as c) {
-              <p>The rollout of {{ c.modelName }} {{ c.version }} to this device is prepared. {{ c.approvalRequired ? 'A second person must approve it before the start.' : '' }}</p>
-              <div class="actions">
-                @if (c.approvalRequired) {<button type="button" class="btn primary" (click)="decisions.ask(c.id, open)">{{ 'Ask for approval' | tr }}</button>}
-                <a class="btn" [class.primary]="!c.approvalRequired" [routerLink]="['/deployments', c.id]">Open rollout</a>
-              </div>
-            } @else if (busy()) {<p class="muted">Preparing the model…</p>}
-            @else {
-              @if (!version() && source() === 'system') {<p class="hint">The agent now records the values of this machine in <span class="mono">data/samples.csv</span>. After about 15 minutes of normal work, train a model on that file, release it and choose Deploy model on the page of the device.</p>}
-              <div class="actions">
-                @if (error()) {<button type="button" class="btn primary" (click)="prepare()">{{ 'Try again' | tr }}</button>}
-                <a class="btn" [routerLink]="['/devices', device()!.id]">Open device</a>
+      <div class="split">
+        <div class="card">
+          <app-stepper [steps]="steps" [current]="step()" [locked]="true" />
+          @if (error()) {<div class="form-error" role="alert"><app-icon name="alert-circle" />{{ error() | tr }}</div>}
+          @switch (step()) {
+            @case (0) {
+              <form (ngSubmit)="create()">
+                <section class="part">
+                  <h2>{{ 'Which device do you want to connect?' | tr }}</h2>
+                  <div class="form-grid pair">
+                    <label class="field"><span>{{ 'IP address or host name' | tr }}</span><input name="address" required maxlength="60" placeholder="172.20.1.40" autocomplete="off" [(ngModel)]="address" /></label>
+                    <label class="field"><span>{{ 'Device name' | tr }}</span><input name="name" required maxlength="128" [(ngModel)]="name" /></label>
+                    <label class="field"><span>{{ 'Operating system' | tr }}</span><select name="system" [(ngModel)]="system"><option value="windows">Windows</option><option value="linux">Linux</option></select></label>
+                    <label class="field"><span>{{ 'Device type' | tr }}</span><select name="class" [(ngModel)]="classId">@for (c of all; track c.id) {<option [value]="c.id">{{ c.name }}</option>}</select></label>
+                  </div>
+                </section>
+                @if (canDeploy()) {
+                  <section class="part">
+                    <h2>{{ 'Which model should it run?' | tr }}</h2>
+                    <div class="form-grid">
+                      <label class="field"><span>{{ 'First model' | tr }}</span>
+                        <select name="version" [(ngModel)]="versionId"><option value="">{{ 'No model yet' | tr }}</option>@for (v of versions(); track v.id) {<option [value]="v.id">{{ v.modelName }} {{ v.version }}</option>}</select>
+                        @if (released.error()) {<small>{{ released.error() }}</small>}
+                      </label>
+                      <label class="field"><span>{{ 'Sensor data' | tr }}</span><select name="source" [(ngModel)]="source"><option value="system">{{ 'Real readings of this machine' | tr }}</option><option value="simulated">{{ 'Simulated' | tr }}</option></select><small>{{ 'Chosen to match the model' | tr }}</small></label>
+                    </div>
+                    @if (mismatch()) {<p class="tipbox warning"><app-icon name="warning" [size]="17" /><span>{{ 'This model was not trained on this kind of sensor data. Its results will have no meaning.' | tr }}</span></p>}
+                    @else if (version() && source() === 'system') {<p class="tipbox warning"><app-icon name="warning" [size]="17" /><span>{{ 'Choose this model only if it was trained on this machine. Every machine has its own normal values: a model from another machine reports nearly everything as an anomaly and is rolled back. For a new machine, choose "No model yet". The agent records its values, and you deploy a model trained on them later.' | tr }}</span></p>}
+                  </section>
+                }
+                <section class="part">
+                  <h2>{{ 'How does it reach the platform?' | tr }}</h2>
+                  <label class="field platform"><span>{{ 'Platform address' | tr }}</span><input name="platform" required placeholder="https://172.20.10.42:7443" [(ngModel)]="platformUrl" /><small>{{ 'As seen from the device, so not localhost.' | tr }}</small></label>
+                  <details>
+                    <summary>{{ 'Advanced: device code and anomaly threshold' | tr }}</summary>
+                    <div class="form-grid advanced">
+                      <label class="field"><span>{{ 'Device code' | tr }}</span><input name="code" class="mono" required maxlength="64" [(ngModel)]="code" /><small>{{ 'Permanent. Letters, digits, dot, dash and underscore.' | tr }}</small></label>
+                      @if (canDeploy()) {<label class="field"><span>{{ 'Anomaly threshold' | tr }}</span><input type="number" name="threshold" step="any" min="0.0001" [(ngModel)]="threshold" /><small>{{ 'Use the value from the training report.' | tr }}</small></label>}
+                    </div>
+                  </details>
+                </section>
+                <div class="step-foot"><a class="btn" routerLink="/devices">{{ 'Cancel' | tr }}</a><div class="actions"><span class="support">{{ missing() | tr }}</span><button class="btn primary" [disabled]="busy() || !ready()">@if (busy()) {<app-icon name="loader" [spin]="true" [size]="16" />}{{ (busy() ? 'Creating…' : 'Create Start File') | tr }}</button></div></div>
+              </form>
+            }
+            @case (1) {
+              <h2>{{ 'Do this on the device' | tr }} <span class="muted mono">{{ address() }}</span></h2>
+              <ol class="todo">
+                <li><span class="n">1</span><div><strong>{{ 'Copy the agent package to the device' | tr }}</strong>
+                  <p>{{ 'Extract it there, for example to' | tr }} <span class="mono">{{ folder() }}</span>. @if (!packageUrl()) {{{ 'Your platform administrator has the package.' | tr }}}</p>
+                  @if (packageUrl(); as url) {<a class="btn small" [href]="url" download><app-icon name="download" [size]="14" />{{ 'Download Agent Package' | tr }}</a><small>{{ 'Or open this address on the device:' | tr }} <span class="mono">{{ url }}</span></small>}</div></li>
+                <li><span class="n">2</span><div><strong>{{ 'Add the start file' | tr }}</strong>
+                  <p>{{ 'Put it into the same folder, next to the folder "bin".' | tr }}</p>
+                  <button type="button" class="btn small" (click)="download()"><app-icon name="download" [size]="14" />{{ 'Download Start File' | tr }}</button><small>{{ 'It contains a key for one registration. Do not share it. Valid until' | tr }} {{ created()!.expiresAt | as: 'date' }}.</small></div></li>
+                <li><span class="n">3</span><div><strong>{{ 'Start the agent' | tr }}</strong><p>{{ 'Run the start file on the device and leave its window open:' | tr }} <span class="mono">{{ file()!.name }}</span></p></div></li>
+              </ol>
+              <div class="waiting" role="status"><app-icon name="loader" [spin]="true" [size]="20" /><div><strong>{{ 'Waiting for the device to register' | tr }}</strong><small>{{ 'This page continues by itself. Keep it open.' | tr }}</small></div></div>
+              <details><summary>{{ 'Nothing happens?' | tr }}</summary><p class="muted">{{ 'The window on the device shows the reason. If it cannot connect, the firewall of the platform must allow connections to' | tr }} <span class="mono">{{ platformUrl() }}</span>.</p></details>
+            }
+            @case (2) {
+              <div class="finish">
+                <span class="seal"><app-icon name="check" [size]="32" /></span>
+                <h2>{{ 'Your Device Is Connected' | tr }}</h2>
+                <p class="muted"><strong>{{ device()!.name }}</strong> {{ 'has registered and received its own certificate.' | tr }}</p>
+                @if (campaign(); as c) {
+                  <p>{{ (c.approvalRequired ? 'The first deployment is prepared. A second person must approve it before it starts.' : 'The first deployment is prepared. Nothing is sent before you start it.') | tr }}</p>
+                  <div class="actions">
+                    @if (c.approvalRequired) {<button type="button" class="btn primary large" (click)="decisions.ask(c.id, open)"><app-icon name="check-square" [size]="17" />{{ 'Ask for Approval' | tr }}</button>}
+                    <a class="btn large" [class.primary]="!c.approvalRequired" [routerLink]="['/deployments', c.id]">{{ 'View Deployment' | tr }}</a>
+                  </div>
+                } @else if (busy()) {<p class="muted"><app-icon name="loader" [spin]="true" [size]="16" /> {{ 'Preparing the first deployment…' | tr }}</p>}
+                @else {
+                  @if (!version() && source() === 'system') {<p class="tipbox"><app-icon name="info" [size]="17" /><span>{{ 'The agent now records the values of this machine in data/samples.csv. After about 15 minutes of normal work, train a model on this file, release it, and choose "Deploy Model" on the page of the device.' | tr }}</span></p>}
+                  <div class="actions">
+                    @if (error()) {<button type="button" class="btn primary large" (click)="prepare()"><app-icon name="refresh" [size]="16" />{{ 'Try Again' | tr }}</button>}
+                    <a class="btn large" [class.primary]="!error()" [routerLink]="['/devices', device()!.id]">{{ 'View Device' | tr }}</a>
+                  </div>
+                }
               </div>
             }
           }
-        }
+        </div>
+        <aside class="card summary-card">
+          <h2>{{ 'Your Device' | tr }}</h2>
+          <dl class="facts">
+            <dt>{{ 'Name' | tr }}</dt><dd>{{ name() || '–' }}</dd>
+            <dt>{{ 'Device code' | tr }}</dt><dd class="mono">{{ code() || '–' }}</dd>
+            <dt>{{ 'Device type' | tr }}</dt><dd>{{ typeName() }}</dd>
+            <dt>{{ 'First model' | tr }}</dt><dd>@if (version(); as v) {{{ v.modelName }} <span class="ver">{{ v.version }}</span>} @else {{{ 'No model yet' | tr }}}</dd>
+            <dt>{{ 'Sensor data' | tr }}</dt><dd>{{ (source() === 'system' ? 'Real readings' : 'Simulated') | tr }}</dd>
+          </dl>
+          <p class="support foot"><app-icon name="shield" [size]="15" />{{ 'The start file works once and only for this device. The device then uses its own certificate.' | tr }}</p>
+        </aside>
       </div>
     } @else {<div class="card"><app-state [loader]="classes" /></div>}
-  `,
+  
+`,
   styles: `
-    h3 { margin: 6px 0 12px; font-size: 15px; }
-    ol { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 12px; }
+    h2 { font-size: 17px; margin-bottom: 14px; }
+    .part { padding-bottom: 8px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+    .part:last-of-type { border: 0; margin: 0; }
+    .pair { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+    .platform { max-width: 460px; }
+    .advanced { padding-top: 10px; }
+    .todo { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 20px; }
+    .todo li { display: flex; gap: 14px; }
+    .todo p { margin: 2px 0 8px; color: var(--muted); }
+    .todo small { display: block; margin-top: 6px; color: var(--muted); overflow-wrap: anywhere; }
+    .n { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; flex: none; }
+    .waiting { display: flex; gap: 14px; align-items: center; padding: 16px 18px; margin-bottom: 16px; background: var(--accent-soft); border-radius: 12px; color: var(--accent); }
+    .waiting strong { display: block; color: var(--text); }
+    .waiting small { color: var(--muted); }
+    .tipbox { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: var(--sunken); font-size: 13.5px; text-align: left; max-width: 80ch; }
+    .tipbox app-icon { margin-top: 2px; color: var(--accent); }
+    .tipbox.warning { background: var(--warning-soft); }
+    .tipbox.warning app-icon { color: var(--warning); }
+    .finish { display: grid; justify-items: center; text-align: center; padding: 18px 0 8px; }
+    .finish h2 { font-size: 22px; margin: 0; }
+    .finish p { max-width: 64ch; margin: 8px 0 14px; }
+    .seal { display: grid; place-items: center; width: 68px; height: 68px; border-radius: 50%; color: #fff; background: var(--fill-good); margin-bottom: 16px; box-shadow: 0 0 0 9px color-mix(in srgb, var(--fill-good) 14%, transparent); }
+    .foot { display: flex; gap: 8px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
+    .foot app-icon { margin-top: 2px; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -142,6 +199,9 @@ export class AddDevice {
   });
   readonly device = signal<DeviceSummaryDto | null>(null);
   readonly campaign = signal<CampaignDto | null>(null);
+  readonly typeName = computed(() => shortClass(this.classes.data()?.find((c) => c.id === this.classId())?.name ?? '–'));
+  /** What is still needed before the start file can be created. */
+  readonly missing = computed(() => (this.ready() || this.busy() ? '' : !this.address().trim() ? 'Enter the address of the device' : !isDeviceAddress(this.platformUrl().trim()) ? 'Enter the platform address as the device sees it' : 'Check the marked fields'));
   readonly open = () => void this.router.navigate(['/deployments', this.campaign()!.id]);
 
   constructor() {

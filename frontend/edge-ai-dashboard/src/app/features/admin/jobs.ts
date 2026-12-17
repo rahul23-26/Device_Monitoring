@@ -1,30 +1,36 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { ApiClient } from '../../core/api-client';
 import { JobStatusDto } from '../../core/api.models';
-import { AsPipe } from '../../core/format';
 import { Loader } from '../../core/loader';
-import { Badge, PageHeader, State } from '../../shared/ui';
+import { SectionTabs } from '../../layout/section-tabs';
+import { LIST_UI } from '../../shared/ui';
+
+const NAMES: Record<string, string> = {
+  'anomaly-reviews': 'Collect Anomalies', 'device-health': 'Check Device Health', drift: 'Detect Drift', presence: 'Detect Offline Devices', retention: 'Clean Up Old Data', rollouts: 'Control Deployments', webhooks: 'Deliver Notifications',
+};
 
 @Component({
   selector: 'app-jobs',
-  imports: [PageHeader, State, Badge, AsPipe],
+  imports: [LIST_UI, SectionTabs],
   template: `
-    <app-page-header heading="Background jobs" text="Work the platform does by itself. The counters start again when the platform restarts." />
+    <app-page-header heading="Settings" text="Work the platform does by itself. The counters start again when the platform restarts." />
+    <app-section-tabs of="/settings" />
     <section class="card">
       @if (jobs.data(); as list) {
         <div class="table-wrap"><table>
-          <thead><tr><th>Job</th><th>State</th><th class="num">Every</th><th>Last run</th><th class="num">Took</th><th class="num">Runs</th><th class="num">Failures</th><th>Last result</th></tr></thead>
+          <thead><tr><th>{{ 'Job' | tr }}</th><th>{{ 'State' | tr }}</th><th>{{ 'Runs Every' | tr }}</th><th>{{ 'Last Run' | tr }}</th><th class="num">{{ 'Runs' | tr }}</th><th class="num">{{ 'Failures' | tr }}</th><th>{{ 'Last Result' | tr }}</th></tr></thead>
           <tbody>@for (j of list; track j.name) {
-            <tr><td>{{ j.name.replaceAll('-', ' ') | as: 'words' }}<small>{{ j.description }}</small></td><td><app-badge [value]="state(j)" /></td><td class="num nowrap">{{ j.intervalSeconds | as: 'duration' }}</td><td class="nowrap">{{ j.lastRunAt | as: 'ago' }}</td><td class="num nowrap">{{ j.lastDurationMs | as: 'ms' }}</td><td class="num">{{ j.runs | as: 'count' }}</td><td class="num">{{ j.failures }}</td><td>{{ j.lastResult || '–' }}@if (j.lastError) {<small>{{ j.lastFailureAt | as: 'ago' }}: {{ j.lastError }}</small>}</td></tr>
+            <tr><td><strong>{{ names[j.name] ?? (j.name.replaceAll('-', ' ') | as: 'words') | tr }}</strong><small>{{ j.description | as: 'plain' }}</small></td><td><app-badge [value]="state(j)" /></td><td class="nowrap">{{ j.intervalSeconds | as: 'duration' }}</td><td class="nowrap">{{ j.lastRunAt | as: 'ago' }}<small>{{ 'took' | tr }} {{ j.lastDurationMs | as: 'ms' }}</small></td><td class="num">{{ j.runs | as: 'count' }}</td><td class="num">{{ j.failures }}</td><td>{{ j.lastResult | as: 'plain' }}@if (j.lastError) {<small>{{ j.lastFailureAt | as: 'ago' }}: {{ j.lastError }}</small>}</td></tr>
           }</tbody>
         </table></div>
-      } @else {<app-state [loader]="jobs" />}
+      } @else {<app-state [loader]="jobs" [lines]="7" />}
     </section>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Jobs {
   private readonly api = inject(ApiClient);
+  readonly names: Partial<typeof NAMES> = NAMES;
   readonly jobs = new Loader(() => this.api.get<JobStatusDto[]>('system/jobs')).load().every(10);
   readonly state = (j: JobStatusDto) => jobState(j, Date.now());
 }

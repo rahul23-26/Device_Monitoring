@@ -5,158 +5,213 @@ import { Observable } from 'rxjs';
 import { ApiClient } from '../../core/api-client';
 import { AgentConfiguration, DeviceDeploymentDto, DeviceDetailDto, DeviceTelemetryDto, SimulationSwitches } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
+import { shortClass } from '../../core/device-classes.service';
 import { Features } from '../../core/features.service';
-import { AsPipe, words } from '../../core/format';
+import { AsPipe, dateTime, words } from '../../core/format';
 import { Loader } from '../../core/loader';
 import { TranslatePipe } from '../../core/preferences.service';
 import { LineChart } from '../../shared/charts';
 import { Dialog, Feedback } from '../../shared/dialogs';
 import { Documents } from '../../shared/documents';
-import { RANGES, asCount, asMs, asPercent, finished, latency, problems, since, times, volume } from '../../shared/telemetry';
-import { Badge, Meter, Option, PageHeader, State, Tabs } from '../../shared/ui';
+import { Icon } from '../../shared/icons';
+import { LinkState, RANGES, asCount, asMs, asPercent, connectivity, finished, latency, problems, since, times, volume } from '../../shared/telemetry';
+import { Hint, Tip } from '../../shared/tip';
+import { Badge, Empty, Kpi, Meter, Option, PageHeader, State, Tabs } from '../../shared/ui';
 import { Crumbs } from '../../layout/crumbs.service';
 import { DeployModel } from './deploy-model';
 
 const HARDWARE: Record<string, string> = { cpuCount: 'Processor cores', cpuArch: 'Architecture', architecture: 'Architecture', cpuModel: 'Processor', memoryMb: 'Memory (MB)', memoryTotalMb: 'Memory (MB)', diskMb: 'Disk (MB)', diskTotalMb: 'Disk (MB)', osDescription: 'System' };
+const LINK: Record<LinkState, string> = { live: 'Connected', later: 'Offline, data sent later', none: 'No data' };
 
-const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false, inferenceErrorRate: 0, featureDrift: 0, anomalyRate: 0, disconnectSeconds: 120 };
+export const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false, inferenceErrorRate: 0, featureDrift: 0, anomalyRate: 0, disconnectSeconds: 120 };
 
 @Component({
   selector: 'app-device-detail',
-  imports: [PageHeader, State, Badge, Meter, Tabs, LineChart, Dialog, Documents, DeployModel, FormsModule, RouterLink, AsPipe, TranslatePipe],
+  imports: [PageHeader, State, Empty, Badge, Kpi, Meter, Tabs, LineChart, Dialog, Documents, DeployModel, Icon, Tip, Hint, FormsModule, RouterLink, AsPipe, TranslatePipe],
   template: `
     @if (device.data(); as d) {
-      <app-page-header [heading]="d.name" [text]="d.deviceCode + ', ' + d.deviceClassName">
-        <app-badge [value]="d.status" /><app-badge [value]="d.health" />
+      <app-page-header [heading]="d.name" [text]="typeOf(d) + (d.location ? ' · ' + d.location : '')">
+        <app-badge beside [value]="d.status" /><app-badge beside [value]="d.health" />
         @if (auth.can('devices.manage')) {
-          @if (auth.can('deployments.manage')) {<button type="button" class="btn primary" (click)="deploying.set(true)">Deploy model</button>}
-          <button type="button" class="btn" (click)="rename(d)">Edit</button>
-          <button type="button" class="btn" (click)="configure(d)">Configure</button>
-          <button type="button" class="btn" (click)="maintenance(d)">{{ d.status === 'Maintenance' ? 'End maintenance' : 'Start maintenance' }}</button>
-          <button type="button" class="btn danger" (click)="decommission(d)">Remove</button>
+          @if (auth.can('deployments.manage')) {<button type="button" class="btn primary" (click)="deploying.set(true)"><app-icon name="rocket" [size]="15" />{{ 'Deploy Model' | tr }}</button>}
+          <button type="button" class="btn" (click)="rename(d)"><app-icon name="pencil" [size]="15" />{{ 'Edit' | tr }}</button>
+          <button type="button" class="btn" (click)="configure(d)"><app-icon name="sliders" [size]="15" />{{ 'Configure' | tr }}</button>
+          <button type="button" class="btn" (click)="maintenance(d)"><app-icon name="wrench" [size]="15" />{{ (d.status === 'Maintenance' ? 'End Maintenance' : 'Start Maintenance') | tr }}</button>
         }
       </app-page-header>
+      @if (d.status === 'Offline') {
+        <section class="banner warning" role="status"><span class="banner-icon"><app-icon name="wifi-off" [size]="20" /></span><div><h2>{{ 'This device is offline' | tr }}</h2><p>{{ 'Last contact' | tr }} {{ d.lastSeenAt | as: 'ago' }}. {{ 'It keeps running its model and stores the results. Everything is sent as soon as the connection returns.' | tr }}</p></div></section>
+      }
+      @if (d.status === 'Maintenance') {
+        <section class="banner info" role="status"><span class="banner-icon"><app-icon name="wrench" [size]="20" /></span><div><h2>{{ 'In maintenance' | tr }}</h2><p>{{ 'Deployments skip this device until maintenance ends.' | tr }}</p></div></section>
+      }
       <app-tabs look="line" [options]="tabs()" [(selected)]="tab" />
       <div class="stack">
-        @if (tab() === 'overview') {
-        <div class="grid thirds">
-          <section class="card">
-            <h2>Device</h2>
-            <dl class="facts">
-              <dt>Last seen</dt><dd>{{ d.lastSeenAt | as: 'ago' }}</dd>
-              <dt>Model</dt><dd>{{ d.currentModelName ? d.currentModelName + ' ' + d.currentModelVersion : 'None' }}</dd>
-              <dt>Groups</dt><dd>@for (g of d.groups; track g.id) {{{ g.name }}{{ $last ? '' : ', ' }}} @empty {None}</dd>
-              <dt>Location</dt><dd>{{ d.location || '–' }}</dd>
-              <dt>Agent</dt><dd>{{ d.agentVersion || '–' }}</dd>
-              <dt>System</dt><dd>{{ d.osVersion || '–' }}</dd>
-              <dt>Address</dt><dd>{{ d.ipAddress || '–' }}</dd>
-              <dt>Hardware</dt><dd>@for (h of hardware(d); track h[0]) {<div>{{ h[0] }}: {{ h[1] }}</div>}</dd>
-              <dt>Registered</dt><dd>{{ d.registeredAt | as: 'date' }}</dd>
-            </dl>
-          </section>
-          <section class="card">
-            <h2>Resources</h2>
-            @if (d.lastTelemetry; as t) {
-              <app-meter label="Processor" [value]="t.cpuPercent" />
-              <app-meter label="Memory" [value]="(t.memoryUsedMb / t.memoryTotalMb) * 100" [text]="t.memoryUsedMb + ' of ' + t.memoryTotalMb + ' MB'" />
-              <app-meter label="Disk" [value]="(t.diskUsedMb / t.diskTotalMb) * 100" [text]="((t.diskUsedMb / t.diskTotalMb) * 100).toFixed(0) + '%'" />
-              <dl class="facts">
-                <dt>Temperature</dt><dd>{{ t.temperatureC == null ? 'Not measured' : t.temperatureC.toFixed(1) + ' °C' }}</dd>
-                <dt>Running for</dt><dd>{{ t.uptimeSeconds | as: 'duration' }}</dd>
-                <dt>Waiting on device</dt><dd>{{ t.bufferedItems }} item(s)</dd>
-                <dt>Measured</dt><dd>{{ t.collectedAt | as: 'ago' }}</dd>
-              </dl>
-            } @else {
-              <p class="muted">The device has not sent measurements yet.</p>
-            }
-          </section>
-          <section class="card">
-            <h2>Certificate</h2>
-            @if (d.certificate; as c) {
-              <dl class="facts">
-                <dt>Status</dt><dd><app-badge [value]="c.status" /></dd>
-                <dt>Valid until</dt><dd>{{ c.notAfter | as: 'date' }}</dd>
-                <dt>Serial number</dt><dd class="mono">{{ c.serialNumber }}</dd>
-                <dt>Fingerprint</dt><dd class="mono">{{ c.thumbprintSha256 }}</dd>
-              </dl>
-              @if (c.status === 'Active' && auth.can('devices.manage')) {
-                <p></p><button type="button" class="btn danger" (click)="revoke(d)">Revoke certificate</button>
+        @switch (tab()) {
+          @case ('overview') {
+            <div class="kpis">
+              <app-kpi label="Installed Model" icon="box" [value]="d.currentModelVersion || 'None'" [note]="d.currentModelName || 'Nothing deployed yet'" />
+              @if (telemetry.data(); as t) {
+                <app-kpi label="Inferences" icon="zap" [value]="t.summary.inferences | as: 'count'" note="In the last hour" [trend]="activity()" />
+                <app-kpi label="Average Latency" icon="gauge" [value]="split(t.summary.latencyAvgMs)" unit="ms" note="Time for one inference" />
+                <app-kpi label="Inference Error Rate" icon="percent" [value]="t.summary.errorRate | as: 'percent'" [tone]="t.summary.errorRate > 0.05 ? 'critical' : 'good'" [note]="t.summary.errorRate > 0.05 ? 'Above the usual limit of 5%' : 'Within the usual limit of 5%'" />
               }
-            } @else {<p class="muted">No certificate. The device must register again.</p>}
-          </section>
-        </div>
-        @if (d.activeDeployment; as a) {
-          <section class="card">
-            <div class="card-head"><h2>Active deployment</h2><app-badge [value]="a.campaignStatus" /></div>
-            <p><a [routerLink]="['/deployments', a.campaignId]">{{ a.campaignName }}</a>: {{ 'this device' | tr }} <app-badge [value]="a.targetStatus" />, {{ a.updatedAt | as: 'ago' }}</p>
-          </section>
-        }
-        }
-        @if (tab() === 'telemetry' && auth.can('telemetry.read')) {
-          <div class="page-header"><h2>Telemetry</h2><app-tabs [options]="ranges" [(selected)]="range" (changed)="telemetry.load()" /></div>
-          @if (telemetry.data(); as t) {
-            <div class="grid">
-              <section class="card"><app-line-chart heading="Inference latency" [times]="inferenceTimes()" [series]="latency()" [format]="ms" /></section>
-              <section class="card"><app-line-chart heading="Inference requests per interval" [times]="inferenceTimes()" [series]="volume()" [format]="count" /></section>
-              <section class="card"><app-line-chart heading="Errors and anomalies, share of requests" [times]="inferenceTimes()" [series]="problems()" [format]="percent" /></section>
-              <section class="card"><app-line-chart heading="Processor, memory and disk" [times]="resourceTimes()" [series]="resources()" [format]="percent" /></section>
+              <app-kpi label="Last Seen" icon="clock" [value]="d.lastSeenAt | as: 'ago'" [note]="d.status === 'Offline' ? 'Not connected' : 'Connected'" [tone]="d.status === 'Offline' ? 'critical' : 'good'" />
             </div>
-            <p class="muted">{{ t.summary.inferences | as: 'count' }} requests; {{ t.summary.transferSavings.reductionPercent.toFixed(1) }}% less data sent than raw sensor data.</p>
-          } @else {<div class="card"><app-state [loader]="telemetry" /></div>}
+            @if (d.activeDeployment; as a) {
+              <section class="card update"><app-icon name="rocket" /><span><strong>{{ 'Update in progress' | tr }}:</strong> <a [routerLink]="['/deployments', a.campaignId]">{{ a.campaignName }}</a></span><app-badge [value]="a.targetStatus" /></section>
+            }
+            @if (auth.can('telemetry.read')) {
+              <section class="card">
+                <div class="card-head"><h2>{{ 'Connectivity History' | tr }} <app-hint text="Without a connection the device keeps working. Its data is stored on the device and sent afterwards." /></h2><app-tabs [options]="ranges" [(selected)]="range" (changed)="telemetry.load()" /></div>
+                @if (telemetry.data()) {
+                  <div class="links" role="img" [attr.aria-label]="linkSummary() | tr">@for (p of links(); track p.at) {<span [class]="p.state" [appTip]="moment(p.at) + ' · ' + (linkText[p.state] | tr)"></span>}</div>
+                  <div class="links-foot"><span>{{ links()[0]?.at | as: 'ago' }}</span><span class="keys"><i class="live"></i>{{ 'Connected' | tr }}<i class="later"></i>{{ 'Offline, data sent later' | tr }}<i class="none"></i>{{ 'No data' | tr }}</span><span>{{ 'Now' | tr }}</span></div>
+                } @else {<app-state [loader]="telemetry" [lines]="2" />}
+              </section>
+            }
+            <div class="grid">
+              <section class="card">
+                <h2>{{ 'Hardware Utilization' | tr }}</h2>
+                @if (d.lastTelemetry; as t) {
+                  <app-meter label="Processor" [value]="t.cpuPercent" />
+                  <app-meter label="Memory" [value]="(t.memoryUsedMb / t.memoryTotalMb) * 100" [text]="gb(t.memoryUsedMb) + ' of ' + gb(t.memoryTotalMb) + ' GB'" />
+                  <app-meter label="Disk" [value]="(t.diskUsedMb / t.diskTotalMb) * 100" [text]="gb(t.diskUsedMb) + ' of ' + gb(t.diskTotalMb) + ' GB'" />
+                  <dl class="facts inline">
+                    <dt>{{ 'Temperature' | tr }}</dt><dd>{{ t.temperatureC == null ? ('Not measured' | tr) : t.temperatureC.toFixed(1) + ' °C' }}</dd>
+                    <dt>{{ 'Running for' | tr }}</dt><dd>{{ t.uptimeSeconds | as: 'duration' }}</dd>
+                    <dt>{{ 'Waiting to be sent' | tr }} <app-hint text="Results stored on the device until the next upload." /></dt><dd>{{ t.bufferedItems }}</dd>
+                  </dl>
+                  <p class="support measured">{{ 'Measured' | tr }} {{ t.collectedAt | as: 'ago' }}</p>
+                } @else {<app-empty icon="gauge" heading="No measurements yet" text="The first values arrive about a minute after the device connects." />}
+              </section>
+              @if (auth.can('telemetry.read')) {
+                <section class="card"><app-line-chart heading="Recent Inference Activity" [times]="inferenceTimes()" [series]="volume()" [format]="count" empties="No activity in this period." /></section>
+              }
+            </div>
+          }
+          @case ('telemetry') {
+            <div class="bar"><p class="muted">@if (telemetry.data(); as t) {{{ t.summary.inferences | as: 'count' }} {{ 'inferences' | tr }}. {{ t.summary.transferSavings.reductionPercent.toFixed(0) }}% {{ 'less data sent than raw sensor data.' | tr }}}</p><app-tabs [options]="ranges" [(selected)]="range" (changed)="telemetry.load()" /></div>
+            @if (telemetry.data()) {
+              <div class="grid">
+                <section class="card"><app-line-chart heading="Inference Latency" [times]="inferenceTimes()" [series]="latency()" [format]="ms" /></section>
+                <section class="card"><app-line-chart heading="Inference Activity" [times]="inferenceTimes()" [series]="volume()" [format]="count" /></section>
+                <section class="card"><app-line-chart heading="Errors and Anomalies" hint="Share of all inferences in each interval." [times]="inferenceTimes()" [series]="problems()" [format]="percent" /></section>
+                <section class="card"><app-line-chart heading="Processor, Memory and Disk" [times]="resourceTimes()" [series]="resources()" [format]="percent" /></section>
+              </div>
+            } @else {<div class="card"><app-state [loader]="telemetry" /></div>}
+          }
+          @case ('deployments') {
+            <section class="card">
+              <h2>{{ 'Deployment History' | tr }}</h2>
+              @if (deployments.data(); as list) {
+                @if (list.length) {
+                  <div class="table-wrap"><table>
+                    <thead><tr><th>{{ 'Deployment' | tr }}</th><th>{{ 'Model' | tr }}</th><th>{{ 'Stage' | tr }}</th><th>{{ 'Result' | tr }}</th><th>{{ 'Updated' | tr }}</th></tr></thead>
+                    <tbody>@for (x of list; track x.campaignId) {<tr><td><a [routerLink]="['/deployments', x.campaignId]">{{ x.campaignName }}</a>@if (x.lastError) {<small>{{ x.lastError | as: 'plain' }}</small>}</td><td>{{ x.modelName }} <span class="ver">{{ x.version }}</span></td><td>{{ (x.wave === 'Canary' ? 'Canary' : 'Full rollout') | tr }}</td><td><app-badge [value]="x.status" /></td><td class="nowrap">{{ x.updatedAt | as: 'ago' }}</td></tr>}</tbody>
+                  </table></div>
+                } @else {<app-empty icon="rocket" heading="Nothing deployed yet" text="Deployments to this device appear here." />}
+              } @else {<app-state [loader]="deployments" [lines]="3" />}
+            </section>
+          }
+          @case ('technical') {
+            <div class="grid">
+              <section class="card">
+                <h2>{{ 'Device Information' | tr }}</h2>
+                <dl class="facts">
+                  <dt>{{ 'Device code' | tr }}</dt><dd class="mono">{{ d.deviceCode }}</dd>
+                  <dt>{{ 'Device type' | tr }}</dt><dd>{{ d.deviceClassName }}</dd>
+                  <dt>{{ 'Device groups' | tr }}</dt><dd>@for (g of d.groups; track g.id) {{{ g.name }}{{ $last ? '' : ', ' }}} @empty {{{ 'None' | tr }}}</dd>
+                  <dt>{{ 'Agent version' | tr }} <app-hint text="The agent is the program on the device that runs the models and talks to the platform." /></dt><dd class="mono">{{ d.agentVersion || '–' }}</dd>
+                  <dt>{{ 'Operating system' | tr }}</dt><dd>{{ d.osVersion || '–' }}</dd>
+                  <dt>{{ 'Network address' | tr }}</dt><dd class="mono">{{ d.ipAddress || '–' }}</dd>
+                  @for (h of hardware(d); track h[0]) {<dt>{{ h[0] | tr }}</dt><dd>{{ h[1] }}</dd>}
+                  <dt>{{ 'Registered' | tr }}</dt><dd>{{ d.registeredAt | as: 'date' }}</dd>
+                </dl>
+              </section>
+              <section class="card">
+                <div class="card-head"><h2>{{ 'Security Certificate' | tr }} <app-hint text="Proves the identity of the device on every connection." /></h2>@if (d.certificate; as c) {<app-badge [value]="c.status" />}</div>
+                @if (d.certificate; as c) {
+                  <dl class="facts">
+                    <dt>{{ 'Valid until' | tr }}</dt><dd>{{ c.notAfter | as: 'date' }}</dd>
+                    <dt>{{ 'Serial number' | tr }}</dt><dd class="mono">{{ c.serialNumber }}</dd>
+                    <dt>{{ 'Fingerprint' | tr }}</dt><dd class="mono">{{ c.thumbprintSha256 }}</dd>
+                  </dl>
+                  @if (c.status === 'Active' && auth.can('devices.manage')) {<p class="danger-row"><button type="button" class="btn small danger-quiet" (click)="revoke(d)">{{ 'Revoke Certificate' | tr }}</button></p>}
+                } @else {<app-empty icon="key" heading="No certificate" text="The device must be registered again before it can connect." />}
+              </section>
+            </div>
+            @if (auth.can('devices.manage')) {
+              <section class="card remove"><div><h2>{{ 'Remove This Device' | tr }}</h2><p class="muted">{{ 'It disappears from the fleet and loses its access. This cannot be undone.' | tr }}</p></div><button type="button" class="btn danger-quiet" (click)="decommission(d)"><app-icon name="trash" [size]="15" />{{ 'Remove Device' | tr }}</button></section>
+            }
+          }
+          @case ('files') {<app-documents entityType="Device" [entityId]="d.id" [manage]="auth.can('devices.manage')" />}
         }
-        @if (tab() === 'deployments') {
-        <section class="card">
-          <h2>Deployment history</h2>
-          @if (deployments.data(); as list) {
-            @if (list.length) {
-              <div class="table-wrap"><table>
-                <thead><tr><th>Campaign</th><th>Version</th><th>Wave</th><th>Result</th><th>Changed</th></tr></thead>
-                <tbody>@for (x of list; track x.campaignId) {<tr><td><a [routerLink]="['/deployments', x.campaignId]">{{ x.campaignName }}</a><small>{{ x.lastError }}</small></td><td>{{ x.modelName }} {{ x.version }}</td><td>{{ x.wave }}</td><td><app-badge [value]="x.status" /></td><td>{{ x.updatedAt | as: 'ago' }}</td></tr>}</tbody>
-              </table></div>
-            } @else {<p class="muted">Nothing was deployed to this device yet.</p>}
-          } @else {<app-state [loader]="deployments" [lines]="3" />}
-        </section>
-        }
-        @if (tab() === 'files' && features.on('documents')) {<app-documents entityType="Device" [entityId]="d.id" [manage]="auth.can('devices.manage')" />}
       </div>
     } @else {<div class="card"><app-state [loader]="device" [lines]="8" /></div>}
 
     @if (deploying() && device.data(); as d) {<app-deploy-model [device]="d" (closed)="deploying.set(false)" />}
     @if (editing(); as e) {
-      <app-dialog heading="Edit device" (closed)="editing.set(null)">
+      <app-dialog heading="Edit Device" (closed)="editing.set(null)">
         <form (ngSubmit)="saveName()">
-          <label class="field"><span>Name</span><input name="name" required maxlength="128" [(ngModel)]="e.name" /></label>
-          <label class="field"><span>Location</span><input name="location" maxlength="256" [(ngModel)]="e.location" /></label>
-          <footer><button type="button" class="btn" (click)="editing.set(null)">Cancel</button><button class="btn primary">Save device</button></footer>
+          <label class="field"><span>{{ 'Name' | tr }}</span><input name="name" required maxlength="128" [(ngModel)]="e.name" /></label>
+          <label class="field"><span>{{ 'Location' | tr }}</span><input name="location" maxlength="256" [placeholder]="'Pump hall, line 2' | tr" [(ngModel)]="e.location" /></label>
+          <footer><button type="button" class="btn" (click)="editing.set(null)">{{ 'Cancel' | tr }}</button><button class="btn primary">{{ 'Save Device' | tr }}</button></footer>
         </form>
       </app-dialog>
     }
     @if (config(); as c) {
-      <app-dialog heading="Configure device" [wide]="true" (closed)="config.set(null)">
+      <app-dialog heading="Configure Device" [wide]="true" (closed)="config.set(null)">
         <form (ngSubmit)="saveConfig(c)">
+          <h3>{{ 'Data Collection' | tr }}</h3>
           <div class="form-grid">
-            <label class="field"><span>Measuring window (s)</span><input type="number" name="w" min="1" max="3600" [(ngModel)]="c.windowSeconds" /></label>
-            <label class="field"><span>Upload every (s)</span><input type="number" name="u" min="1" max="3600" [(ngModel)]="c.uploadIntervalSeconds" /></label>
-            <label class="field"><span>Heartbeat every (s)</span><input type="number" name="h" min="5" max="3600" [(ngModel)]="c.heartbeatIntervalSeconds" /></label>
-            <label class="field"><span>Resource sample every (s)</span><input type="number" name="r" min="5" max="3600" [(ngModel)]="c.resourceSampleIntervalSeconds" /></label>
-            <label class="field"><span>Offline buffer (MB)</span><input type="number" name="b" min="1" [(ngModel)]="c.bufferMaxMb" /></label>
-            <label class="field"><span>Anomaly threshold</span><input type="number" name="a" step="any" min="0" [(ngModel)]="c.anomalyThreshold" /></label>
-            <label class="field"><span>Sensor source</span><select name="s" [(ngModel)]="c.sensorSource"><option value="system">System (real metrics of the device)</option><option value="simulated">Simulated</option><option value="mqtt">MQTT</option></select></label>
-            <label class="field"><span>Sensor rate (Hz)</span><input type="number" name="f" step="any" min="0.1" [(ngModel)]="c.sensorRateHz" /></label>
+            <label class="field"><span>{{ 'Measuring window (seconds)' | tr }}</span><input type="number" name="w" min="1" max="3600" [(ngModel)]="c.windowSeconds" /></label>
+            <label class="field"><span>{{ 'Send results every (seconds)' | tr }}</span><input type="number" name="u" min="1" max="3600" [(ngModel)]="c.uploadIntervalSeconds" /></label>
+            <label class="field"><span>{{ 'Report presence every (seconds)' | tr }}</span><input type="number" name="h" min="5" max="3600" [(ngModel)]="c.heartbeatIntervalSeconds" /></label>
+            <label class="field"><span>{{ 'Measure hardware every (seconds)' | tr }}</span><input type="number" name="r" min="5" max="3600" [(ngModel)]="c.resourceSampleIntervalSeconds" /></label>
+            <label class="field"><span>{{ 'Storage while offline (MB)' | tr }}</span><input type="number" name="b" min="1" [(ngModel)]="c.bufferMaxMb" /></label>
+            <label class="field"><span>{{ 'Anomaly threshold' | tr }}</span><input type="number" name="a" step="any" min="0" [(ngModel)]="c.anomalyThreshold" /></label>
+            <label class="field"><span>{{ 'Sensor source' | tr }}</span><select name="s" [(ngModel)]="c.sensorSource"><option value="system">{{ 'System (real metrics of the device)' | tr }}</option><option value="simulated">{{ 'Simulated' | tr }}</option><option value="mqtt">MQTT</option></select></label>
+            <label class="field"><span>{{ 'Sensor rate (per second)' | tr }}</span><input type="number" name="f" step="any" min="0.1" [(ngModel)]="c.sensorRateHz" /></label>
           </div>
-          <h3>Test faults (simulated sensor data)</h3>
-          <div class="form-grid">
-            <label class="check"><input type="checkbox" name="d" [(ngModel)]="simulation.disconnected" /> Disconnect from the network</label>
-            <label class="field"><span>Disconnected for (s)</span><input type="number" name="ds" min="5" max="3600" [(ngModel)]="simulation.disconnectSeconds" /></label>
-            <label class="field"><span>Input drift (0 to 1)</span><input type="number" name="fd" step="0.05" min="0" max="1" [(ngModel)]="simulation.featureDrift" /></label>
-            <label class="field"><span>Error rate (0 to 1)</span><input type="number" name="er" step="0.05" min="0" max="1" [(ngModel)]="simulation.inferenceErrorRate" /></label>
-            <label class="field"><span>Anomaly rate (0 to 1)</span><input type="number" name="ar" step="0.05" min="0" max="1" [(ngModel)]="simulation.anomalyRate" /></label>
-            <label class="check"><input type="checkbox" name="cpu" [(ngModel)]="simulation.cpuSpike" /> Load the processor</label>
-          </div>
-          <footer><button type="button" class="btn" (click)="config.set(null)">Cancel</button><button class="btn primary">Send to device</button></footer>
+          <details>
+            <summary>{{ 'Simulate faults (for tests and demonstrations)' | tr }}</summary>
+            <div class="form-grid sim">
+              <label class="check"><input type="checkbox" name="d" [(ngModel)]="simulation.disconnected" /> {{ 'Disconnect from the network' | tr }}</label>
+              <label class="field"><span>{{ 'Disconnected for (seconds)' | tr }}</span><input type="number" name="ds" min="5" max="3600" [(ngModel)]="simulation.disconnectSeconds" /></label>
+              <label class="field"><span>{{ 'Input drift (0 to 1)' | tr }}</span><input type="number" name="fd" step="0.05" min="0" max="1" [(ngModel)]="simulation.featureDrift" /></label>
+              <label class="field"><span>{{ 'Error rate (0 to 1)' | tr }}</span><input type="number" name="er" step="0.05" min="0" max="1" [(ngModel)]="simulation.inferenceErrorRate" /></label>
+              <label class="field"><span>{{ 'Anomaly rate (0 to 1)' | tr }}</span><input type="number" name="ar" step="0.05" min="0" max="1" [(ngModel)]="simulation.anomalyRate" /></label>
+              <label class="check"><input type="checkbox" name="cpu" [(ngModel)]="simulation.cpuSpike" /> {{ 'Load the processor' | tr }}</label>
+            </div>
+          </details>
+          <footer><button type="button" class="btn" (click)="config.set(null)">{{ 'Cancel' | tr }}</button><button class="btn primary">{{ 'Send to Device' | tr }}</button></footer>
         </form>
       </app-dialog>
     }
+  `,
+  styles: `
+    .banner { margin-bottom: 18px; }
+    .update { display: flex; align-items: center; gap: 12px; padding: 13px 18px; }
+    .update app-icon { color: var(--indigo); }
+    .links { display: flex; gap: 2px; height: 34px; }
+    .links span { flex: 1; border-radius: 3px; background: var(--fill-good); min-width: 1px; transition: opacity .12s; }
+    .links span:hover { opacity: .7; }
+    .links .later, .keys .later { background: var(--fill-warning); }
+    .links .none, .keys .none { background: var(--line-strong); }
+    .links-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 9px; color: var(--muted); font-size: 12.5px; flex-wrap: wrap; }
+    .keys { display: flex; align-items: center; gap: 6px; }
+    .keys i { width: 8px; height: 8px; border-radius: 3px; background: var(--fill-good); }
+    .keys i:not(:first-child) { margin-left: 12px; }
+    .inline { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .measured { margin: 12px 0 0; }
+    .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .bar p { margin: 0; }
+    .danger-row { margin: 16px 0 0; }
+    .remove { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .remove h2 { margin: 0 0 2px; }
+    .remove p { margin: 0; }
+    .sim { align-items: end; padding-top: 8px; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -173,14 +228,16 @@ export class DeviceDetail {
   readonly tab = signal('overview');
   readonly tabs = computed<Option[]>(() => [
     { value: 'overview', label: 'Overview' },
-    ...(this.auth.can('telemetry.read') ? [{ value: 'telemetry', label: 'Telemetry' }] : []),
-    { value: 'deployments', label: 'Deployments' },
-    ...(this.features.on('documents') ? [{ value: 'files', label: 'Files' }] : []),
+    ...(this.auth.can('telemetry.read') ? [{ value: 'telemetry', label: 'Performance' }] : []),
+    { value: 'deployments', label: 'Deployment History' },
+    { value: 'technical', label: 'Technical Details' },
+    ...(this.features.on('documents') ? [{ value: 'files', label: 'Documents' }] : []),
   ]);
   readonly device = new Loader(() => this.api.get<DeviceDetailDto>(`devices/${this.id()}`)).every(10);
   readonly telemetry = new Loader(() => this.api.get<DeviceTelemetryDto>(`telemetry/devices/${this.id()}`, since(this.range()))).every(15);
   readonly deployments = new Loader(() => this.api.get<DeviceDeploymentDto[]>(`devices/${this.id()}/deployments`)).every(15);
   private readonly inference = computed(() => finished(this.telemetry.data()?.inference ?? []));
+  readonly activity = computed(() => this.inference().map((p) => p.inferences));
   readonly inferenceTimes = computed(() => times(this.inference()));
   readonly latency = computed(() => latency(this.inference()));
   readonly volume = computed(() => volume(this.inference()));
@@ -194,6 +251,14 @@ export class DeviceDetail {
       { name: 'Disk', values: points.map((p) => p.diskPercent) },
     ];
   });
+  readonly links = computed(() => {
+    const t = this.telemetry.data();
+    const d = this.device.data();
+    return t && d ? connectivity(t.resources, t.from, t.to, t.bucketSeconds, d.registeredAt) : [];
+  });
+  readonly linkSummary = computed(() => `${this.links().filter((p) => p.state === 'live').length} of ${this.links().length} intervals connected`);
+  readonly linkText = LINK;
+  readonly moment = dateTime;
   readonly deploying = signal(false);
   readonly editing = signal<{ name: string; location: string } | null>(null);
   readonly config = signal<AgentConfiguration | null>(null);
@@ -215,6 +280,10 @@ export class DeviceDetail {
       });
     });
   }
+
+  typeOf = (d: DeviceDetailDto): string => shortClass(d.deviceClassName);
+  gb = (mb: number): string => (mb / 1024).toFixed(mb < 10_240 ? 1 : 0);
+  split = (ms: number): string => asMs(ms).replace(' ms', '');
 
   hardware(d: DeviceDetailDto): [string, string][] {
     return Object.entries((d.hardwareInfo ?? {}) as Record<string, unknown>).filter(([, v]) => v !== null).map(([k, v]) => [HARDWARE[k] ?? words(k), String(v)]);
@@ -243,21 +312,21 @@ export class DeviceDetail {
       this.run(this.api.put(`devices/${d.id}/status`, { maintenance: false, reason: null }), 'Maintenance ended');
       return;
     }
-    const reason = await this.feedback.confirm({ title: `Maintenance of ${d.name}`, text: 'Campaigns skip the device until maintenance ends.', confirm: 'Start maintenance', reason: 'Reason' });
+    const reason = await this.feedback.confirm({ title: 'Start Maintenance', text: `Deployments skip ${d.name} until maintenance ends.`, confirm: 'Start Maintenance', reason: 'Reason' });
     if (reason !== null) {
       this.run(this.api.put(`devices/${d.id}/status`, { maintenance: true, reason }), 'Maintenance started');
     }
   }
 
   async revoke(d: DeviceDetailDto): Promise<void> {
-    const reason = await this.feedback.confirm({ title: 'Revoke certificate', text: `${d.name} loses access at once and must register again.`, confirm: 'Revoke certificate', danger: true, reason: 'Reason' });
+    const reason = await this.feedback.confirm({ title: 'Revoke Certificate', text: `${d.name} loses access at once and must register again.`, confirm: 'Revoke Certificate', danger: true, reason: 'Reason' });
     if (reason !== null) {
       this.run(this.api.post(`devices/${d.id}/certificates/revoke`, { reason }), 'Certificate revoked');
     }
   }
 
   async decommission(d: DeviceDetailDto): Promise<void> {
-    if ((await this.feedback.confirm({ title: `Remove ${d.name}`, text: 'The device is removed from the inventory and its certificate is revoked. This cannot be undone.', confirm: 'Remove device', danger: true, type: d.deviceCode })) !== null) {
+    if ((await this.feedback.confirm({ title: `Remove ${d.name}`, text: 'The device is removed from the fleet and its certificate is revoked. This cannot be undone.', confirm: 'Remove Device', danger: true, type: d.deviceCode })) !== null) {
       this.api.delete(`devices/${d.id}`).subscribe({ next: () => { this.feedback.done('Device removed'); void this.router.navigate(['/devices']); }, error: (e) => this.feedback.failed(e) });
     }
   }

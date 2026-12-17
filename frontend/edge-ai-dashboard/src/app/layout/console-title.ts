@@ -8,6 +8,6 @@ export class ConsoleTitle extends TitleStrategy {
 
   override updateTitle(state: RouterStateSnapshot): void {
     const page = this.buildTitle(state);
-    this.title.setTitle(page ? `${page} · Edge AI Console` : 'Edge AI Console');
+    this.title.setTitle(page ? `${page} · Edge AI` : 'Edge AI Deployment Framework');
   }
 }

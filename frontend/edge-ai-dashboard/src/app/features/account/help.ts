@@ -1,47 +1,61 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
+import { TranslatePipe } from '../../core/preferences.service';
+import { Icon } from '../../shared/icons';
 import { PageHeader } from '../../shared/ui';
 
-interface Task { title: string; link: string; permission: string; steps: string[] }
+interface Task { title: string; icon: string; link: string; permission: string; steps: string[] }
 
 const TASKS: Task[] = [
-  { title: 'Publish a model', link: '/models/upload', permission: 'models.manage', steps: ['Open Upload and package. Choose the ONNX or TFLite file and the file with the training statistics.', 'The platform checks the file, builds the package, signs it and verifies the signature.', 'Open the version and choose Test version to measure its quality.', 'Choose Release. Only released versions can be sent to devices.'] },
-  { title: 'Add a device', link: '/devices/add', permission: 'devices.manage', steps: ['Open Add device, enter its address and choose the model it should run.', 'Copy the agent package and the start file to the device and run the start file there. A device cannot be added from here alone: the agent registers it.', 'The page shows when the device has registered and prepares the rollout of the model.'] },
-  { title: 'Roll out a version', link: '/deployments/new', permission: 'deployments.manage', steps: ['Open Campaigns and choose New campaign. Select the version, the device groups and the health limits.', 'Choose Check devices. The platform lists devices that cannot run the version.', 'Choose Ask for approval. A second person receives a notification.', 'After the approval choose Start. 10% of the devices get the version first; all others follow when those stay healthy.'] },
-  { title: 'Approve a rollout', link: '/approvals', permission: 'deployments.approve', steps: ['Open Approvals. Each request shows the version, the number of devices and the safety settings.', 'Open the rollout for details, then choose Approve or Reject. A rejection needs a reason.', 'You cannot approve a rollout you prepared yourself.'] },
-  { title: 'When a version is faulty', link: '/deployments/rollbacks', permission: 'deployments.read', steps: ['If the first devices miss the health limits, the platform restores their previous version by itself, within two minutes.', 'To stop a version yourself, open the rollout and choose Roll back.', 'Rollback history shows the cause and the duration of each rollback.'] },
-  { title: 'Judge anomalies', link: '/reviews', permission: 'reviews.manage', steps: ['Open Anomaly review. Each row is a period in which a device reported anomalies.', 'Choose Real fault or False alarm. The table at the top shows how often each version was right.', 'Download the verdicts under Reports to train the next version.'] },
-  { title: 'Watch for drift', link: '/drift', permission: 'telemetry.read', steps: ['Drift means that the sensor data no longer looks like the training data.', 'Open Drift monitoring and look for inputs marked Warning or Critical.', 'Check the sensor first. If it works, train a new version with recent data.'] },
+  { title: 'Add an AI Model', icon: 'package', link: '/models/upload', permission: 'models.manage', steps: ['Open Model Packaging and drop the model file (ONNX or TensorFlow Lite).', 'Enter the version and choose the device types. Add the training statistics to get drift detection.', 'The platform checks the file, builds the package, signs it and verifies the signature.', 'Choose Release for Deployment. Only released versions can be sent to devices.'] },
+  { title: 'Add a Device', icon: 'cpu', link: '/devices/add', permission: 'devices.manage', steps: ['Open Add Device, enter its address and choose the model it should run.', 'Copy the agent package and the start file to the device, and run the start file there.', 'The device appears in the Device Fleet, and its first deployment is prepared.'] },
+  { title: 'Deploy a Model', icon: 'rocket', link: '/deployments/new', permission: 'deployments.manage', steps: ['Choose Create Deployment, then the model version and the device groups.', 'The platform checks whether every device can run the model.', 'Review the safety settings and ask for approval. A second person is notified.', 'After the approval, start it. 10% of the devices update first. The others follow only when those stay healthy.'] },
+  { title: 'Approve a Deployment', icon: 'check-square', link: '/approvals', permission: 'deployments.approve', steps: ['Open Approvals. Each request shows the model, the number of devices and the safety settings.', 'Choose Approve or Reject. A rejection needs a reason.', 'You cannot approve a deployment that you prepared yourself.'] },
+  { title: 'When a Version Is Faulty', icon: 'undo', link: '/deployments/rollbacks', permission: 'deployments.read', steps: ['If the first devices fail the health check, the platform restores their previous version by itself, within two minutes.', 'To stop a version yourself, open the deployment and choose Roll Back.', 'Rollback History shows what went wrong and how long the recovery took.'] },
+  { title: 'Review Anomalies', icon: 'eye', link: '/reviews', permission: 'reviews.manage', steps: ['Open Anomaly Review. Each row is a time in which a device reported unusual values.', 'Choose Real Fault or False Alarm.', 'Download your decisions under Reports to train the next version.'] },
+  { title: 'Watch for Drift', icon: 'waves', link: '/drift', permission: 'telemetry.read', steps: ['Drift means that the sensor values no longer look like the training data.', 'Open Drift Detection. Inputs outside the expected range are at the top.', 'Check the sensor first. If it works, train a new version with recent data.'] },
+  { title: 'Give a Demonstration', icon: 'sliders', link: '/demo', permission: 'devices.manage', steps: ['Open the Demo Control Center and choose one or more devices.', 'Start a situation, for example a network loss or changing inputs.', 'Watch the reaction on the page that the card names, then return everything to normal.'] },
 ];
 
 const WORDS: [string, string][] = [
-  ['Agent', 'The program on a device that receives packages, runs the model and sends results.'], ['Campaign', 'One rollout of one version to one or more device groups.'], ['Canary', 'The first devices that get a new version. Their health decides about all others.'],
-  ['Device class', 'Hardware type of a device. It decides which model formats the device can run.'], ['Drift', 'Distance between current sensor data and training data.'], ['Package', 'Model, settings and checksums in one signed file.'],
+  ['Agent', 'The program on a device that receives models, runs them and sends results.'], ['Canary', 'The first few devices that get a new version. Their health decides about all others.'], ['Deployment', 'Sending one model version to one or more device groups.'],
+  ['Drift', 'The sensor values no longer look like the training data.'], ['Inference', 'One prediction of an AI model.'], ['Latency', 'The time a device needs for one prediction.'], ['Package', 'The model, its description and its signature in one file.'], ['Rollback', 'Restoring the version that ran before.'],
+];
+
+const PROBLEMS: [string, string][] = [
+  ['A page is missing', 'Your roles do not include it, or the feature is switched off. Ask an administrator.'],
+  ['A device is offline', 'It keeps working and stores its results. They arrive when the connection is back.'],
+  ['A deployment cannot start', 'It still needs approval, or a device cannot run the model. The deployment page shows which.'],
 ];
 
 @Component({
   selector: 'app-help',
-  imports: [PageHeader, RouterLink],
+  imports: [PageHeader, RouterLink, Icon, TranslatePipe],
   template: `
     <app-page-header heading="Help" text="The main tasks for your roles, step by step." />
     <div class="grid">
       @for (t of tasks(); track t.title) {
-        <section class="card"><h2>{{ t.title }}</h2><ol>@for (s of t.steps; track s) {<li>{{ s }}</li>}</ol><a class="btn small" [routerLink]="t.link">Open page</a></section>
+        <section class="card"><div class="top"><span class="tile"><app-icon [name]="t.icon" [size]="18" /></span><h2>{{ t.title | tr }}</h2><a class="btn small" [routerLink]="t.link" [attr.aria-label]="('Open' | tr) + ': ' + (t.title | tr)">{{ 'Open' | tr }}<app-icon name="arrow-right" [size]="13" /></a></div><ol>@for (s of t.steps; track s) {<li>{{ s | tr }}</li>}</ol></section>
       }
-      <section class="card"><h2>Words used here</h2><dl class="facts">@for (w of words; track w[0]) {<dt>{{ w[0] }}</dt><dd>{{ w[1] }}</dd>}</dl></section>
-      <section class="card"><h2>If something does not work</h2><dl class="facts">
-        <dt>A page is missing</dt><dd>Your roles do not include it, or the function is switched off. Ask an administrator.</dd>
-        <dt>A device is offline</dt><dd>It keeps working and stores its results. They arrive when the connection is back.</dd>
-        <dt>Start is refused</dt><dd>The rollout still needs approval, or a device cannot run the version. The rollout page shows which.</dd>
-      </dl></section>
+      <section class="card"><h2>{{ 'Words Used Here' | tr }}</h2><dl class="facts">@for (w of words; track w[0]) {<dt>{{ w[0] | tr }}</dt><dd>{{ w[1] | tr }}</dd>}</dl></section>
+      <section class="card"><h2>{{ 'If Something Does Not Work' | tr }}</h2><dl class="facts">@for (w of problems; track w[0]) {<dt>{{ w[0] | tr }}</dt><dd>{{ w[1] | tr }}</dd>}</dl></section>
     </div>
   `,
-  styles: `ol { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }`,
+  styles: `
+    .top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .top h2 { flex: 1; font-size: 15px; }
+    .tile { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); flex: none; }
+    ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 13.5px; }
+    ol li::marker { color: var(--accent); font-weight: 600; }
+    .facts dt { max-width: 160px; font-weight: 500; color: var(--text); }
+    .facts dd { color: var(--muted); }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Help {
   private readonly auth = inject(AuthService);
   readonly words = WORDS;
+  readonly problems = PROBLEMS;
   readonly tasks = computed(() => TASKS.filter((t) => this.auth.can(t.permission)));
 }

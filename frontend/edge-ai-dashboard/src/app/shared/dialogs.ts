@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injectable, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { errorMessage } from '../core/api-client';
+import { TranslatePipe } from '../core/preferences.service';
+import { Icon } from './icons';
 
 export interface Confirmation {
   title: string;
   text: string;
   confirm: string;
+  /** What will happen, one line each. */
+  points?: string[];
   danger?: boolean;
   /** Asks for a reason, which is recorded in the audit log. */
   reason?: string;
@@ -61,11 +65,12 @@ export class Feedback {
 /** Window above the page. The browser keeps the focus inside and closes it on Escape. */
 @Component({
   selector: 'app-dialog',
+  imports: [Icon, TranslatePipe],
   template: `
-    <dialog #dialog [class.wide]="wide()" [attr.aria-label]="heading()" (cancel)="$event.preventDefault(); closed.emit()">
+    <dialog #dialog [class.wide]="wide()" [attr.aria-label]="heading() | tr" (cancel)="$event.preventDefault(); closed.emit()">
       <header>
-        <h2>{{ heading() }}</h2>
-        <button type="button" class="btn link" aria-label="Close" (click)="closed.emit()">✕</button>
+        <h2>{{ heading() | tr }}</h2>
+        <button type="button" class="icon-btn" [attr.aria-label]="'Close' | tr" (click)="closed.emit()"><app-icon name="x" /></button>
       </header>
       <ng-content />
     </dialog>
@@ -91,14 +96,15 @@ export class Dialog {
 /** Shows what the Feedback service asks or reports. Used once, in the root component. */
 @Component({
   selector: 'app-feedback',
-  imports: [Dialog],
+  imports: [Dialog, Icon, TranslatePipe],
   template: `
     @if (feedback.question(); as q) {
       <app-dialog [heading]="q.title" (closed)="finish(null)">
         <form (submit)="$event.preventDefault(); finish(reason())">
-          <p>{{ q.text }}</p>
+          <p class="muted">{{ q.text | tr }}</p>
+          @if (q.points; as points) {<ul class="points">@for (p of points; track p) {<li><app-icon name="check" [size]="15" />{{ p | tr }}</li>}</ul>}
           @if (q.reason) {
-            <label class="field"><span>{{ q.reason }}</span>
+            <label class="field"><span>{{ q.reason | tr }}</span>
               <textarea rows="3" maxlength="500" required [value]="reason()" (input)="reason.set($any($event.target).value)"></textarea>
             </label>
           }
@@ -108,8 +114,8 @@ export class Dialog {
             </label>
           }
           <footer>
-            <button type="button" class="btn" (click)="finish(null)">Cancel</button>
-            <button type="submit" class="btn" [class.danger]="q.danger" [class.primary]="!q.danger" [disabled]="!ready()">{{ q.confirm }}</button>
+            <button type="button" class="btn" (click)="finish(null)">{{ 'Cancel' | tr }}</button>
+            <button type="submit" class="btn" [class.danger]="q.danger" [class.primary]="!q.danger" [disabled]="!ready()">{{ q.confirm | tr }}</button>
           </footer>
         </form>
       </app-dialog>
@@ -117,12 +123,14 @@ export class Dialog {
     <div class="toasts" aria-live="polite">
       @for (t of feedback.toasts(); track t.id) {
         <div class="toast" [class.failed]="t.failed" [attr.role]="t.failed ? 'alert' : 'status'">
-          <span>{{ t.text }}</span>
-          <button type="button" class="btn link" aria-label="Dismiss" (click)="feedback.dismiss(t.id)">✕</button>
+          <app-icon [name]="t.failed ? 'alert-circle' : 'check-circle'" [size]="19" />
+          <span>@if (t.failed) {<strong>{{ 'That did not work' | tr }}</strong>}{{ t.text | tr }}</span>
+          <button type="button" class="icon-btn" [attr.aria-label]="'Dismiss' | tr" (click)="feedback.dismiss(t.id)"><app-icon name="x" [size]="15" /></button>
         </div>
       }
     </div>
   `,
+  styles: `.points { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 7px; } .points li { display: flex; gap: 9px; align-items: baseline; } .points app-icon { color: var(--good); position: relative; top: 2px; }`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FeedbackHost {

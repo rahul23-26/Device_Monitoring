@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { TranslatePipe } from '../core/preferences.service';
+import { Icon } from './icons';
+import { Hint, Tip } from './tip';
 
 export interface Series {
   name: string;
@@ -7,8 +9,9 @@ export interface Series {
   values: (number | null)[];
 }
 
-const HEIGHT = 200;
-const PAD = { top: 12, right: 12, bottom: 24, left: 48 };
+const HEIGHT = 216;
+const PAD = { top: 14, right: 8, bottom: 26, left: 58 };
+let charts = 0;
 
 /** Clean axis steps: 1, 2 or 5 times a power of ten. */
 export function ticks(max: number, count = 4): number[] {
@@ -24,11 +27,11 @@ export function ticks(max: number, count = 4): number[] {
 /** Time series with a crosshair, a legend for two or more series, an optional limit line and a table of the same data. */
 @Component({
   selector: 'app-line-chart',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, Icon, Tip, Hint],
   template: `
     <figure class="chart">
       <figcaption>
-        <span class="chart-title">{{ heading() | tr }}</span>
+        <span class="chart-title">{{ heading() | tr }}@if (hint()) { <app-hint [text]="hint()" />}</span>
         @if (series().length > 1) {
           <span class="legend">
             @for (s of series(); track s.name) {
@@ -36,7 +39,7 @@ export function ticks(max: number, count = 4): number[] {
             }
           </span>
         }
-        <button type="button" class="btn link" [attr.aria-pressed]="table()" (click)="table.set(!table())">{{ (table() ? 'Chart' : 'Table') | tr }}</button>
+        <button type="button" class="icon-btn" [attr.aria-pressed]="table()" [attr.aria-label]="(table() ? 'Show as chart' : 'Show as table') | tr" [appTip]="table() ? 'Show as chart' : 'Show as table'" (click)="table.set(!table())"><app-icon [name]="table() ? 'activity' : 'table'" [size]="16" /></button>
       </figcaption>
       @if (table()) {
         <div class="chart-table">
@@ -50,10 +53,11 @@ export function ticks(max: number, count = 4): number[] {
           </table>
         </div>
       } @else if (empty()) {
-        <p class="chart-empty">{{ 'No data in this period.' | tr }}</p>
+        <p class="chart-empty">{{ empties() | tr }}</p>
       } @else {
         <div class="plot" (pointermove)="move($event)" (pointerleave)="hover.set(null)">
-          <svg [attr.viewBox]="'0 0 ' + width() + ' ' + height" [attr.width]="width()" [attr.height]="height" role="img" [attr.aria-label]="heading()">
+          <svg [attr.viewBox]="'0 0 ' + width() + ' ' + height" [attr.width]="width()" [attr.height]="height" role="img" [attr.aria-label]="heading() | tr">
+            <defs><linearGradient [attr.id]="id" x1="0" y1="0" x2="0" y2="1"><stop offset="0" [attr.stop-color]="color(0)" stop-opacity="0.2" /><stop offset="1" [attr.stop-color]="color(0)" stop-opacity="0.01" /></linearGradient></defs>
             @for (t of yTicks(); track t) {
               <line class="gridline" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="y(t)" [attr.y2]="y(t)" />
               <text class="axis" [attr.x]="pad.left - 8" [attr.y]="y(t) + 4" text-anchor="end">{{ format()(t) }}</text>
@@ -63,10 +67,10 @@ export function ticks(max: number, count = 4): number[] {
             }
             @if (limit() !== null) {
               <line class="limit" [attr.x1]="pad.left" [attr.x2]="width() - pad.right" [attr.y1]="y(limit()!)" [attr.y2]="y(limit()!)" />
-              <text class="axis" [attr.x]="width() - pad.right" [attr.y]="y(limit()!) - 5" text-anchor="end">{{ limitLabel() }} {{ format()(limit()!) }}</text>
+              <text class="axis" [attr.x]="width() - pad.right" [attr.y]="y(limit()!) - 5" text-anchor="end">{{ limitLabel() | tr }} {{ format()(limit()!) }}</text>
             }
             @if (series().length === 1) {
-              <path [attr.d]="areas()" [attr.fill]="color(0)" opacity="0.1" />
+              <path [attr.d]="areas()" [attr.fill]="'url(#' + id + ')'" />
             }
             @for (d of lines(); track $index) {
               <path [attr.d]="d" fill="none" [attr.stroke]="color($index)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
@@ -84,7 +88,7 @@ export function ticks(max: number, count = 4): number[] {
             <div class="tip" [class.left]="x(hover()!) > width() / 2" [style.left.px]="x(hover()!)">
               <span>{{ time(times()[hover()!], true) }}</span>
               @for (s of series(); track s.name) {
-                <span><i [style.background]="color($index)"></i>{{ s.name }} <strong>{{ show(s.values[hover()!]) }}</strong></span>
+                <span><i [style.background]="color($index)"></i>{{ s.name | tr }} <strong>{{ show(s.values[hover()!]) }}</strong></span>
               }
             </div>
           }
@@ -101,6 +105,9 @@ export class LineChart {
   readonly format = input<(value: number) => string>((v) => String(v));
   readonly limit = input<number | null>(null);
   readonly limitLabel = input('Limit');
+  readonly hint = input('');
+  readonly empties = input('No data in this period.');
+  readonly id = `area-${++charts}`;
   readonly height = HEIGHT;
   readonly pad = PAD;
   readonly width = signal(480);
@@ -199,11 +206,12 @@ export interface BarItem {
 /** Ranked horizontal bars with the value at the end of each. */
 @Component({
   selector: 'app-bars',
+  imports: [Tip, TranslatePipe],
   template: `
     <ul class="bars">
       @for (item of items(); track item.name) {
-        <li [title]="item.note || item.name">
-          <span class="bar-name">{{ item.name }}</span>
+        <li [appTip]="item.note || item.name">
+          <span class="bar-name">{{ item.name | tr }}</span>
           <span class="bar-track"><span [style.width.%]="share(item.value)"></span></span>
           <strong>{{ format()(item.value) }}</strong>
         </li>
