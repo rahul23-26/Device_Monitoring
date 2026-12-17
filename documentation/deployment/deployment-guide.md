@@ -120,7 +120,7 @@ on a machine with that processor). Copy `/opt/edgeai` from the image to the devi
 | `EDGEAGENT_Agent__ApiBaseUrl` | `https://<server>:7443` |
 | `EDGEAGENT_Agent__DeviceCode` | Unique name of the device |
 | File `/etc/edgeai/enrollment.token` | Token from the console, page "Enrolment" |
-| `EDGEAGENT_Agent__SensorSource` | `system` on a real device: the agent reads the machine's own CPU, memory, disk, network and process metrics (12 features) instead of the platform's sensor-source setting. `mqtt` for industrial sensors on a broker |
+| `EDGEAGENT_Agent__SensorSource` | `system` on a real device: the agent reads the machine's own CPU, memory, disk, network and process metrics (10 features) instead of the platform's sensor-source setting. `mqtt` for industrial sensors on a broker |
 | `EDGEAGENT_Agent__SampleLogFile` | Optional CSV file every sensor sample is appended to, the training data for `edgeai-modelforge train` |
 
 ### A Windows laptop or workstation as a real device

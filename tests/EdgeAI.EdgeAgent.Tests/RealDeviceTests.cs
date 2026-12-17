@@ -13,7 +13,7 @@ namespace EdgeAI.EdgeAgent.Tests;
 public sealed class RealDeviceTests
 {
     [Fact]
-    public void System_sensor_source_reads_twelve_finite_metrics_of_this_machine()
+    public void System_sensor_source_reads_ten_finite_metrics_of_this_machine()
     {
         var source = new SystemSensorSource(5, Path.GetTempPath(), NullLogger.Instance);
         source.Next();
@@ -24,7 +24,6 @@ public sealed class RealDeviceTests
         Assert.Equal(SystemSensorSource.FeatureNames, sample.Features.Keys.ToArray());
         Assert.All(sample.Features.Values, v => Assert.True(double.IsFinite(v)));
         Assert.True(sample.Features["process_count"] > 1);
-        Assert.True(sample.Features["agent_working_set_mb"] > 1);
         Assert.InRange(sample.Features["mem_used_pct"], 0, 100);
     }
 

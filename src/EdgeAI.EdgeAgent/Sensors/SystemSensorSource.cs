@@ -9,8 +9,9 @@ using Microsoft.Extensions.Logging;
 namespace EdgeAI.EdgeAgent.Sensors;
 
 /// <summary>
-/// Real sensor source: the health signals of the machine the agent runs on (CPU, memory, disk, network, processes and the
-/// agent process itself), read from /proc on Linux and from kernel32 on Windows. Twelve features at 1-5 samples per second,
+/// Real sensor source: the health signals of the machine the agent runs on (CPU, memory, disk, network and processes), read
+/// from /proc on Linux and from kernel32 on Windows. Ten features at 1-5 samples per second (nothing about the agent process
+/// itself: its own load changes when a model is deployed, which would look like drift),
 /// so a laptop, a workstation or a gateway becomes a real device whose "normal" can be learned (edgeai-modelforge train)
 /// and whose anomalies (a load spike, a memory leak, a network burst) an auto-encoder scores like any sensor stream.
 /// </summary>
@@ -19,14 +20,13 @@ public sealed class SystemSensorSource(int rateHz, string dataDirectory, ILogger
     public static readonly string[] FeatureNames =
     [
         "cpu_pct", "cpu_kernel_pct", "mem_used_pct", "mem_available_mb", "disk_used_pct", "net_rx_kbps",
-        "net_tx_kbps", "net_rx_pps", "net_tx_pps", "process_count", "agent_cpu_pct", "agent_working_set_mb",
+        "net_tx_kbps", "net_rx_pps", "net_tx_pps", "process_count",
     ];
 
     private readonly int _rateHz = Math.Clamp(rateHz, 1, 5);
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private (long Idle, long Kernel, long Total)? _lastCpu;
     private (long Rx, long Tx, long RxP, long TxP, double At)? _lastNet;
-    private (TimeSpan Cpu, double At)? _lastAgent;
     private (int Count, double At)? _processes;
     private bool _warned;
 
@@ -51,7 +51,6 @@ public sealed class SystemSensorSource(int rateHz, string dataDirectory, ILogger
         var (cpu, kernel) = ReadCpu();
         var (memUsedPct, memAvailableMb) = ReadMemory();
         var (rxKbps, txKbps, rxPps, txPps) = ReadNetwork(now);
-        var (agentCpu, agentMb) = ReadAgent(now);
         var features = new Dictionary<string, double>(FeatureNames.Length, StringComparer.Ordinal)
         {
             ["cpu_pct"] = cpu,
@@ -64,8 +63,6 @@ public sealed class SystemSensorSource(int rateHz, string dataDirectory, ILogger
             ["net_rx_pps"] = rxPps,
             ["net_tx_pps"] = txPps,
             ["process_count"] = ReadProcessCount(now),
-            ["agent_cpu_pct"] = agentCpu,
-            ["agent_working_set_mb"] = agentMb,
         };
         return new SensorSample(DateTimeOffset.UtcNow, features);
     }
@@ -168,21 +165,6 @@ public sealed class SystemSensorSource(int rateHz, string dataDirectory, ILogger
         }
 
         return (0, 0, 0, 0);
-    }
-
-    private (double CpuPct, double WorkingSetMb) ReadAgent(double now)
-    {
-        using var me = Process.GetCurrentProcess();
-        var cpu = me.TotalProcessorTime;
-        var mb = Math.Round(me.WorkingSet64 / 1048576.0, 1);
-        var previous = _lastAgent;
-        _lastAgent = (cpu, now);
-        if (previous is { } p && now > p.At)
-        {
-            return (Pct(100.0 * (cpu - p.Cpu).TotalSeconds / (now - p.At) / Environment.ProcessorCount), mb);
-        }
-
-        return (0, mb);
     }
 
     private double ReadProcessCount(double now)

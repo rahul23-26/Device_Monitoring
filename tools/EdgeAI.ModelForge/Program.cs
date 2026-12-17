@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using EdgeAI.ModelForge;
 
-// Usage: EdgeAI.ModelForge train <samples.csv> <output-directory> [--name system-health] [--version 1.0.0] [--components K]
+// Usage: EdgeAI.ModelForge train <samples.csv> <output-directory> [--name system-health] [--version 1.0.0] [--components K] [--ignore col1,col2]
 //   Trains an auto-encoder on real samples recorded by the agent (EDGEAGENT_Agent__SampleLogFile) and writes
 //   <name>-<version>.onnx, baseline.json (drift reference of the same samples), specs.json (input/output specs for the upload)
 //   and training-report.json (components, explained variance, score percentiles, suggested anomaly threshold).
@@ -57,14 +57,15 @@ static int Train(string[] a)
 {
     if (a.Length < 2)
     {
-        Console.Error.WriteLine("Usage: edgeai-modelforge train <samples.csv> <output-directory> [--name system-health] [--version 1.0.0] [--components K]");
+        Console.Error.WriteLine("Usage: edgeai-modelforge train <samples.csv> <output-directory> [--name system-health] [--version 1.0.0] [--components K] [--ignore col1,col2]");
         return 2;
     }
 
     var name = Option(a, "--name") ?? "system-health";
     var version = Option(a, "--version") ?? "1.0.0";
     var components = Option(a, "--components") is { } k ? int.Parse(k, CultureInfo.InvariantCulture) : (int?)null;
-    var (features, rows) = AutoencoderTrainer.ReadCsv(a[0]);
+    var ignore = (Option(a, "--ignore") ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.Ordinal);
+    var (features, rows) = AutoencoderTrainer.ReadCsv(a[0], ignore);
     Console.WriteLine($"{rows.Count} samples, {features.Length} features: {string.Join(", ", features)}");
     var (weights, report) = AutoencoderTrainer.Train(rows, features.Length, components);
     Directory.CreateDirectory(a[1]);

@@ -140,14 +140,15 @@ public static class AutoencoderTrainer
     /// Reads a CSV written by the agent's sample recorder: header "ts,feature,...", one sample per line. Columns are returned in
     /// ordinal order of their names, the order of a model's input vector on the platform and the agent.
     /// </summary>
-    public static (string[] Features, List<double[]> Rows) ReadCsv(string path)
+    public static (string[] Features, List<double[]> Rows) ReadCsv(string path, IReadOnlySet<string>? ignore = null)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         using var reader = new StreamReader(stream);
         var header = reader.ReadLine() ?? throw new InvalidOperationException("The CSV file is empty.");
         var columns = header.Split(',');
         var skip = columns.Length > 0 && columns[0].Equals("ts", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-        var features = columns.Skip(skip).Select(c => c.Trim()).ToArray();
+        var kept = Enumerable.Range(skip, columns.Length - skip).Where(i => ignore is null || !ignore.Contains(columns[i].Trim())).ToArray();
+        var features = kept.Select(i => columns[i].Trim()).ToArray();
         var rows = new List<double[]>();
         while (reader.ReadLine() is { } line)
         {
@@ -166,7 +167,7 @@ public static class AutoencoderTrainer
             var ok = true;
             for (var j = 0; j < features.Length && ok; j++)
             {
-                ok = double.TryParse(cells[j + skip], NumberStyles.Float, CultureInfo.InvariantCulture, out row[j]) && double.IsFinite(row[j]);
+                ok = double.TryParse(cells[kept[j]], NumberStyles.Float, CultureInfo.InvariantCulture, out row[j]) && double.IsFinite(row[j]);
             }
 
             if (ok)
