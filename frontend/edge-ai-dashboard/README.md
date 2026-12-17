@@ -1,6 +1,6 @@
 # Edge AI Console
 
-The Angular 21 admin console of the Universal Edge AI Deployment Framework: 25 screens for models, devices, rollouts, approvals, reports,
+The Angular 21 admin console of the Universal Edge AI Deployment Framework: 27 screens for models, devices, rollouts, approvals, reports,
 monitoring and administration. No UI library; components, charts and styles are in `src/app/shared` and `src/styles.scss`.
 
 ## Run
@@ -32,8 +32,8 @@ EDGEAI_DEMO_PASSWORD=... node e2e/flows.mjs <good.onnx> <faulty.onnx> <baseline.
 | Folder | Content |
 |--------|---------|
 | `src/app/core` | API client, sign-in session, live updates, loading state, formats, language and theme |
-| `src/app/shared` | Tables, filters, badges, dialogs, charts |
-| `src/app/layout` | Sidebar, header, page titles |
+| `src/app/shared` | Tables, filters, badges, dialogs, charts, icons, donut and stepper widgets |
+| `src/app/layout` | Collapsible icon sidebar, header with global search (Ctrl+K), Create and alerts menus, breadcrumbs, user menu |
 | `src/app/features` | One folder per area; every screen is loaded when it is opened |
 
 `src/app/core/api.models.ts` is generated from the API contract: `npm run api:pull` (API must run), then `npm run api:types`.

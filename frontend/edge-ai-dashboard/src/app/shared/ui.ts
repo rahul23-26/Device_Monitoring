@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, model, output } fr
 import { ListLoader, Loader } from '../core/loader';
 import { AsPipe, words } from '../core/format';
 import { TranslatePipe } from '../core/preferences.service';
+import { Icon } from './icons';
 
 type Tone = 'good' | 'warning' | 'critical' | 'info' | 'neutral';
 
@@ -36,7 +37,7 @@ export class Badge {
       <div>
         <h1>{{ heading() | tr }}</h1>
         @if (text()) {
-          <p>{{ text() }}</p>
+          <p>{{ text() | tr }}</p>
         }
       </div>
       <div class="actions"><ng-content /></div>
@@ -181,12 +182,15 @@ export class Filter {
 
 @Component({
   selector: 'app-kpi',
-  imports: [TranslatePipe],
+  imports: [TranslatePipe, Icon],
   template: `
     <div class="kpi" [class]="tone()">
-      <span class="label">{{ label() | tr }}</span>
-      <strong>{{ value() }}</strong>
-      <span class="note">{{ note() }}</span>
+      @if (icon()) {<span class="kpi-icon"><app-icon [name]="icon()" [size]="20" /></span>}
+      <div class="kpi-body">
+        <span class="label">{{ label() | tr }}</span>
+        <strong>{{ value() }}</strong>
+        <span class="note">{{ note() | tr }}</span>
+      </div>
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -195,15 +199,17 @@ export class Kpi {
   readonly label = input.required<string>();
   readonly value = input.required<string | number>();
   readonly note = input('');
-  readonly tone = input<'' | 'attention'>('');
+  readonly icon = input('');
+  readonly tone = input<'' | 'attention' | 'good' | 'warning' | 'critical' | 'info'>('');
 }
 
 /** Share of a limit. The fill turns to warning and critical at the given levels; the number is always shown. */
 @Component({
   selector: 'app-meter',
+  imports: [TranslatePipe],
   template: `
     <div class="meter">
-      <div class="meter-label"><span>{{ label() }}</span><strong>{{ text() || percent().toFixed(0) + '%' }}</strong></div>
+      <div class="meter-label"><span>{{ label() | tr }}</span><strong>{{ text() || percent().toFixed(0) + '%' }}</strong></div>
       <div class="track" role="meter" [attr.aria-label]="label()" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="percent().toFixed(0)">
         <span [class]="level()" [style.width.%]="percent()"></span>
       </div>
@@ -224,10 +230,11 @@ export class Meter {
 /** One of a few views or time ranges. */
 @Component({
   selector: 'app-tabs',
+  imports: [TranslatePipe],
   template: `
-    <div class="tabs" role="tablist">
+    <div class="tabs" [class.line]="look() === 'line'" role="tablist">
       @for (o of options(); track o.value) {
-        <button type="button" role="tab" [attr.aria-selected]="o.value === selected()" (click)="choose(o.value)">{{ o.label }}</button>
+        <button type="button" role="tab" [attr.aria-selected]="o.value === selected()" (click)="choose(o.value)">{{ o.label | tr }}</button>
       }
     </div>
   `,
@@ -235,6 +242,8 @@ export class Meter {
 })
 export class Tabs {
   readonly options = input.required<readonly Option[]>();
+  /** A segmented control for a few views, or a line of page tabs. */
+  readonly look = input<'segment' | 'line'>('segment');
   readonly selected = model.required<string>();
   readonly changed = output<string>();
 

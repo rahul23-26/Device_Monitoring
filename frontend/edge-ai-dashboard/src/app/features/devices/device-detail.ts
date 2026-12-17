@@ -8,11 +8,13 @@ import { AuthService } from '../../core/auth.service';
 import { Features } from '../../core/features.service';
 import { AsPipe, words } from '../../core/format';
 import { Loader } from '../../core/loader';
+import { TranslatePipe } from '../../core/preferences.service';
 import { LineChart } from '../../shared/charts';
 import { Dialog, Feedback } from '../../shared/dialogs';
 import { Documents } from '../../shared/documents';
 import { RANGES, asCount, asMs, asPercent, finished, latency, problems, since, times, volume } from '../../shared/telemetry';
-import { Badge, Meter, PageHeader, State, Tabs } from '../../shared/ui';
+import { Badge, Meter, Option, PageHeader, State, Tabs } from '../../shared/ui';
+import { Crumbs } from '../../layout/crumbs.service';
 
 const HARDWARE: Record<string, string> = { cpuCount: 'Processor cores', cpuArch: 'Architecture', architecture: 'Architecture', cpuModel: 'Processor', memoryMb: 'Memory (MB)', memoryTotalMb: 'Memory (MB)', diskMb: 'Disk (MB)', diskTotalMb: 'Disk (MB)', osDescription: 'System' };
 
@@ -20,7 +22,7 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
 
 @Component({
   selector: 'app-device-detail',
-  imports: [PageHeader, State, Badge, Meter, Tabs, LineChart, Dialog, Documents, FormsModule, RouterLink, AsPipe],
+  imports: [PageHeader, State, Badge, Meter, Tabs, LineChart, Dialog, Documents, FormsModule, RouterLink, AsPipe, TranslatePipe],
   template: `
     @if (device.data(); as d) {
       <app-page-header [heading]="d.name" [text]="d.deviceCode + ', ' + d.deviceClassName">
@@ -32,7 +34,9 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
           <button type="button" class="btn danger" (click)="decommission(d)">Remove</button>
         }
       </app-page-header>
+      <app-tabs look="line" [options]="tabs()" [(selected)]="tab" />
       <div class="stack">
+        @if (tab() === 'overview') {
         <div class="grid thirds">
           <section class="card">
             <h2>Device</h2>
@@ -79,8 +83,15 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
             } @else {<p class="muted">No certificate. The device must register again.</p>}
           </section>
         </div>
-        @if (auth.can('telemetry.read')) {
-          <div class="card-head"><h2>Telemetry</h2><app-tabs [options]="ranges" [(selected)]="range" (changed)="telemetry.load()" /></div>
+        @if (d.activeDeployment; as a) {
+          <section class="card">
+            <div class="card-head"><h2>Active deployment</h2><app-badge [value]="a.campaignStatus" /></div>
+            <p><a [routerLink]="['/deployments', a.campaignId]">{{ a.campaignName }}</a>: {{ 'this device' | tr }} <app-badge [value]="a.targetStatus" />, {{ a.updatedAt | as: 'ago' }}</p>
+          </section>
+        }
+        }
+        @if (tab() === 'telemetry' && auth.can('telemetry.read')) {
+          <div class="page-header"><h2>Telemetry</h2><app-tabs [options]="ranges" [(selected)]="range" (changed)="telemetry.load()" /></div>
           @if (telemetry.data(); as t) {
             <div class="grid">
               <section class="card"><app-line-chart heading="Inference latency" [times]="inferenceTimes()" [series]="latency()" [format]="ms" /></section>
@@ -91,6 +102,7 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
             <p class="muted">{{ t.summary.inferences | as: 'count' }} requests; {{ t.summary.transferSavings.reductionPercent.toFixed(1) }}% less data sent than raw sensor data.</p>
           } @else {<div class="card"><app-state [loader]="telemetry" /></div>}
         }
+        @if (tab() === 'deployments') {
         <section class="card">
           <h2>Deployment history</h2>
           @if (deployments.data(); as list) {
@@ -102,7 +114,8 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
             } @else {<p class="muted">Nothing was deployed to this device yet.</p>}
           } @else {<app-state [loader]="deployments" [lines]="3" />}
         </section>
-        @if (features.on('documents')) {<app-documents entityType="Device" [entityId]="d.id" [manage]="auth.can('devices.manage')" />}
+        }
+        @if (tab() === 'files' && features.on('documents')) {<app-documents entityType="Device" [entityId]="d.id" [manage]="auth.can('devices.manage')" />}
       </div>
     } @else {<div class="card"><app-state [loader]="device" [lines]="8" /></div>}
 
@@ -150,9 +163,17 @@ export class DeviceDetail {
   private readonly api = inject(ApiClient);
   private readonly router = inject(Router);
   private readonly feedback = inject(Feedback);
+  private readonly crumbs = inject(Crumbs);
   readonly id = input.required<string>();
   readonly ranges = RANGES;
   readonly range = signal('1h');
+  readonly tab = signal('overview');
+  readonly tabs = computed<Option[]>(() => [
+    { value: 'overview', label: 'Overview' },
+    ...(this.auth.can('telemetry.read') ? [{ value: 'telemetry', label: 'Telemetry' }] : []),
+    { value: 'deployments', label: 'Deployments' },
+    ...(this.features.on('documents') ? [{ value: 'files', label: 'Files' }] : []),
+  ]);
   readonly device = new Loader(() => this.api.get<DeviceDetailDto>(`devices/${this.id()}`)).every(10);
   readonly telemetry = new Loader(() => this.api.get<DeviceTelemetryDto>(`telemetry/devices/${this.id()}`, since(this.range()))).every(15);
   readonly deployments = new Loader(() => this.api.get<DeviceDeploymentDto[]>(`devices/${this.id()}/deployments`)).every(15);
@@ -178,6 +199,7 @@ export class DeviceDetail {
   readonly percent = asPercent;
 
   constructor() {
+    effect(() => this.crumbs.set(this.device.data()?.name));
     effect(() => {
       this.id();
       untracked(() => {

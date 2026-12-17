@@ -13,6 +13,7 @@ import { Dialog, Feedback } from '../../shared/dialogs';
 import { Documents } from '../../shared/documents';
 import { Badge, Empty, PageHeader, State } from '../../shared/ui';
 import { Evaluations } from './evaluations';
+import { Crumbs } from '../../layout/crumbs.service';
 
 const LIFECYCLE: ModelVersionStatus[] = ['Uploaded', 'Packaged', 'Signed', 'Verified', 'Released'];
 
@@ -140,7 +141,10 @@ export class ModelDetail {
   readonly manifest = signal<unknown>(null);
   readonly checks = signal<VerificationResultDto | null>(null);
 
+  private readonly crumbs = inject(Crumbs);
+
   constructor() {
+    effect(() => this.crumbs.set(this.model.data()?.name));
     effect(() => {
       this.id();
       untracked(() => this.reload());

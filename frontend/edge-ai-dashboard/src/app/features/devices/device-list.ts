@@ -57,6 +57,7 @@ export class DeviceList implements OnInit {
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiClient);
   readonly health = input<string>();
+  readonly status = input<string>();
   readonly groupId = input<string>();
   readonly list = new ListLoader<DeviceSummaryDto>('devices').every(10);
   readonly classes = new Loader(() => this.api.get<DeviceClassDto[]>('device-classes')).load();
@@ -65,7 +66,7 @@ export class DeviceList implements OnInit {
   readonly groupOptions = computed(() => (this.groups.data() ?? []).map((g) => ({ value: g.id, label: g.name })));
 
   ngOnInit(): void {
-    this.list.filters.set({ health: this.health(), groupId: this.groupId() });
+    this.list.filters.set({ health: this.health(), status: this.status(), groupId: this.groupId() });
     this.list.load();
   }
 }

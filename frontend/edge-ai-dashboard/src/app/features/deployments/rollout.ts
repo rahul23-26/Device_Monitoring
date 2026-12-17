@@ -11,6 +11,7 @@ import { LiveService } from '../../core/live.service';
 import { ListLoader, Loader } from '../../core/loader';
 import { Feedback } from '../../shared/dialogs';
 import { Documents } from '../../shared/documents';
+import { Crumbs } from '../../layout/crumbs.service';
 import { LIST_UI, Meter } from '../../shared/ui';
 import { Decisions } from './decisions';
 
@@ -146,6 +147,7 @@ export class Rollout {
   private readonly live = inject(LiveService);
   private readonly feedback = inject(Feedback);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly crumbs = inject(Crumbs);
   readonly id = input.required<string>();
   readonly statuses = STATUSES;
   readonly limit = ROLLBACK_LIMIT_SECONDS;
@@ -176,6 +178,7 @@ export class Rollout {
   });
 
   constructor() {
+    effect(() => this.crumbs.set(this.campaign.data()?.name));
     effect(() => {
       const id = this.id();
       untracked(() => {

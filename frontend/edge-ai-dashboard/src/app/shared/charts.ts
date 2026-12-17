@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, signal } from '@angular/core';
+import { TranslatePipe } from '../core/preferences.service';
 
 export interface Series {
   name: string;
@@ -23,23 +24,24 @@ export function ticks(max: number, count = 4): number[] {
 /** Time series with a crosshair, a legend for two or more series, an optional limit line and a table of the same data. */
 @Component({
   selector: 'app-line-chart',
+  imports: [TranslatePipe],
   template: `
     <figure class="chart">
       <figcaption>
-        <span class="chart-title">{{ heading() }}</span>
+        <span class="chart-title">{{ heading() | tr }}</span>
         @if (series().length > 1) {
           <span class="legend">
             @for (s of series(); track s.name) {
-              <span><i [style.background]="color($index)"></i>{{ s.name }}</span>
+              <span><i [style.background]="color($index)"></i>{{ s.name | tr }}</span>
             }
           </span>
         }
-        <button type="button" class="btn link" [attr.aria-pressed]="table()" (click)="table.set(!table())">{{ table() ? 'Chart' : 'Table' }}</button>
+        <button type="button" class="btn link" [attr.aria-pressed]="table()" (click)="table.set(!table())">{{ (table() ? 'Chart' : 'Table') | tr }}</button>
       </figcaption>
       @if (table()) {
         <div class="chart-table">
           <table>
-            <thead><tr><th>Time</th>@for (s of series(); track s.name) {<th class="num">{{ s.name }}</th>}</tr></thead>
+            <thead><tr><th>{{ 'Time' | tr }}</th>@for (s of series(); track s.name) {<th class="num">{{ s.name | tr }}</th>}</tr></thead>
             <tbody>
               @for (t of times(); track t; let row = $index) {
                 <tr><td>{{ time(t, true) }}</td>@for (s of series(); track s.name) {<td class="num">{{ show(s.values[row]) }}</td>}</tr>
@@ -48,7 +50,7 @@ export function ticks(max: number, count = 4): number[] {
           </table>
         </div>
       } @else if (empty()) {
-        <p class="chart-empty">No data in this period.</p>
+        <p class="chart-empty">{{ 'No data in this period.' | tr }}</p>
       } @else {
         <div class="plot" (pointermove)="move($event)" (pointerleave)="hover.set(null)">
           <svg [attr.viewBox]="'0 0 ' + width() + ' ' + height" [attr.width]="width()" [attr.height]="height" role="img" [attr.aria-label]="heading()">

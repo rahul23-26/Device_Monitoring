@@ -11,8 +11,11 @@ const stored = (key: string) => localStorage.getItem(`edgeai.${key}`);
 export class Preferences {
   readonly language = signal<Language>(stored('language') === 'hi' ? 'hi' : 'en');
   readonly theme = signal<Theme>((stored('theme') as Theme | null) ?? (globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+  /** The menu at the left: full width with labels, or icons only. */
+  readonly sidebar = signal<'open' | 'collapsed'>(stored('sidebar') === 'collapsed' ? 'collapsed' : 'open');
 
   constructor() {
+    effect(() => localStorage.setItem('edgeai.sidebar', this.sidebar()));
     effect(() => {
       document.documentElement.lang = this.language();
       localStorage.setItem('edgeai.language', this.language());
