@@ -19,7 +19,7 @@ grade device health, detect input drift against the training data, and prove the
 | `src/EdgeAI.API/Controllers/TelemetryController.cs` | `/api/telemetry/*`, `/api/drift/*`, `/api/system/ca` |
 | `src/EdgeAI.API/Workers/MonitoringWorker.cs` | Runs the evaluations: health every 20 s, drift every 60 s (configurable), retention hourly |
 | `src/EdgeAI.EdgeAgent/Telemetry/TelemetryUploader.cs` | Drops items the platform rejects permanently |
-| `database/migrations/0002_telemetry_ingestion.sql` | Unique key for device samples, arrival-time indexes |
+| `database/08_migrations/0002_telemetry_ingestion.sql` | Unique key for device samples, arrival-time indexes |
 | `tests/EdgeAI.API.Tests/TelemetryApiTests.cs`, `tests/EdgeAI.Domain.Tests/DeviceHealthRuleTests.cs` | Tests |
 
 ## Implementation summary
@@ -54,8 +54,8 @@ export EDGEAI_TEST_DB="Host=localhost;Port=5433;Username=postgres;Database=postg
 dotnet test EdgeAI.slnx
 
 # Existing databases: apply the new migration, then the seed file for the two new drift settings
-psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_STOP=1 -f database/migrations/0002_telemetry_ingestion.sql
-psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_STOP=1 -f database/seed-data/003_system_configurations.sql
+psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_STOP=1 -f database/08_migrations/0002_telemetry_ingestion.sql
+psql "$EDGEAI_DB_CONNECTION" -v ON_ERROR_STOP=1 -f database/07_seed_data/003_system_configurations.sql
 ```
 
 SQL check: no comparison against a bare `NULL` and no `$1`-style placeholder in any file under `database/`. An automated

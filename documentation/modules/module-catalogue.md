@@ -22,8 +22,8 @@ State: **Works** = implemented and covered by a passing test. **Partly** = the g
 |---|--------|--------------|------|-------|-------|
 | 1 | Identity and access | Sign-in with Argon2id, short access token, refresh token that changes on every use, lockout | `EdgeAI.Application/Auth`, `EdgeAI.Infrastructure/Security` | `AuthApiTests`, `PasswordAndTokenTests` | Works. Single sign-on through Keycloak is not connected |
 | 2 | Users, organisations, tenants | Users of an organisation see only its devices, groups, rollouts and figures | `EdgeAI.Application/Users`, `Organisations`; filters in `EdgeAiDbContext` | `PlatformApiTests` (organisation tests) | Works. The model registry is shared by all organisations |
-| 3 | Roles and permissions | 16 permissions, 5 built-in roles, own roles. Checked by the server on every call | `EdgeAI.API/Authentication`, `database/seed-data/001_*` | `AuthApiTests`, `ModelsApiTests` | Works |
-| 4 | Master and reference data | Device classes, permissions, roles and settings from repeatable seed files | `database/seed-data` | `SchemaIntegrityTests` | Works |
+| 3 | Roles and permissions | 16 permissions, 5 built-in roles, own roles. Checked by the server on every call | `EdgeAI.API/Authentication`, `database/07_seed_data/001_*` | `AuthApiTests`, `ModelsApiTests` | Works |
+| 4 | Master and reference data | Device classes, permissions, roles and settings from repeatable seed files | `database/07_seed_data` | `SchemaIntegrityTests` | Works |
 | 5 | Configuration and feature flags | Settings with type check and audit; optional functions can be switched off at run time | `EdgeAI.Application/SystemConfig` | `PlatformApiTests` (flags) | Works |
 | 6 | Audit trail | Who did what, when, from where, with which result. No change or delete function | `EdgeAI.Application/Audit` | `AuthApiTests`, `RolloutApiTests` | Works |
 | 7 | Notifications | Alerts for rollouts, rollbacks, drift, health, offline devices and approvals | `EdgeAI.Application/Notifications` | `TelemetryApiTests`, `PlatformApiTests` | Works in the console and by webhook. No e-mail or SMS |
@@ -58,7 +58,7 @@ Each module has the same shape, so a new one can copy an existing one:
 1. **Entity and rules** in `EdgeAI.Domain`, without any framework.
 2. **Service** with its data types and input checks in `EdgeAI.Application/<Module>`. It works on `IEdgeAiDbContext` and writes
    the audit entry.
-3. **Table mapping** in `EdgeAI.Infrastructure/Persistence/Configurations` and a migration, exported to `database/migrations`.
+3. **Table mapping** in `EdgeAI.Infrastructure/Persistence/Configurations` and a migration, exported to `database/08_migrations`.
 4. **Controller** in `EdgeAI.API/Controllers`: address, permission, nothing else.
 5. **Screen** in the console, with types generated from the API contract.
 6. **API test** against a real PostgreSQL database.

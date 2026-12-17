@@ -1,6 +1,6 @@
 # Database Schema (Phase 2 - column level)
 
-Generated from `database/migrations/0001_initial_schema.sql` (EF Core migration `InitialSchema`), which is the
+Generated from `database/08_migrations/0001_initial_schema.sql` (EF Core migration `InitialSchema`), which is the
 single source of truth. PostgreSQL 18 target; verified compatible with 17 (no 18-only syntax).
 
 Conventions

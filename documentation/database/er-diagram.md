@@ -2,7 +2,7 @@
 
 Target: PostgreSQL 18 (migrations also run on 17). Naming: `snake_case`; mapping to the spec's table
 names is in section 3. Full column-level definitions with types, defaults and indexes are delivered in
-Phase 2 (`documentation/database/schema.md` + `database/migrations/`); this document fixes the entities,
+Phase 2 (`documentation/database/schema.md` + `database/08_migrations/`); this document fixes the entities,
 keys and relationships that Phase 2 implements.
 
 ## 1. ER diagram

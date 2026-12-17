@@ -8,7 +8,7 @@ COPY src/EdgeAI.Application/EdgeAI.Application.csproj src/EdgeAI.Application/
 COPY src/EdgeAI.Infrastructure/EdgeAI.Infrastructure.csproj src/EdgeAI.Infrastructure/
 COPY src/EdgeAI.API/EdgeAI.API.csproj src/EdgeAI.API/
 RUN dotnet restore src/EdgeAI.API/EdgeAI.API.csproj
-COPY database/seed-data database/seed-data
+COPY database/07_seed_data database/07_seed_data
 COPY src src
 RUN dotnet publish src/EdgeAI.API/EdgeAI.API.csproj -c Release -o /out --no-restore
 

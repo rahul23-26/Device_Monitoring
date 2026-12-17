@@ -109,8 +109,11 @@ Device_Monitoring/
 │   └── ci/                               # GitHub Actions: build, test, sonar, trivy, cosign verify
 │
 ├── database/                             # [backend branch]
-│   ├── migrations/                       # SQL exported from EF Core migrations (idempotent script) + manual partitions/BRIN
-│   └── seed-data/                        # roles, permissions, admin user (password from env), device classes, system config, demo fleet
+│   ├── 01_database_setup/                # role, database, defaults
+│   ├── 02_tables/ 03_indexes/ 04_constraints/ 06_views/   # generated from the migrated catalog (scripts/export-database-scripts.mjs)
+│   ├── 07_seed_data/                     # permissions, roles, device classes, settings; 1xx = demo data
+│   ├── 08_migrations/                    # EF Core migrations as idempotent SQL, migration_history.md, baseline/
+│   └── 09_validation/                    # verify_tables, verify_indexes, verify_relationships
 │
 └── documentation/
     ├── architecture/                     # this phase
