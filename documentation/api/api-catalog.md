@@ -1,0 +1,186 @@
+# API Catalog (Phase 1 - complete endpoint list)
+
+Base path `/api`, JSON, versioned by header `Api-Version: 1` (default). Full request/response DTOs,
+validation rules, business logic, error handling and database operations per endpoint are delivered
+with each implementing phase in `documentation/api/<module>.md`; this catalog fixes the surface.
+
+Conventions
+- `200` success with body, `201` created (Location header), `202` accepted (async), `204` no content.
+- `400` validation (`ProblemDetails` + `errors`), `401` unauthenticated, `403` missing permission,
+  `404` not found, `409` conflict (illegal state transition, duplicate, optimistic concurrency),
+  `413` payload too large, `415` unsupported media type, `422` semantic rejection (for example incompatible
+  model), `429` rate limited, `500` unexpected (correlation id in body).
+- Lists: `?page=1&pageSize=25&sort=field:asc&search=` plus endpoint-specific filters; response
+  `{items[], page, pageSize, totalCount}`.
+- Mutating endpoints that an agent may retry accept `Idempotency-Key`.
+- Authorisation column: `JWT:<permission>` (user token with permission), `mTLS:device` (device certificate
+  mapped to a registered device), `anonymous`.
+
+## 1. Authentication
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/auth/login` | anonymous (rate limited 5/min/IP) | Username/password -> access token (15 min) + refresh token (8 h, rotated) |
+| POST | `/api/auth/refresh` | anonymous (refresh token in body) | Rotate refresh token, issue new access token; reuse of a rotated token revokes the family |
+| POST | `/api/auth/logout` | JWT | Revoke refresh token |
+| GET | `/api/auth/me` | JWT | Current user, roles, permissions |
+| POST | `/api/auth/change-password` | JWT | Self-service password change |
+
+## 2. Users, roles, permissions
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/users` | JWT:users.read | Paged, filter by role/active/search |
+| POST | `/api/users` | JWT:users.manage | Create user (temporary password returned once) |
+| GET | `/api/users/{id}` | JWT:users.read | |
+| PUT | `/api/users/{id}` | JWT:users.manage | Update profile, active flag |
+| PUT | `/api/users/{id}/roles` | JWT:users.manage | Replace role set |
+| POST | `/api/users/{id}/reset-password` | JWT:users.manage | |
+| GET | `/api/roles` | JWT:users.read | Roles with permissions |
+| POST | `/api/roles` | JWT:roles.manage | |
+| PUT | `/api/roles/{id}/permissions` | JWT:roles.manage | Replace permission set (system roles immutable) |
+| GET | `/api/permissions` | JWT:users.read | Permission catalog |
+
+## 3. Models (DOM-01)
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/models` | JWT:models.manage | Create model registry entry |
+| GET | `/api/models` | JWT:models.read | Paged, filter by status/format/search |
+| GET | `/api/models/{id}` | JWT:models.read | Model with version summary |
+| PUT | `/api/models/{id}` | JWT:models.manage | Update description/status (Active/Archived) |
+| POST | `/api/models/{id}/versions` | JWT:models.manage | multipart: file + metadata (version, format, inputs, outputs, target classes, baseline stats optional) -> validated, stored, checksum |
+| GET | `/api/models/{id}/versions` | JWT:models.read | Version history |
+| GET | `/api/models/{id}/versions/{versionId}` | JWT:models.read | Version, package, signature, compatibility |
+| PUT | `/api/models/{id}/versions/{versionId}` | JWT:models.manage | Update specs/compatibility while status <= Verified |
+| POST | `/api/models/{id}/versions/{versionId}/package` | JWT:models.manage | Build manifest + `.edgepkg` |
+| POST | `/api/models/{id}/sign` | JWT:models.sign | body `{versionId}` -> sign current package (Vault Transit) |
+| POST | `/api/models/{id}/verify` | JWT:models.read | body `{versionId}` -> verify signature + hashes; records result |
+| POST | `/api/models/{id}/versions/{versionId}/release` | JWT:models.manage | Verified -> Released (deployable) |
+| POST | `/api/models/{id}/versions/{versionId}/deprecate` | JWT:models.manage | Released -> Deprecated (no new campaigns) |
+| GET | `/api/models/{id}/versions/{versionId}/manifest` | JWT:models.read | Manifest JSON |
+| GET | `/api/models/{id}/versions/{versionId}/download` | JWT:models.read | Presigned package URL (5 min) |
+| GET | `/api/models/{id}/versions/{versionId}/compatibility` | JWT:models.read | Device classes + count of compatible devices per group |
+
+## 4. Devices and groups (DOM-03)
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/devices/enrollment-tokens` | JWT:devices.manage | Create one-time enrollment token (class, optional group, TTL) |
+| GET | `/api/devices/enrollment-tokens` | JWT:devices.read | List (hashed; shows used/expired) |
+| DELETE | `/api/devices/enrollment-tokens/{id}` | JWT:devices.manage | Revoke unused token |
+| POST | `/api/devices/register` | anonymous + enrollment token (rate limited) | Register device with CSR -> certificate, ids, endpoints, pinned signing public key |
+| GET | `/api/devices` | JWT:devices.read | Paged; filters: `groupId`, `classId`, `location`, `status`, `health`, `modelVersionId`, `search` |
+| GET | `/api/devices/{id}` | JWT:devices.read | Device, class, groups, certificate, current model, last telemetry |
+| PUT | `/api/devices/{id}` | JWT:devices.manage | Name, location, maintenance flag |
+| DELETE | `/api/devices/{id}` | JWT:devices.manage | Decommission (revokes cert) |
+| GET | `/api/devices/{id}/health` | JWT:devices.read | Status, health, last seen, resource snapshot, active deployment |
+| PUT | `/api/devices/{id}/configuration` | JWT:devices.manage | Push config (window size, sensor source, thresholds) via MQTT |
+| PUT | `/api/devices/{id}/status` | JWT:devices.manage | Set `Maintenance` / clear |
+| GET | `/api/devices/{id}/certificates` | JWT:devices.read | Certificate history |
+| POST | `/api/devices/{id}/certificates/revoke` | JWT:devices.manage | Revoke active cert (device must re-enrol) |
+| POST | `/api/devices/{id}/certificates/renew` | mTLS:device | Agent-initiated renewal with new CSR |
+| GET | `/api/devices/{id}/deployments` | JWT:devices.read | Per-device deployment history |
+| GET | `/api/device-classes` | JWT:devices.read | Classes |
+| GET | `/api/device-groups` | JWT:devices.read | Groups with device counts and status breakdown |
+| POST | `/api/device-groups` | JWT:devices.manage | |
+| GET | `/api/device-groups/{id}` | JWT:devices.read | |
+| PUT | `/api/device-groups/{id}` | JWT:devices.manage | |
+| DELETE | `/api/device-groups/{id}` | JWT:devices.manage | Only if no active campaign references it |
+| POST | `/api/device-groups/{id}/devices` | JWT:devices.manage | Add devices `{deviceIds[]}` |
+| DELETE | `/api/device-groups/{id}/devices/{deviceId}` | JWT:devices.manage | Remove |
+
+## 5. Agent-facing endpoints (consumed by DOM-02, all mTLS)
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/agent/me` | mTLS:device | Identity echo, server time, assigned configuration, current expected model version |
+| POST | `/api/agent/heartbeat` | mTLS:device | Fallback presence when MQTT unavailable (agent version, uptime) |
+| GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL, only if the device has a target for that package |
+| POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` |
+| GET | `/api/agent/ping` | mTLS:device | Connectivity probe for the buffer's reconnect logic |
+
+## 6. Deployments (DOM-04)
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/deployments` | JWT:deployments.manage | Create campaign `{name, modelVersionId, deviceGroupIds[], canaryPercent, healthWindowSeconds, maxErrorRate, maxP95LatencyMs, autoRollback, scheduledAt?}`; `422` if version not Released or any target device incompatible |
+| GET | `/api/deployments` | JWT:deployments.read | Paged; filters status, model, group, date range |
+| GET | `/api/deployments/{id}` | JWT:deployments.read | Campaign + target summary by wave/status + health evaluations |
+| PUT | `/api/deployments/{id}` | JWT:deployments.manage | Edit while Draft/Scheduled |
+| POST | `/api/deployments/{id}/validate` | JWT:deployments.read | Dry-run compatibility report (per device reason) |
+| POST | `/api/deployments/{id}/start` | JWT:deployments.manage | Draft/Scheduled -> InProgress (snapshot targets, canary wave) |
+| POST | `/api/deployments/{id}/promote` | JWT:deployments.manage | Manual promotion Canary -> 100% (overrides health window) |
+| POST | `/api/deployments/{id}/pause` | JWT:deployments.manage | Stop issuing new commands |
+| POST | `/api/deployments/{id}/resume` | JWT:deployments.manage | |
+| POST | `/api/deployments/{id}/cancel` | JWT:deployments.manage | Draft/Scheduled -> Cancelled |
+| POST | `/api/deployments/{id}/rollback` | JWT:deployments.rollback | Manual rollback `{reason}` |
+| GET | `/api/deployments/{id}/targets` | JWT:deployments.read | Paged targets with status, timestamps, errors |
+| POST | `/api/deployments/{id}/targets/{targetId}/retry` | JWT:deployments.manage | Re-issue command to a failed target |
+| GET | `/api/deployments/{id}/history` | JWT:deployments.read | Event timeline |
+| GET | `/api/deployments/{id}/stream` | JWT:deployments.read | SSE: live target/campaign status changes |
+| GET | `/api/rollbacks` | JWT:deployments.read | Rollback history (paged; auto/manual, duration, counts) |
+| GET | `/api/rollbacks/{id}` | JWT:deployments.read | Detail with per-device outcome |
+
+## 7. Telemetry (DOM-05)
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| POST | `/api/telemetry/inference` | mTLS:device | Batch of inference windows (max 500) -> `202 {acceptedBatchIds[]}`; duplicates acknowledged, not re-stored |
+| POST | `/api/telemetry/device` | mTLS:device | Batch of resource samples |
+| GET | `/api/telemetry/dashboard` | JWT:telemetry.read | KPI block (12 KPIs from spec section 4) with `?range=1h|24h|7d` |
+| GET | `/api/telemetry/stream` | JWT:telemetry.read | SSE for live KPI deltas |
+| GET | `/api/telemetry/devices/{id}` | JWT:telemetry.read | Device time-series: latency, counts, errors, cpu/mem/disk, connectivity, buffered items; `?from&to&bucket=1m` |
+| GET | `/api/telemetry/models/{id}` | JWT:telemetry.read | Model (all versions) time-series and per-version comparison |
+| GET | `/api/telemetry/models/{id}/versions/{versionId}` | JWT:telemetry.read | Per-version metrics across fleet |
+| GET | `/api/telemetry/errors` | JWT:telemetry.read | Error analysis: grouped by error type, device, version |
+| GET | `/api/telemetry/transfer-savings` | JWT:telemetry.read | Raw bytes vs uploaded bytes, reduction % (success metric) |
+
+## 8. Drift
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/drift` | JWT:telemetry.read | Fleet drift overview: latest level per model version and feature |
+| GET | `/api/drift/models/{id}` | JWT:telemetry.read | Per-feature PSI/mean-shift series; `?versionId&deviceId&from&to` |
+| GET | `/api/drift/alerts` | JWT:telemetry.read | Active Warning/Critical drift alerts |
+
+## 9. Notifications, audit, configuration, system
+
+| Method | Path | Auth | Purpose |
+|--------|------|------|---------|
+| GET | `/api/notifications` | JWT | Own + broadcast, unread first |
+| PUT | `/api/notifications/{id}/read` | JWT | |
+| PUT | `/api/notifications/read-all` | JWT | |
+| GET | `/api/audit-logs` | JWT:audit.read | Paged; filters actor, action, entity, outcome, date range |
+| GET | `/api/audit-logs/{id}` | JWT:audit.read | |
+| GET | `/api/system/configurations` | JWT:system.manage | Non-secret settings (presence timeout, retention, canary defaults, thresholds) |
+| PUT | `/api/system/configurations/{key}` | JWT:system.manage | Validated per `value_type`; audited |
+| GET | `/api/system/signing-keys` | JWT:system.manage | Active signing key id and public key (PEM) |
+| POST | `/api/system/signing-keys/rotate` | JWT:system.manage | Create new key version; old remains valid for verification |
+| GET | `/api/system/ca` | JWT:system.manage | CA chain, issued/revoked counts |
+| GET | `/health/live` | anonymous | Liveness |
+| GET | `/health/ready` | anonymous (internal network) | Readiness: DB, MinIO, MQTT, queue, cache |
+| GET | `/metrics` | internal network | Prometheus |
+| GET | `/openapi/v1.json`, `/swagger` | anonymous in dev, JWT in prod | Contract |
+
+## 10. Permission catalog
+
+`users.read`, `users.manage`, `roles.manage`, `models.read`, `models.manage`, `models.sign`,
+`devices.read`, `devices.manage`, `deployments.read`, `deployments.manage`, `deployments.rollback`,
+`telemetry.read`, `audit.read`, `system.manage`.
+
+Seeded roles: **Administrator** (all), **MLEngineer** (models.*, telemetry.read, devices.read,
+deployments.read), **FleetOperator** (devices.*, deployments.*, models.read, telemetry.read),
+**Viewer** (all `*.read`).
+
+## 11. MQTT and Kafka contracts
+
+| Channel | Topic | Direction | Message |
+|---------|-------|-----------|---------|
+| MQTT | `edgeai/devices/{deviceId}/commands` | server -> device | `DeployCommand{campaignId,targetId,packageId,versionId,downloadUrl,sha256,manifest}`, `RollbackCommand{campaignId,targetId,toVersionId}`, `ConfigCommand{configuration}`, `PingCommand` |
+| MQTT | `edgeai/devices/{deviceId}/deployments/{campaignId}` | device -> server | `DeploymentProgress{targetId,status,errorCode?,message?,latencyMs?,at}` |
+| MQTT | `edgeai/devices/{deviceId}/status` (retained, LWT) | device -> server | `Presence{online,agentVersion,currentVersionId,at}` |
+| MQTT | `sensors/{deviceId}/stream` | generator -> device | `{ts, features{temperature,vibration,pressure,current}}` |
+| Kafka | `telemetry.inference` (key deviceId) | API -> ingestion | `InferenceWindow` |
+| Kafka | `telemetry.device` (key deviceId) | API -> ingestion | `DeviceSample` |
+| Kafka | `deployment.events` | orchestrator -> alerting/SSE | `DeploymentEvent` |

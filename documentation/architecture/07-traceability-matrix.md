@@ -1,0 +1,121 @@
+# 07 - Requirement-to-Module Traceability Matrix
+
+Status legend: `Planned` (Phase 1), `In progress`, `Implemented` (code merged), `Verified` (named test
+passes). Per development rule 16, a row becomes `Verified` only when its test is green in the test
+execution report.
+
+## DOM-01 Model Packaging
+
+| Req | Requirement | Module / component | Planned implementation | Planned test | Status |
+|-----|-------------|--------------------|------------------------|--------------|--------|
+| M1-01 | Upload AI models | ModelVersionService, `POST /api/models/{id}/versions` | `Application/Models/ModelVersionService.cs`, `Infrastructure/Storage/MinioObjectStorage.cs` | `ModelVersionApiTests.Upload_Valid_Onnx_Returns_201` | Planned |
+| M1-02 | ONNX and TFLite support | Upload validator (magic bytes), manifest `format` | `Application/Models/Validators/ModelFileValidator.cs` | `ModelFileValidatorTests.Accepts_Onnx_And_Tflite_Rejects_Other` | Planned |
+| M1-03 | Extract/register metadata | ONNX graph input/output extraction (Python `inspect` endpoint) + manual entry | `ai-services/anomaly-detection/inspect.py`, `ModelVersionService` | `MetadataExtractionTests` | Planned |
+| M1-04 | Input/output specs | `model_versions.input_spec/output_spec` jsonb, validators | `Domain/Entities/ModelVersion.cs` | `ModelVersionValidatorTests.Spec_Shape_Required` | Planned |
+| M1-05 | Compatible device classes | `device_model_compatibility` | `Application/Models/ModelVersionService.SetCompatibility` | `CompatibilityTests` | Planned |
+| M1-06 | Version history | `GET /api/models/{id}/versions`, UK (model_id, version) | `ModelVersionService.ListVersions` | `ModelVersionApiTests.Duplicate_Version_409` | Planned |
+| M1-07 | Package manifests | PackagingService, `EdgeAI.Shared/Manifest` | `Application/Models/PackagingService.cs` | `PackagingTests.Package_Creates_Manifest_With_File_Hashes` | Planned |
+| M1-08 | Digital signing | SigningService, Vault Transit / local ECDSA | `Infrastructure/Security/VaultTransitSigner.cs`, `LocalEcdsaSigner.cs` | `SigningTests.Sign_Produces_Verifiable_Signature`, CI cosign job | Planned |
+| M1-09 | Verify before deployment | VerificationService + CampaignService guard | `Application/Models/VerificationService.cs`, `Deployments/CampaignService.cs` | `SecurityTests.Unverified_Version_Cannot_Be_Deployed`, `Tampered_Package_Fails_Verification` | Planned |
+| M1-10 | Lifecycle status | `ModelVersionLifecycle` state machine | `Domain/StateMachines/ModelVersionLifecycle.cs` | `ModelVersionLifecycleTests` | Planned |
+
+## DOM-02 Edge Agent
+
+| Req | Requirement | Component | Planned implementation | Planned test | Status |
+|-----|-------------|-----------|------------------------|--------------|--------|
+| M2-01 | Register device | EnrollmentClient | `EdgeAgent/Registration/EnrollmentClient.cs` | `RegistrationTests.Device_Registers_With_Token_And_Csr` | Planned |
+| M2-02 | Authenticate | mTLS client cert | `EdgeAgent/Registration/CertificateStore.cs`, API `DeviceCertificateAuthHandler` | `SecurityTests.Agent_Without_Cert_401`, `Revoked_Cert_403` | Planned |
+| M2-03 | Receive deployment instructions | MqttCommandListener | `EdgeAgent/Commands/MqttCommandListener.cs` | `CommandDispatchTests` | Planned |
+| M2-04 | Download packages | PackageDownloader (presigned URL) | `EdgeAgent/Deployment/PackageDownloader.cs` | `DownloaderTests.Retries_With_Backoff` | Planned |
+| M2-05 | Verify integrity + signature | PackageVerifier (`EdgeAI.Shared/Security`) | `EdgeAgent/Deployment/PackageVerifier.cs` | `VerifierTests.Rejects_Bad_Hash`, `Rejects_Bad_Signature`, `Rejects_Unknown_Key` | Planned |
+| M2-06 | Install and execute | PackageInstaller (symlink swap), runtime load | `EdgeAgent/Deployment/PackageInstaller.cs` | `InstallerTests.Activate_Swaps_Symlink_Keeps_Previous` | Planned |
+| M2-07 | Inference on sensor data | InferencePipeline, `IInferenceRuntime` | `EdgeAgent/Inference/*` | `OnnxRuntimeTests.Scores_Sample`, `HttpRuntimeTests` | Planned |
+| M2-08 | Collect results | WindowAggregator | `EdgeAgent/Inference/WindowAggregator.cs` | `AggregatorTests.Quantiles_And_Counts` | Planned |
+| M2-09 | Record latency | Stopwatch per inference, p50/p95/max | same | same | Planned |
+| M2-10 | Errors and resource consumption | ResourceSampler (/proc), error samples | `EdgeAgent/Telemetry/ResourceSampler.cs` | `ResourceSamplerTests` | Planned |
+| M2-11 | Buffer offline | SqliteBuffer | `EdgeAgent/Telemetry/SqliteBuffer.cs` | `BufferTests.Windows_Persist_While_Offline`, `Survives_Restart`, `Bounded_Size_Compacts` | Planned |
+| M2-12 | Sync after reconnect | TelemetryUploader | `EdgeAgent/Telemetry/TelemetryUploader.cs` | `SyncTests.Reconnect_Uploads_All_Without_Duplicates` | Planned |
+| M2-13 | Native AOT | publish profile | `EdgeAgent/EdgeAI.EdgeAgent.csproj`, `edge-agent.Dockerfile` | CI `publish -r linux-x64 -p:PublishAot=true` | Planned |
+| M2-14 | Two device classes | `GATEWAY_X64`, `GATEWAY_ARM64` | seed data, compose scale | `DeviceClassTests`, demo fleet | Planned |
+
+## DOM-03 Device Fleet Manager
+
+| Req | Requirement | Component | Planned implementation | Planned test | Status |
+|-----|-------------|-----------|------------------------|--------------|--------|
+| M3-01 | Registration | EnrollmentService | `Application/Devices/EnrollmentService.cs` | `RegistrationTests`, `Token_Single_Use`, `Expired_Token_401` | Planned |
+| M3-02 | Authentication | DeviceCertificateAuthHandler | `API/Authentication/DeviceCertificateAuthHandler.cs` | `SecurityTests.Agent_*` | Planned |
+| M3-03 | Inventory | `GET /api/devices` | `DeviceService.Search` | `DeviceApiTests.Pagination_And_Filters` | Planned |
+| M3-04 | Grouping | DeviceGroupService | `Application/Devices/DeviceGroupService.cs` | `DeviceGroupApiTests` | Planned |
+| M3-05 | Classification | `device_classes` | seed + `GET /api/device-classes` | `DeviceClassTests` | Planned |
+| M3-06 | Status monitoring | DevicePresenceService (LWT + timeout) | `BackgroundServices/Health/DevicePresenceService.cs` | `PresenceTests.Lwt_Marks_Offline`, `Timeout_Marks_Offline` | Planned |
+| M3-07 | Configuration | `PUT /api/devices/{id}/configuration` -> ConfigCommand | `DeviceService.PushConfiguration` | `ConfigPushTests` | Planned |
+| M3-08 | Device-model compatibility | CompatibilityValidator | `Domain/Rules/CompatibilityRule.cs` | `CompatibilityTests` | Planned |
+| M3-09 | Certificate management | CertificateService, CA | `Application/Devices/CertificateService.cs`, `Infrastructure/Security/*CertificateAuthority.cs` | `CertificateTests.Issue_Revoke_Renew` | Planned |
+| M3-10 | mTLS | Kestrel/Kong client cert, Mosquitto `require_certificate` | `API/Program.cs`, `infrastructure/docker/mosquitto/` | `SecurityTests.Mtls_*` | Planned |
+| M3-11 | Last-seen | `devices.last_seen_at` updated by presence/telemetry | `DevicePresenceService` | `PresenceTests` | Planned |
+| M3-12 | Health status | derived from telemetry thresholds + deployment state | `Application/Devices/DeviceHealthCalculator.cs` | `DeviceHealthTests` | Planned |
+| M3-13 | Statuses Online/Offline/Maintenance/DeploymentInProgress/Error | `DeviceStatus` enum + transitions | `Domain/Enums/DeviceStatus.cs` | `DeviceStatusTests` | Planned |
+| M3-14 | Filters by group/type/location/status | query filters | `DeviceService.Search` | `DeviceApiTests.Filters` | Planned |
+
+## DOM-04 Rollout Manager
+
+| Req | Requirement | Component | Planned implementation | Planned test | Status |
+|-----|-------------|-----------|------------------------|--------------|--------|
+| M4-01 | Create campaigns | CampaignService | `Application/Deployments/CampaignService.cs` | `CampaignApiTests.Create` | Planned |
+| M4-02 | Select model version | version must be Released | same | `CampaignTests.Rejects_Unreleased_Version` | Planned |
+| M4-03 | Select device groups | `deployment_campaign_groups` | same | `CampaignApiTests.Groups` | Planned |
+| M4-04 | Validate compatibility | CompatibilityValidator, `/validate` | `Application/Deployments/CompatibilityValidator.cs` | `CampaignTests.Rejects_Incompatible_Targets` | Planned |
+| M4-05 | Start staged deployment | `/start`, RolloutPlanner | `Application/Deployments/RolloutPlanner.cs` | `RolloutTests.Start_Snapshots_Targets` | Planned |
+| M4-06 | Deploy to first 10% | canary wave = ceil(10%) min 1 | same | `RolloutTests.Canary_Wave_Is_Ten_Percent` | Planned |
+| M4-07 | Monitor health | CanaryHealthEvaluatorService | `BackgroundServices/Health/CanaryHealthEvaluatorService.cs` | `HealthEvaluatorTests.*` | Planned |
+| M4-08 | Continue to 100% | promotion | `BackgroundServices/Rollout/RolloutOrchestratorService.cs` | `RolloutTests.Promotes_To_Full_After_Health_Pass` | Planned |
+| M4-09 | Stop on failure | Failed state | same | `RolloutTests.Faulty_Version_Fails_Canary` | Planned |
+| M4-10 | Automatic rollback | RollbackService + RollbackCommand | `Application/Deployments/RollbackService.cs` | `RollbackTests.Auto_Rollback_Completes_Within_Two_Minutes` | Planned |
+| M4-11 | Deployment history | `deployment_history`, `/history` | `Application/Deployments/DeploymentHistoryWriter.cs` | `HistoryTests.Every_Transition_Logged` | Planned |
+| M4-12 | Statuses (8) | `CampaignStateMachine` | `Domain/StateMachines/CampaignStateMachine.cs` | `CampaignStateMachineTests.Illegal_Transition_Throws` | Planned |
+| M4-13 | Prevent incompatible deployment | guard on create/start | `CampaignService` | `CampaignTests.Rejects_Incompatible_Targets` | Planned |
+| M4-14 | Audit all actions | AuditActionFilter + IAuditWriter | `API/Filters/AuditActionFilter.cs` | `AuditTests.Deployment_Actions_Audited` | Planned |
+
+## DOM-05 Telemetry and Drift
+
+| Req | Requirement | Component | Planned implementation | Planned test | Status |
+|-----|-------------|-----------|------------------------|--------------|--------|
+| M5-01 | Latency, counts, success/failure | `inference_telemetry` | `Application/Telemetry/TelemetryIngestService.cs` | `IngestionTests.Batch_Idempotent` | Planned |
+| M5-02 | CPU/memory/disk | `device_telemetry` | same | `IngestionTests.Device_Samples` | Planned |
+| M5-03 | Connectivity | presence + telemetry gaps | `DashboardQueryService.Connectivity` | `DashboardQueryTests` | Planned |
+| M5-04 | Model execution errors | `error_samples` jsonb, `/telemetry/errors` | `DashboardQueryService.Errors` | `ErrorAnalysisTests` | Planned |
+| M5-05 | Model version info | `model_version_id` on every row | schema | `IngestionTests` | Planned |
+| M5-06 | Input drift indicators | DriftAnalysisService (PSI, z) | `BackgroundServices/Drift/DriftAnalysisService.cs` | `DriftTests.Psi_Raises_Warning_On_Shift`, `Psi_Zero_For_Same_Distribution` | Planned |
+| M5-07 | Real-time monitoring | SSE streams, Valkey KPI cache | `API/Controllers/TelemetryController.Stream` | `SseTests` | Planned |
+| M5-08 | Device-wise metrics | `/telemetry/devices/{id}` | `DashboardQueryService.Device` | `DashboardQueryTests.Device` | Planned |
+| M5-09 | Model-wise metrics | `/telemetry/models/{id}` | `DashboardQueryService.Model` | `DashboardQueryTests.Model` | Planned |
+| M5-10 | Historical trends | bucketed queries | same | same | Planned |
+| M5-11 | Error analysis | `/telemetry/errors` | same | `ErrorAnalysisTests` | Planned |
+| M5-12 | Health alerts | AlertDispatcherService -> notifications | `BackgroundServices/Notifications/AlertDispatcherService.cs` | `AlertTests` | Planned |
+| M5-13 | All metrics in central console | Angular telemetry screens | `frontend/.../features/telemetry` | Angular unit + e2e | Planned |
+
+## Console (section 4), security (8), performance (9), demo (10), tests (11), docs (12)
+
+| Req | Requirement | Implementation | Test / evidence | Status |
+|-----|-------------|----------------|-----------------|--------|
+| UI-01..17 | 17 screens | `frontend/edge-ai-dashboard/src/app/features/*` | Angular unit tests, demo guide | Planned |
+| UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard` + dashboard feature | `DashboardQueryTests.All_Twelve_Kpis` | Planned |
+| SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Planned |
+| SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthorizationTests.Missing_Permission_403` | Planned |
+| SEC-03 | Secure device auth / mTLS | see M3-02, M3-10 | `SecurityTests.Mtls_*` | Planned |
+| SEC-04 | Signed packages + SHA-256 | see M1-08, M2-05 | `VerifierTests` | Planned |
+| SEC-05 | Secrets outside source | Vault provider, empty appsettings | Trivy secret scan, repo grep in CI | Planned |
+| SEC-06 | Upload validation | `ModelFileValidator` | `ModelFileValidatorTests` | Planned |
+| SEC-07 | Rate limiting | ASP.NET rate limiter / Kong | `RateLimitTests.Login_429` | Planned |
+| SEC-08 | Audit logging | `IAuditWriter` | `AuditTests` | Planned |
+| SEC-09 | Input validation | FluentValidation | validator tests | Planned |
+| SEC-10 | HTTPS | Kestrel/Kong TLS | compose config, `SecurityTests.Http_Redirects` | Planned |
+| SEC-11 | No hardcoded credentials | policy + CI scan | CI | Planned |
+| SEC-12 | No unauthorised model execution | agent refuses unverified/unassigned | `VerifierTests`, `InstallerTests.Refuses_Unassigned_Package` | Planned |
+| PERF-01 | Fleet deployment <= 30 min | measured in demo | test execution report | Planned |
+| PERF-02 | 100% failed-update recovery | `RollbackTests` | test execution report | Planned |
+| PERF-03 | >= 80% transfer reduction | `/telemetry/transfer-savings` | `TransferSavingsTests`, report | Planned |
+| PERF-04 | >= 2 device classes | seed + fleet | demo | Planned |
+| DEMO-01..13 | 13 demo steps | see `08-demo-strategy.md` | integration tests | Planned |
+| TEST-01..11 | 11 test categories | `tests/*` | test execution report | Planned |
+| DOC-01..17 | 17 documents | `documentation/*` | README index | 1 of 17 in progress (architecture) |
