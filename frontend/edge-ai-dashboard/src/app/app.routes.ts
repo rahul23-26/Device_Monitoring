@@ -18,6 +18,7 @@ export const routes: Routes = [
       { path: 'devices', title: 'Device inventory', canActivate: [requires('devices.read')], loadComponent: () => import('./features/devices/device-list').then((m) => m.DeviceList) },
       { path: 'devices/groups', title: 'Device groups', canActivate: [requires('devices.read')], loadComponent: () => import('./features/devices/device-groups').then((m) => m.DeviceGroups) },
       { path: 'devices/enrolment', title: 'Enrolment', canActivate: [requires('devices.read')], loadComponent: () => import('./features/devices/enrolment').then((m) => m.Enrolment) },
+      { path: 'devices/add', title: 'Add device', canActivate: [requires('devices.manage')], loadComponent: () => import('./features/devices/add-device').then((m) => m.AddDevice) },
       { path: 'devices/:id', title: 'Device', canActivate: [requires('devices.read')], loadComponent: () => import('./features/devices/device-detail').then((m) => m.DeviceDetail) },
 
       { path: 'deployments', title: 'Deployment campaigns', canActivate: [requires('deployments.read')], loadComponent: () => import('./features/deployments/campaign-list').then((m) => m.CampaignList) },

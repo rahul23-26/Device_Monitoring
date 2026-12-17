@@ -118,7 +118,7 @@ interface CreateItem {
 const CREATE: CreateItem[] = [
   { label: 'Upload model version', link: '/models/upload', icon: 'upload', permission: 'models.manage', text: 'ONNX or TFLite file, packaged and signed' },
   { label: 'New campaign', link: '/deployments/new', icon: 'rocket', permission: 'deployments.manage', text: 'Roll a released version out in stages' },
-  { label: 'Enrol devices', link: '/devices/enrolment', icon: 'key', permission: 'devices.manage', text: 'Token for the agent on a new device' },
+  { label: 'Add device', link: '/devices/add', icon: 'cpu', permission: 'devices.manage', text: 'Start file for the agent, and the first model' },
   { label: 'New device group', link: '/devices/groups', icon: 'layers', permission: 'devices.manage', text: 'Devices of one site or line' },
   { label: 'New user', link: '/users', icon: 'users', permission: 'users.manage', text: 'Account with one or more roles' },
 ];

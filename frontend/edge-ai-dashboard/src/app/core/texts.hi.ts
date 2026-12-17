@@ -15,8 +15,8 @@ export const HINDI: Record<string, string> = {
   // Menu and top bar
   Console: 'कंसोल', Create: 'बनाएँ', Alerts: 'चेतावनियाँ', Search: 'खोज', 'Search devices, models, campaigns': 'डिवाइस, मॉडल, अभियान खोजें', 'Nothing found': 'कुछ नहीं मिला', Page: 'पृष्ठ', Latest: 'नवीनतम',
   'Mark all as read': 'सभी को पढ़ा हुआ चिह्नित करें', 'No new alerts': 'कोई नई चेतावनी नहीं', 'View all notifications': 'सभी सूचनाएँ देखें', 'Collapse menu': 'मेनू छोटा करें', 'Expand menu': 'मेनू बड़ा करें', 'Light theme': 'हल्की थीम', 'Dark theme': 'गहरी थीम', Language: 'भाषा',
-  'Upload model version': 'मॉडल संस्करण अपलोड करें', 'Enrol devices': 'डिवाइस नामांकित करें', 'New device group': 'नया डिवाइस समूह', 'New user': 'नया उपयोगकर्ता',
-  'ONNX or TFLite file, packaged and signed': 'ONNX या TFLite फ़ाइल, पैकेज और हस्ताक्षरित', 'Roll a released version out in stages': 'जारी संस्करण को चरणों में भेजें', 'Token for the agent on a new device': 'नए डिवाइस पर एजेंट के लिए टोकन', 'Devices of one site or line': 'एक साइट या लाइन के डिवाइस', 'Account with one or more roles': 'एक या अधिक भूमिकाओं वाला खाता',
+  'Upload model version': 'मॉडल संस्करण अपलोड करें', 'Add device': 'डिवाइस जोड़ें', 'New device group': 'नया डिवाइस समूह', 'New user': 'नया उपयोगकर्ता',
+  'ONNX or TFLite file, packaged and signed': 'ONNX या TFLite फ़ाइल, पैकेज और हस्ताक्षरित', 'Roll a released version out in stages': 'जारी संस्करण को चरणों में भेजें', 'Start file for the agent, and the first model': 'एजेंट के लिए स्टार्ट फ़ाइल और पहला मॉडल', 'Devices of one site or line': 'एक साइट या लाइन के डिवाइस', 'Account with one or more roles': 'एक या अधिक भूमिकाओं वाला खाता',
   // Dashboard
   'Upload version': 'संस्करण अपलोड करें', 'Drift alerts': 'ड्रिफ्ट चेतावनियाँ', 'Active rollouts': 'सक्रिय रोलआउट', 'Pending approvals': 'लंबित स्वीकृतियाँ', 'Device health': 'डिवाइस स्वास्थ्य', Inventory: 'सूची', 'All campaigns': 'सभी अभियान', 'Resource use': 'संसाधन उपयोग',
   'device(s) reporting': 'डिवाइस रिपोर्ट कर रहे हैं', 'Recent alerts': 'हाल की चेतावनियाँ', 'All notifications': 'सभी सूचनाएँ', 'Latest campaigns': 'नवीनतम अभियान', 'No alerts. Everything is running as expected.': 'कोई चेतावनी नहीं। सब कुछ अपेक्षा के अनुसार चल रहा है।', devices: 'डिवाइस', campaigns: 'अभियान',
@@ -29,6 +29,8 @@ export const HINDI: Record<string, string> = {
   Automatic: 'स्वचालित', 'By hand': 'हाथ से', 'After the check': 'जाँच के बाद', 'Ask for approval': 'स्वीकृति माँगें', 'Start rollout': 'रोलआउट शुरू करें', 'Keep as draft': 'ड्राफ़्ट रखें', 'Not compatible': 'असंगत', 'In maintenance': 'रखरखाव में', 'Offline now': 'अभी ऑफ़लाइन', 'Change and check again': 'बदलें और फिर जाँचें',
   'Canary share (%)': 'कैनरी हिस्सा (%)', 'Watch the canary for (s)': 'कैनरी को देखें (सेकंड)', 'Highest error rate (%)': 'अधिकतम त्रुटि दर (%)', 'Highest latency, 95th percentile (ms)': 'अधिकतम विलंब, 95वाँ प्रतिशतक (ms)', 'Fewest requests to judge': 'निर्णय के लिए न्यूनतम अनुरोध', 'Start at (optional)': 'शुरुआत का समय (वैकल्पिक)',
   'Roll back automatically when the canary fails': 'कैनरी विफल होने पर स्वतः रोलबैक करें', errors: 'त्रुटियाँ', requests: 'अनुरोध',
+  // Add device
+  'Enter the device and its model, then run the start file on the device. It registers by itself.': 'डिवाइस और उसका मॉडल चुनें, फिर डिवाइस पर स्टार्ट फ़ाइल चलाएँ। वह स्वयं पंजीकृत होता है।', 'Device and model': 'डिवाइस और मॉडल', 'Start on the device': 'डिवाइस पर शुरू करें', 'Model rollout': 'मॉडल रोलआउट',
   // Device page
   Telemetry: 'टेलीमेट्री', Files: 'फ़ाइलें', 'this device': 'यह डिवाइस',
   // Charts, meters and ranges

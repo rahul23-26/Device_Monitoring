@@ -12,7 +12,7 @@ import { LIST_UI } from '../../shared/ui';
   template: `
     <app-page-header heading="Device inventory" text="All registered edge devices, refreshed every 10 seconds.">
       @if (auth.can('devices.manage')) {
-        <a class="btn primary" routerLink="/devices/enrolment">Add devices</a>
+        <a class="btn primary" routerLink="/devices/add">Add device</a>
       }
     </app-page-header>
     <section class="card">
@@ -44,7 +44,7 @@ import { LIST_UI } from '../../shared/ui';
         } @else if (list.filtered()) {
           <app-empty heading="No device matches" text="Change the search or the filters." />
         } @else {
-          <app-empty heading="No devices yet" text="Create an enrolment token and start the agent on the first device." />
+          <app-empty heading="No devices yet" text="Add the first device and start the agent on it." />
         }
       } @else {
         <app-state [loader]="list" />

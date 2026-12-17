@@ -15,6 +15,7 @@ import { Documents } from '../../shared/documents';
 import { RANGES, asCount, asMs, asPercent, finished, latency, problems, since, times, volume } from '../../shared/telemetry';
 import { Badge, Meter, Option, PageHeader, State, Tabs } from '../../shared/ui';
 import { Crumbs } from '../../layout/crumbs.service';
+import { DeployModel } from './deploy-model';
 
 const HARDWARE: Record<string, string> = { cpuCount: 'Processor cores', cpuArch: 'Architecture', architecture: 'Architecture', cpuModel: 'Processor', memoryMb: 'Memory (MB)', memoryTotalMb: 'Memory (MB)', diskMb: 'Disk (MB)', diskTotalMb: 'Disk (MB)', osDescription: 'System' };
 
@@ -22,12 +23,13 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
 
 @Component({
   selector: 'app-device-detail',
-  imports: [PageHeader, State, Badge, Meter, Tabs, LineChart, Dialog, Documents, FormsModule, RouterLink, AsPipe, TranslatePipe],
+  imports: [PageHeader, State, Badge, Meter, Tabs, LineChart, Dialog, Documents, DeployModel, FormsModule, RouterLink, AsPipe, TranslatePipe],
   template: `
     @if (device.data(); as d) {
       <app-page-header [heading]="d.name" [text]="d.deviceCode + ', ' + d.deviceClassName">
         <app-badge [value]="d.status" /><app-badge [value]="d.health" />
         @if (auth.can('devices.manage')) {
+          @if (auth.can('deployments.manage')) {<button type="button" class="btn primary" (click)="deploying.set(true)">Deploy model</button>}
           <button type="button" class="btn" (click)="rename(d)">Edit</button>
           <button type="button" class="btn" (click)="configure(d)">Configure</button>
           <button type="button" class="btn" (click)="maintenance(d)">{{ d.status === 'Maintenance' ? 'End maintenance' : 'Start maintenance' }}</button>
@@ -119,6 +121,7 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
       </div>
     } @else {<div class="card"><app-state [loader]="device" [lines]="8" /></div>}
 
+    @if (deploying() && device.data(); as d) {<app-deploy-model [device]="d" (closed)="deploying.set(false)" />}
     @if (editing(); as e) {
       <app-dialog heading="Edit device" (closed)="editing.set(null)">
         <form (ngSubmit)="saveName()">
@@ -191,6 +194,7 @@ export class DeviceDetail {
       { name: 'Disk', values: points.map((p) => p.diskPercent) },
     ];
   });
+  readonly deploying = signal(false);
   readonly editing = signal<{ name: string; location: string } | null>(null);
   readonly config = signal<AgentConfiguration | null>(null);
   simulation = { ...NO_SIMULATION };

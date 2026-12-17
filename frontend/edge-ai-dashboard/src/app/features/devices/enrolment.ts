@@ -1,17 +1,22 @@
 import { ChangeDetectionStrategy, Component, inject, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { ApiClient } from '../../core/api-client';
 import { DeviceClassDto, DeviceGroupDto, EnrollmentTokenCreatedDto, EnrollmentTokenDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { ListLoader, Loader } from '../../core/loader';
 import { Dialog, Feedback } from '../../shared/dialogs';
 import { LIST_UI } from '../../shared/ui';
+import { platformAddress } from './onboarding';
 
 @Component({
   selector: 'app-enrolment',
-  imports: [LIST_UI, Dialog, FormsModule],
+  imports: [LIST_UI, Dialog, FormsModule, RouterLink],
   template: `
-    <app-page-header heading="Enrolment" text="A device registers once with a one-time token and receives its own certificate." />
+    <app-page-header heading="Enrolment" text="A device registers once with a one-time token and receives its own certificate.">
+      @if (auth.can('devices.manage')) {<a class="btn primary" routerLink="/devices/add">Add device</a>}
+    </app-page-header>
+    <p class="hint">A token alone does not add a device. The device appears in the inventory when its agent registers with the token. For one device, use Add device: it creates the start file and sends the model.</p>
     <div class="split">
       <section class="card">
         <h2>Tokens</h2>
@@ -47,7 +52,7 @@ import { LIST_UI } from '../../shared/ui';
         <div class="body">
           <p>Copy the token now. It is shown only once and can be used only once, until {{ c.expiresAt | as: 'date' }}.</p>
           <pre>{{ c.token }}</pre>
-          <h3 class="gap">On the device</h3>
+          <h3 class="gap">On a Linux device</h3>
           <pre>{{ commands(c) }}</pre>
           <footer class="gap"><button type="button" class="btn" (click)="copy(c.token)">Copy token</button><button type="button" class="btn primary" (click)="created.set(null)">Done</button></footer>
         </div>
@@ -90,7 +95,9 @@ export class Enrolment {
     return [
       'umask 077',
       `printf '%s' '${c.token}' > /etc/edgeai/enrollment.token`,
-      `export EDGEAGENT_Agent__ApiBaseUrl=${location.origin}`,
+      `export EDGEAGENT_Agent__ApiBaseUrl=${platformAddress(location) || 'https://<platform address>:7443'}`,
+      '# Only if the platform uses a certificate of its own:',
+      'export EDGEAGENT_Agent__CaCertificateFile=/etc/edgeai/platform-ca.pem',
       'export EDGEAGENT_Agent__DeviceCode=$(hostname)',
       `export EDGEAGENT_Agent__DeviceClassCode=${c.details.deviceClassCode}`,
       'export EDGEAGENT_Agent__EnrollmentTokenFile=/etc/edgeai/enrollment.token',

@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
-import { ApiClient, Page, errorMessage } from '../../core/api-client';
-import { CampaignDto, DeviceGroupDto, ModelDto, ModelVersionDto, ValidationReportDto } from '../../core/api.models';
+import { catchError, map, of, switchMap } from 'rxjs';
+import { ApiClient, errorMessage } from '../../core/api-client';
+import { CampaignDto, DeviceGroupDto, ModelVersionDto, ValidationReportDto } from '../../core/api.models';
 import { AsPipe, words } from '../../core/format';
 import { Loader } from '../../core/loader';
 import { TranslatePipe } from '../../core/preferences.service';
@@ -12,6 +12,7 @@ import { Icon } from '../../shared/icons';
 import { Badge, Empty, PageHeader, State } from '../../shared/ui';
 import { Stepper } from '../../shared/widgets';
 import { Decisions } from './decisions';
+import { releasedVersions } from './released-versions';
 
 const STEPS = ['Version', 'Devices', 'Rollout plan', 'Check and start'];
 
@@ -159,12 +160,7 @@ export class CampaignForm {
   readonly steps = STEPS;
   readonly presets = PRESETS;
   readonly step = signal(0);
-  readonly versions = new Loader(() =>
-    this.api.get<Page<ModelDto>>('models', { status: 'Active', pageSize: 200, sort: 'name:asc' }).pipe(
-      switchMap((page) => (page.items.length ? forkJoin(page.items.map((m) => this.api.get<ModelVersionDto[]>(`models/${m.id}/versions`))) : of([]))),
-      map((lists) => lists.flat().filter((v) => v.status === 'Released')),
-    ),
-  ).load();
+  readonly versions = new Loader(() => releasedVersions(this.api)).load();
   readonly groups = new Loader(() => this.api.get<DeviceGroupDto[]>('device-groups')).load();
   readonly versionId = linkedSignal(() => this.version() ?? this.versions.data()?.[0]?.id ?? '');
   readonly chosen = computed(() => this.versions.data()?.find((v) => v.id === this.versionId()) ?? null);
