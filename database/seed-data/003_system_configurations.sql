@@ -1,0 +1,35 @@
+-- Seed: non-secret system configuration. Secrets are never stored here (is_secret_reference rows hold Vault paths only).
+INSERT INTO system_configurations (key, value, value_type, description, is_secret_reference) VALUES
+  ('presence.offline_after_seconds',      '90',   'Integer', 'A device is marked Offline when neither MQTT presence nor telemetry was seen for this long.', false),
+  ('presence.heartbeat_interval_seconds', '30',   'Integer', 'Agent heartbeat/presence publish interval.', false),
+  ('telemetry.window_seconds',            '10',   'Integer', 'Default aggregation window the agent uses for inference telemetry.', false),
+  ('telemetry.retention_days',            '30',   'Integer', 'Inference/device telemetry older than this is deleted by the retention worker.', false),
+  ('telemetry.max_batch_size',            '500',  'Integer', 'Maximum windows accepted in one telemetry upload.', false),
+  ('campaign.default_canary_percent',     '10',   'Integer', 'Default canary share for new campaigns.', false),
+  ('campaign.default_health_window_seconds','60', 'Integer', 'Default canary observation window.', false),
+  ('campaign.default_max_error_rate',     '0.05', 'Decimal', 'Default maximum inference error rate during canary (0..1).', false),
+  ('campaign.default_max_p95_latency_ms', '500',  'Integer', 'Default maximum p95 inference latency during canary.', false),
+  ('campaign.default_min_inference_samples','20', 'Integer', 'Minimum inferences on the new version before canary can pass.', false),
+  ('campaign.health_evaluation_interval_seconds','10','Integer','How often the health evaluator inspects canary campaigns.', false),
+  ('campaign.max_concurrent_notifications','50',  'Integer', 'Upper bound of deploy commands in flight per orchestrator tick.', false),
+  ('rollback.sla_seconds',                '120',  'Integer', 'Acceptance target: auto rollback must complete within this many seconds of detection.', false),
+  ('drift.psi_warning',                   '0.10', 'Decimal', 'PSI at or above this level raises a Warning.', false),
+  ('drift.psi_critical',                  '0.25', 'Decimal', 'PSI at or above this level raises a Critical alert.', false),
+  ('drift.evaluation_interval_seconds',   '60',   'Integer', 'How often drift metrics are recomputed.', false),
+  ('upload.max_model_size_mb',            '512',  'Integer', 'Maximum model file size accepted by the upload endpoint.', false),
+  ('upload.allowed_extensions',           '["onnx","tflite"]', 'Json', 'Accepted model file extensions.', false),
+  ('package.download_url_ttl_seconds',    '300',  'Integer', 'Lifetime of presigned package download URLs handed to agents.', false),
+  ('certificates.device_ttl_days',        '90',   'Integer', 'Validity of issued device client certificates.', false),
+  ('certificates.renew_before_days',      '14',   'Integer', 'Agents renew their certificate when fewer than this many days remain.', false),
+  ('auth.access_token_minutes',           '15',   'Integer', 'User access token lifetime.', false),
+  ('auth.refresh_token_hours',            '8',    'Integer', 'User refresh token lifetime.', false),
+  ('auth.lockout_threshold',              '5',    'Integer', 'Failed logins before temporary lockout.', false),
+  ('auth.lockout_minutes',                '15',   'Integer', 'Lockout duration.', false),
+  ('signing.active_key_id',               'edgeai-signing-v1', 'String', 'Identifier of the active package signing key (the key itself lives in Vault Transit).', false),
+  ('signing.private_key_ref',             'secret/edgeai/signing/edgeai-signing-v1', 'String', 'Vault path of the signing key (dev profile). Value is a reference, never the key.', true),
+  ('ca.issuer_ref',                       'pki/edgeai-devices', 'String', 'Vault PKI mount used to issue device certificates.', true)
+ON CONFLICT (key) DO UPDATE SET
+  value_type = EXCLUDED.value_type,
+  description = EXCLUDED.description,
+  is_secret_reference = EXCLUDED.is_secret_reference;
+-- Note: existing values are intentionally NOT overwritten on re-run so operator changes survive reseeding.

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EdgeAI.Domain/EdgeAI.Domain.csproj" />
+    <Project Path="src/EdgeAI.Infrastructure/EdgeAI.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EdgeAI.Domain.Tests/EdgeAI.Domain.Tests.csproj" />
+    <Project Path="tests/EdgeAI.Infrastructure.Tests/EdgeAI.Infrastructure.Tests.csproj" />
+  </Folder>
+</Solution>

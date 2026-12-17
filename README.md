@@ -6,8 +6,13 @@ automatic rollback, offline buffering and a central Angular console.
 
 ## Status
 
-Phase 1 (requirement analysis and architecture design) delivered - **awaiting approval before
-implementation**. See `documentation/architecture/`.
+| Phase | State |
+|-------|-------|
+| 1 Architecture | Approved 2026-12-17 |
+| 2 Database design and migrations | Delivered (`documentation/sdlc/phases/phase-02-database.md`) |
+| 3+ | In progress |
+
+Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).
 
 ## Branches
 
@@ -28,7 +33,7 @@ The architecture documents and the OpenAPI contract are kept identical on both d
 | 3 | Functional requirements | `documentation/architecture/07-traceability-matrix.md` | Draft |
 | 4 | Non-functional requirements | `documentation/architecture/01-problem-understanding.md` section 4 | Draft |
 | 5 | Software architecture | `documentation/architecture/02-solution-architecture.md` | Draft |
-| 6 | Database ER diagram | `documentation/database/er-diagram.md` | Draft |
+| 6 | Database ER diagram | `documentation/database/er-diagram.md`, column level: `documentation/database/schema.md` | Done (Phase 2) |
 | 7 | API documentation | `documentation/api/api-catalog.md` | Draft (catalog) |
 | 8 | Module-wise technical documentation | `documentation/modules/` | Pending |
 | 9 | Deployment guide | `documentation/deployment/` | Pending |
@@ -38,7 +43,7 @@ The architecture documents and the OpenAPI contract are kept identical on both d
 | 13 | Test execution report | `documentation/testing/test-execution-report.md` | Pending |
 | 14 | User manual | `documentation/user-manual/` | Pending |
 | 15 | Demo execution guide | `documentation/architecture/08-demo-strategy.md` (strategy); guide pending | Draft |
-| 16 | SDLC documentation | `documentation/architecture/05-timeline-and-phases.md`; `documentation/sdlc/` pending | Draft |
+| 16 | SDLC documentation | `documentation/architecture/05-timeline-and-phases.md`, phase reports in `documentation/sdlc/phases/` | In progress |
 | 17 | Known limitations and future enhancements | `documentation/limitations.md` | Pending |
 
 Also: decisions and assumptions (`00-decisions-and-assumptions.md`), project structure (`03-`),

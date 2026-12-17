@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>EdgeAI.Domain</RootNamespace>
+    <Description>Entities, enums, state machines and domain rules. No dependencies.</Description>
+  </PropertyGroup>
+</Project>
