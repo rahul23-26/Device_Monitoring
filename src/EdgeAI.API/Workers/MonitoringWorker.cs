@@ -5,7 +5,7 @@ using EdgeAI.Shared.Constants;
 namespace EdgeAI.API.Workers;
 
 /// <summary>Runs device health grading, drift analysis and telemetry retention, each on its own interval.</summary>
-public sealed class MonitoringWorker(IServiceScopeFactory scopes, IConfiguration configuration, TimeProvider clock, ILogger<MonitoringWorker> logger) : BackgroundService
+public sealed class MonitoringWorker(IServiceScopeFactory scopes, IConfiguration configuration, TimeProvider clock, JobMonitor jobs, ILogger<MonitoringWorker> logger) : BackgroundService
 {
     private static readonly TimeSpan HealthInterval = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan RetentionInterval = TimeSpan.FromHours(1);
@@ -17,6 +17,9 @@ public sealed class MonitoringWorker(IServiceScopeFactory scopes, IConfiguration
             return;
         }
 
+        jobs.Register("device-health", "Grades the health of every device", HealthInterval);
+        jobs.Register("drift", "Compares sensor data with the training data", TimeSpan.FromSeconds(60));
+        jobs.Register("retention", "Deletes telemetry past its retention period", RetentionInterval);
         var nextDrift = clock.GetUtcNow();
         var nextRetention = nextDrift;
         using var timer = new PeriodicTimer(HealthInterval, clock);
@@ -24,16 +27,16 @@ public sealed class MonitoringWorker(IServiceScopeFactory scopes, IConfiguration
         {
             do
             {
-                await RunAsync("Device health evaluation", s => s.EvaluateDeviceHealthAsync(stoppingToken), stoppingToken);
+                await RunAsync("device-health", s => s.EvaluateDeviceHealthAsync(stoppingToken), stoppingToken);
                 if (clock.GetUtcNow() >= nextDrift)
                 {
-                    await RunAsync("Drift evaluation", s => s.EvaluateDriftAsync(stoppingToken), stoppingToken);
+                    await RunAsync("drift", s => s.EvaluateDriftAsync(stoppingToken), stoppingToken);
                     nextDrift = clock.GetUtcNow().AddSeconds(await DriftIntervalAsync(stoppingToken));
                 }
 
                 if (clock.GetUtcNow() >= nextRetention)
                 {
-                    await RunAsync("Telemetry retention", s => s.ApplyRetentionAsync(stoppingToken), stoppingToken);
+                    await RunAsync("retention", s => s.ApplyRetentionAsync(stoppingToken), stoppingToken);
                     nextRetention = clock.GetUtcNow() + RetentionInterval;
                 }
             }
@@ -51,7 +54,7 @@ public sealed class MonitoringWorker(IServiceScopeFactory scopes, IConfiguration
         try
         {
             using var scope = scopes.CreateScope();
-            await work(scope.ServiceProvider.GetRequiredService<IMonitoringService>());
+            await jobs.RunAsync(name, async () => await work(scope.ServiceProvider.GetRequiredService<IMonitoringService>()) is var count and > 0 ? $"{count} change(s)" : null);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

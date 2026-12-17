@@ -64,11 +64,31 @@ public sealed class NotificationService(IEdgeAiDbContext db, ICurrentActor actor
     public async Task PublishAsync(NotificationDraft draft, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(draft);
-        db.Notifications.Add(new Notification
+        var now = clock.GetUtcNow();
+        var notification = new Notification
         {
             Type = draft.Type, Severity = draft.Severity, Title = draft.Title, Message = draft.Message,
-            EntityType = draft.EntityType, EntityId = draft.EntityId, UserId = draft.UserId, CreatedAt = clock.GetUtcNow(),
-        });
+            EntityType = draft.EntityType, EntityId = draft.EntityId, UserId = draft.UserId, CreatedAt = now,
+            OrganisationId = draft.EntityType switch
+            {
+                "Device" => await db.Devices.Where(d => d.Id == draft.EntityId).Select(d => d.OrganisationId).SingleOrDefaultAsync(ct),
+                "DeploymentCampaign" => await db.DeploymentCampaigns.Where(c => c.Id == draft.EntityId).Select(c => c.OrganisationId).SingleOrDefaultAsync(ct),
+                _ => null,
+            },
+        };
+        db.Notifications.Add(notification);
+
+        // Same transaction as the notification: a message is queued exactly when the notification exists.
+        var connectors = await db.WebhookConnectors.Where(c => c.IsEnabled && (c.Events.Contains(draft.Type) || c.Events.Contains("*"))).Select(c => c.Id).ToListAsync(ct);
+        foreach (var connectorId in connectors)
+        {
+            db.WebhookDeliveries.Add(new WebhookDelivery
+            {
+                ConnectorId = connectorId, EventType = draft.Type, NextAttemptAt = now, CreatedAt = now,
+                Payload = JsonDefaults.Serialize(new { notification.Id, draft.Type, draft.Severity, draft.Title, draft.Message, draft.EntityType, draft.EntityId, OccurredAt = now }),
+            });
+        }
+
         await db.SaveChangesAsync(ct);
     }
 }

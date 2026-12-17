@@ -43,7 +43,12 @@ public static class InfrastructureServiceCollectionExtensions
             EdgeAiDbContextOptions.Configure(o, connectionString);
         });
         // One context per scope, rented from the pool and returned when the scope ends.
-        services.AddScoped(sp => sp.GetRequiredService<IDbContextFactory<EdgeAiDbContext>>().CreateDbContext());
+        services.AddScoped(sp =>
+        {
+            var context = sp.GetRequiredService<IDbContextFactory<EdgeAiDbContext>>().CreateDbContext();
+            context.OrganisationId = sp.GetService<ICurrentActor>()?.OrganisationId;
+            return context;
+        });
         services.AddScoped<IEdgeAiDbContext>(sp => sp.GetRequiredService<EdgeAiDbContext>());
 
         services.AddSingleton(TimeProvider.System);
@@ -66,6 +71,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ITelemetryStore, TelemetryStore>();
         services.AddScoped<ITelemetryQueryService, TelemetryQueryService>();
         services.AddScoped<IDriftQueryService, DriftQueryService>();
+        services.AddSingleton<Application.Evaluations.IModelRunner, Inference.OnnxModelRunner>();
+        services.AddSingleton<Application.Connectors.IWebhookSender, WebhookSender>();
 
         // ---- Object storage: FileSystem (dev/tests) or MinIO; chosen at first use so configuration sources added later apply.
         services.AddOptions<StorageOptions>().BindConfiguration(StorageOptions.SectionName);

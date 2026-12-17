@@ -60,6 +60,14 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100, int? m
         });
     }
 
+    /// <summary>Most tests act as one person; those about approval switch it on themselves.</summary>
+    protected override Microsoft.Extensions.Hosting.IHost CreateHost(Microsoft.Extensions.Hosting.IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+        db.ScalarAsync<int>("update system_configurations set value = 'false' where key = 'approval.deployments_required' returning 1").GetAwaiter().GetResult();
+        return host;
+    }
+
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);

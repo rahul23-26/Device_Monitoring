@@ -4,6 +4,7 @@ using EdgeAI.Application.Audit;
 using EdgeAI.Application.Common;
 using EdgeAI.Domain.Entities;
 using EdgeAI.Domain.Enums;
+using EdgeAI.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -159,13 +160,18 @@ public sealed class AuthService(
     {
         var userId = actor.RequiredUserId;
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, ct) ?? throw new UnauthorizedException("User no longer exists.");
-        var (roles, permissions) = await LoadGrantsAsync(user.Id, ct);
+        var (roles, permissions) = await LoadGrantsAsync(user, ct);
         return ToDto(user, roles, permissions);
     }
 
     private async Task<AuthResponse> IssueAsync(User user, DateTimeOffset now, CancellationToken ct, RefreshToken? replaced = null)
     {
-        var (roles, permissions) = await LoadGrantsAsync(user.Id, ct);
+        if (user.OrganisationId is { } organisation && !await db.Organisations.AnyAsync(o => o.Id == organisation && o.IsActive, ct))
+        {
+            throw new UnauthorizedException("Your organisation is suspended.");
+        }
+
+        var (roles, permissions) = await LoadGrantsAsync(user, ct);
         var access = tokens.CreateAccessToken(user, roles, permissions);
         var refreshValue = tokens.CreateRefreshToken();
         var refresh = new RefreshToken
@@ -186,17 +192,23 @@ public sealed class AuthService(
         return new AuthResponse(access.Token, access.ExpiresAt, refreshValue, refresh.ExpiresAt, ToDto(user, roles, permissions));
     }
 
-    private async Task<(IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions)> LoadGrantsAsync(Guid userId, CancellationToken ct)
+    private async Task<(IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions)> LoadGrantsAsync(User user, CancellationToken ct)
     {
+        var userId = user.Id;
         var roles = await db.UserRoles.Where(ur => ur.UserId == userId).Select(ur => ur.Role.Name).OrderBy(n => n).ToListAsync(ct);
         var permissions = await db.UserRoles.Where(ur => ur.UserId == userId)
             .SelectMany(ur => ur.Role.RolePermissions.Select(rp => rp.Permission.Code))
             .Distinct().OrderBy(c => c).ToListAsync(ct);
+        if (user.OrganisationId is not null)
+        {
+            permissions.RemoveAll(PermissionCodes.PlatformOnly.Contains);
+        }
+
         return (roles, permissions);
     }
 
     private static CurrentUserDto ToDto(User user, IReadOnlyList<string> roles, IReadOnlyList<string> permissions) =>
-        new(user.Id, user.Username, user.Email, user.FullName, roles, permissions);
+        new(user.Id, user.Username, user.Email, user.FullName, roles, permissions, user.OrganisationId);
 
     /// <summary>A valid-looking Argon2id hash used only to equalise timing for unknown users.</summary>
     private static readonly string DummyHash = "$argon2id$v=19$m=65536,t=3,p=1$" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)) + "$" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));

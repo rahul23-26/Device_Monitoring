@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace EdgeAI.Infrastructure.Persistence;
 
@@ -17,6 +18,8 @@ public static class EdgeAiDbContextOptions
                 npgsql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorCodesToAdd: null);
                 npgsql.MigrationsAssembly(typeof(EdgeAiDbContext).Assembly.FullName);
             })
+            // Child rows without a filter of their own are only read through their filtered parent.
+            .ConfigureWarnings(w => w.Ignore(CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning))
             .UseSnakeCaseNamingConvention();
     }
 }

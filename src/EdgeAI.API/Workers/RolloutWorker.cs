@@ -8,7 +8,7 @@ namespace EdgeAI.API.Workers;
 /// Time-based half of the rollout: starts due scheduled campaigns and re-evaluates active ones every
 /// campaign.health_evaluation_interval_seconds. Progress reports trigger the reactive half directly.
 /// </summary>
-public sealed class RolloutWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<RolloutWorker> logger) : BackgroundService
+public sealed class RolloutWorker(IServiceScopeFactory scopes, IConfiguration configuration, JobMonitor jobs, ILogger<RolloutWorker> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -24,7 +24,8 @@ public sealed class RolloutWorker(IServiceScopeFactory scopes, IConfiguration co
             {
                 using var scope = scopes.CreateScope();
                 interval = await scope.ServiceProvider.GetRequiredService<ISystemConfigReader>().GetIntAsync(SystemConfigKeys.CampaignHealthEvaluationIntervalSeconds, 10, stoppingToken);
-                await scope.ServiceProvider.GetRequiredService<IRolloutOrchestrator>().TickAsync(stoppingToken);
+                jobs.Register("rollouts", "Starts scheduled rollouts and checks running ones", TimeSpan.FromSeconds(interval));
+                await jobs.RunAsync("rollouts", async () => await scope.ServiceProvider.GetRequiredService<IRolloutOrchestrator>().TickAsync(stoppingToken) is var count and > 0 ? $"{count} rollout(s) checked" : null);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

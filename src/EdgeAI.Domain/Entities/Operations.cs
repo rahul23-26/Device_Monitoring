@@ -7,6 +7,8 @@ public class Notification : Entity
 {
     /// <summary>Null = broadcast to all users.</summary>
     public Guid? UserId { get; set; }
+    /// <summary>Organisation of the device or campaign concerned; null = platform-wide.</summary>
+    public Guid? OrganisationId { get; set; }
     public required string Type { get; set; }
     public NotificationSeverity Severity { get; set; }
     public required string Title { get; set; }

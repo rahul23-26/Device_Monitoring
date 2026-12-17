@@ -47,6 +47,7 @@ public sealed class EnrollmentTokenService(IEdgeAiDbContext db, IAuditWriter aud
             TokenHash = Hash(token),
             DeviceClassId = deviceClass.Id,
             DeviceGroupId = group?.Id,
+            OrganisationId = group?.OrganisationId ?? actor.OrganisationId,
             Description = request.Description,
             ExpiresAt = now.AddHours(request.TtlHours),
             CreatedBy = actor.RequiredUserId,

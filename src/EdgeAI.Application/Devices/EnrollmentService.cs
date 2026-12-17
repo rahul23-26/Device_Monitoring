@@ -82,6 +82,7 @@ public sealed class EnrollmentService(
                 DeviceCode = request.DeviceCode,
                 Name = request.Name,
                 DeviceClassId = token.DeviceClassId,
+                OrganisationId = token.OrganisationId,
                 Status = DeviceStatus.Offline,
                 Health = DeviceHealth.Unknown,
                 Configuration = DeviceMapping.SerializeConfiguration(AgentConfiguration.Default),

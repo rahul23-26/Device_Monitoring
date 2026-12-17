@@ -267,6 +267,12 @@ public sealed class ModelService(IEdgeAiDbContext db, IObjectStorage storage, IS
             throw new BusinessRuleException("The current package has no verified signature.");
         }
 
+        if (await config.GetBoolAsync(SystemConfigKeys.EvaluationRequiredForRelease, false, ct)
+            && !await db.ModelEvaluations.Where(e => e.ModelVersionId == versionId).OrderByDescending(e => e.CreatedAt).Select(e => e.Passed).FirstOrDefaultAsync(ct))
+        {
+            throw new BusinessRuleException("evaluation_required", "The version needs a passed evaluation before it can be released.");
+        }
+
         var now = clock.GetUtcNow();
         version.Status = ModelVersionStatus.Released;
         version.ReleasedAt = now;

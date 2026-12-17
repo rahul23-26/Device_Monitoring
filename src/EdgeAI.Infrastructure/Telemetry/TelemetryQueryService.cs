@@ -27,6 +27,7 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
     private const string Filter = """
         FROM inference_telemetry t
         WHERE t.window_start >= {0} AND t.window_start < {1} AND ({2} IS NULL OR t.model_version_id = ANY ({2})) AND ({3} IS NULL OR t.device_id = {3})
+          AND ({4} IS NULL OR t.device_id IN (SELECT id FROM devices WHERE organisation_id = {4}))
         """;
 
     public async Task<DashboardDto> DashboardAsync(TimeSpan range, CancellationToken ct)
@@ -42,6 +43,7 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
         var models = await db.Models.CountAsync(ct);
         var versions = await db.ModelVersions.CountAsync(v => v.Status == ModelVersionStatus.Released, ct);
         var campaigns = await db.DeploymentCampaigns.GroupBy(c => c.Status).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var organisation = Organisation();
         var resources = await db.Database.SqlQuery<ResourceTotals>($"""
             SELECT coalesce(avg(s.cpu_percent), 0)::float8 AS cpu,
                    coalesce(avg(100.0 * s.memory_used_mb / nullif(s.memory_total_mb, 0)), 0)::float8 AS memory,
@@ -49,9 +51,9 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
                    count(*)::int AS devices
             FROM devices d
             CROSS JOIN LATERAL (SELECT * FROM device_telemetry t WHERE t.device_id = d.id ORDER BY t.collected_at DESC LIMIT 1) s
-            WHERE d.last_seen_at > {seenSince}
+            WHERE d.last_seen_at > {seenSince} AND ({organisation} IS NULL OR d.organisation_id = {organisation})
             """).ToListAsync(ct);
-        var drift = await LatestDrift(db).CountAsync(m => m.DriftLevel != DriftLevel.None, ct);
+        var drift = await VisibleDrift(db).CountAsync(m => m.DriftLevel != DriftLevel.None, ct);
         var summary = (await TotalsAsync(from, to, null, null, ct)).ToSummary();
         var trend = await SeriesAsync(from, to, bucket, null, null, ct);
 
@@ -129,11 +131,12 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
         ArgumentNullException.ThrowIfNull(query);
         var (from, to, _) = query.Resolve(clock.GetUtcNow());
         var totals = await TotalsAsync(from, to, null, null, ct);
+        var organisation = Organisation();
         var codes = await db.Database.SqlQuery<ErrorRow>($"""
             SELECT e ->> 'code' AS code, sum((e ->> 'count')::bigint)::bigint AS occurrences, max(e ->> 'message') AS sample,
                    count(DISTINCT t.device_id)::int AS devices, max(t.window_end) AS last_seen
             FROM inference_telemetry t CROSS JOIN LATERAL jsonb_array_elements(t.error_samples) e
-            WHERE t.window_start >= {from} AND t.window_start < {to}
+            WHERE t.window_start >= {from} AND t.window_start < {to} AND ({organisation} IS NULL OR t.device_id IN (SELECT id FROM devices WHERE organisation_id = {organisation}))
             GROUP BY 1 ORDER BY 2 DESC LIMIT {TopRows}
             """).ToListAsync(ct);
         var devices = (await GroupedAsync(GroupBy.Device, from, to, null, null, ct)).Where(g => g.Failures > 0).OrderByDescending(g => g.Failures).Take(TopRows).ToList();
@@ -166,6 +169,9 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
             ORDER BY model_version_id, device_id, feature_name, id DESC
             """).AsNoTracking();
 
+    /// <summary>Fleet rows for everyone; device rows only for devices the user may see.</summary>
+    internal static IQueryable<Domain.Entities.ModelDriftMetric> VisibleDrift(EdgeAiDbContext db) => LatestDrift(db).Where(m => m.DeviceId == null || db.Devices.Any(d => d.Id == m.DeviceId));
+
     private async Task<Dictionary<Guid, (string Code, string Name)>> DeviceNamesAsync(IReadOnlyList<GroupRow> rows, CancellationToken ct)
     {
         var ids = rows.Select(r => r.Id).ToList();
@@ -189,7 +195,7 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
 
     private async Task<IReadOnlyList<InferencePointDto>> SeriesAsync(DateTimeOffset from, DateTimeOffset to, int bucketSeconds, Guid[]? versionIds, Guid? deviceId, CancellationToken ct)
     {
-        const string bucket = "date_bin(make_interval(secs => {4}), t.window_start, {0})";
+        const string bucket = "date_bin(make_interval(secs => {5}), t.window_start, {0})";
         var sql = $"SELECT {bucket} AS bucket_start, {Aggregates} {Filter} GROUP BY 1 ORDER BY 1";
         var rows = await db.Database.SqlQueryRaw<SeriesRow>(sql, [.. Parameters(from, to, versionIds, deviceId), bucketSeconds]).ToListAsync(ct);
         return rows.Select(r =>
@@ -199,13 +205,16 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
         }).ToList();
     }
 
-    private static object[] Parameters(DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId) =>
+    private object[] Parameters(DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId) =>
     [
         new NpgsqlParameter("from", NpgsqlDbType.TimestampTz) { Value = from },
         new NpgsqlParameter("to", NpgsqlDbType.TimestampTz) { Value = to },
         new NpgsqlParameter("versions", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = versionIds ?? (object)DBNull.Value },
         new NpgsqlParameter("device", NpgsqlDbType.Uuid) { Value = deviceId ?? (object)DBNull.Value },
+        Organisation(),
     ];
+
+    private NpgsqlParameter Organisation() => new("organisation", NpgsqlDbType.Uuid) { Value = db.OrganisationId ?? (object)DBNull.Value };
 
     private enum GroupBy
     {
@@ -255,7 +264,7 @@ public sealed class DriftQueryService(EdgeAiDbContext db, TimeProvider clock) : 
         await Project(TelemetryQueryService.LatestDrift(db).Where(m => m.DeviceId == null).OrderByDescending(m => m.Psi)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<DriftMetricDto>> AlertsAsync(CancellationToken ct) =>
-        await Project(TelemetryQueryService.LatestDrift(db).Where(m => m.DriftLevel != DriftLevel.None).OrderByDescending(m => m.Psi)).ToListAsync(ct);
+        await Project(TelemetryQueryService.VisibleDrift(db).Where(m => m.DriftLevel != DriftLevel.None).OrderByDescending(m => m.Psi)).ToListAsync(ct);
 
     public async Task<IReadOnlyList<DriftMetricDto>> ModelAsync(Guid modelId, DriftQuery query, CancellationToken ct)
     {
@@ -263,6 +272,11 @@ public sealed class DriftQueryService(EdgeAiDbContext db, TimeProvider clock) : 
         if (!await db.Models.AnyAsync(m => m.Id == modelId, ct))
         {
             throw new NotFoundException("Model", modelId);
+        }
+
+        if (query.DeviceId is { } deviceId && !await db.Devices.AnyAsync(d => d.Id == deviceId, ct))
+        {
+            throw new NotFoundException("Device", deviceId);
         }
 
         var now = clock.GetUtcNow();

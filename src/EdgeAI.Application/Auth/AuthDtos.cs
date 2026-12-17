@@ -6,7 +6,7 @@ public sealed record LoginRequest(string Username, string Password);
 public sealed record RefreshRequest(string RefreshToken);
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
-public sealed record CurrentUserDto(Guid Id, string Username, string Email, string FullName, IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions);
+public sealed record CurrentUserDto(Guid Id, string Username, string Email, string FullName, IReadOnlyList<string> Roles, IReadOnlyList<string> Permissions, Guid? OrganisationId = null);
 
 public sealed record AuthResponse(string AccessToken, DateTimeOffset ExpiresAt, string RefreshToken, DateTimeOffset RefreshExpiresAt, CurrentUserDto User);
 

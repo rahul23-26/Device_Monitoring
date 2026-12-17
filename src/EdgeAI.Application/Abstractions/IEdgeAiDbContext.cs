@@ -39,6 +39,13 @@ public interface IEdgeAiDbContext
     DbSet<Notification> Notifications { get; }
     DbSet<AuditLog> AuditLogs { get; }
     DbSet<SystemConfiguration> SystemConfigurations { get; }
+    DbSet<Organisation> Organisations { get; }
+    DbSet<ApprovalRequest> ApprovalRequests { get; }
+    DbSet<AnomalyReview> AnomalyReviews { get; }
+    DbSet<ModelEvaluation> ModelEvaluations { get; }
+    DbSet<WebhookConnector> WebhookConnectors { get; }
+    DbSet<WebhookDelivery> WebhookDeliveries { get; }
+    DbSet<Document> Documents { get; }
 
     DatabaseFacade Database { get; }
     /// <summary>Detaches every tracked entity so the next query reads current rows (after a concurrency conflict or before a re-evaluation).</summary>

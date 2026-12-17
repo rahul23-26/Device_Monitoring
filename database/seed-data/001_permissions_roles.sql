@@ -17,14 +17,17 @@ INSERT INTO permissions (id, code, description) VALUES
   ('a0000000-0000-7000-8000-00000000000b', 'deployments.rollback','Trigger manual rollback'),
   ('a0000000-0000-7000-8000-00000000000c', 'telemetry.read',      'View telemetry, dashboards, drift and alerts'),
   ('a0000000-0000-7000-8000-00000000000d', 'audit.read',          'View audit logs'),
-  ('a0000000-0000-7000-8000-00000000000e', 'system.manage',       'Change system configuration, signing keys and CA settings')
+  ('a0000000-0000-7000-8000-00000000000e', 'system.manage',       'Change system configuration, signing keys and CA settings'),
+  ('a0000000-0000-7000-8000-00000000000f', 'deployments.approve', 'Approve or reject a rollout that someone else prepared'),
+  ('a0000000-0000-7000-8000-000000000010', 'reviews.manage',      'Judge anomalies reported by the models')
 ON CONFLICT (code) DO UPDATE SET description = EXCLUDED.description;
 
 INSERT INTO roles (id, name, description, is_system) VALUES
   ('b0000000-0000-7000-8000-000000000001', 'Administrator', 'Full access to every module', true),
   ('b0000000-0000-7000-8000-000000000002', 'MLEngineer',    'Manages and signs models; reads devices, deployments and telemetry', true),
   ('b0000000-0000-7000-8000-000000000003', 'FleetOperator', 'Manages devices and deployment campaigns; reads models and telemetry', true),
-  ('b0000000-0000-7000-8000-000000000004', 'Viewer',        'Read-only access', true)
+  ('b0000000-0000-7000-8000-000000000004', 'Viewer',        'Read-only access', true),
+  ('b0000000-0000-7000-8000-000000000005', 'ReleaseApprover', 'Approves or rejects rollouts; reads everything needed to decide', true)
 ON CONFLICT (name) DO UPDATE SET description = EXCLUDED.description, is_system = EXCLUDED.is_system;
 
 -- Administrator: everything
@@ -35,13 +38,19 @@ ON CONFLICT DO NOTHING;
 -- MLEngineer
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT 'b0000000-0000-7000-8000-000000000002', p.id FROM permissions p
-WHERE p.code IN ('models.read','models.manage','models.sign','devices.read','deployments.read','telemetry.read')
+WHERE p.code IN ('models.read','models.manage','models.sign','devices.read','deployments.read','telemetry.read','reviews.manage')
 ON CONFLICT DO NOTHING;
 
 -- FleetOperator
 INSERT INTO role_permissions (role_id, permission_id)
 SELECT 'b0000000-0000-7000-8000-000000000003', p.id FROM permissions p
-WHERE p.code IN ('models.read','devices.read','devices.manage','deployments.read','deployments.manage','deployments.rollback','telemetry.read')
+WHERE p.code IN ('models.read','devices.read','devices.manage','deployments.read','deployments.manage','deployments.rollback','telemetry.read','reviews.manage')
+ON CONFLICT DO NOTHING;
+
+-- ReleaseApprover: decides, never prepares
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT 'b0000000-0000-7000-8000-000000000005', p.id FROM permissions p
+WHERE p.code IN ('models.read','devices.read','deployments.read','deployments.approve','deployments.rollback','telemetry.read','audit.read')
 ON CONFLICT DO NOTHING;
 
 -- Viewer: every *.read

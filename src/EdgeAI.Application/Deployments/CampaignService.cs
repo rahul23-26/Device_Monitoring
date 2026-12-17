@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using EdgeAI.Application.Abstractions;
+using EdgeAI.Application.Approvals;
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Common;
 using EdgeAI.Application.SystemConfig;
@@ -38,7 +39,7 @@ public interface IRollbackQueryService
     Task<RollbackDetailDto> GetAsync(Guid id, CancellationToken ct);
 }
 
-public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator orchestrator, ISystemConfigReader config, ICurrentActor actor, IAuditWriter audit, TimeProvider clock) : ICampaignService
+public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator orchestrator, IApprovalGate approvals, ISystemConfigReader config, ICurrentActor actor, IAuditWriter audit, TimeProvider clock) : ICampaignService
 {
     private static readonly IReadOnlyDictionary<string, Expression<Func<DeploymentCampaign, object>>> Sortable = new Dictionary<string, Expression<Func<DeploymentCampaign, object>>>(StringComparer.OrdinalIgnoreCase)
     {
@@ -72,6 +73,7 @@ public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator or
             AutoRollback = request.AutoRollback,
             OfflineGraceMinutes = request.OfflineGraceMinutes ?? 30,
             ScheduledAt = request.ScheduledAt,
+            OrganisationId = actor.OrganisationId ?? CommonOrganisation(groups),
             CreatedBy = actor.RequiredUserId,
             CreatedAt = now,
             UpdatedAt = now,
@@ -172,6 +174,8 @@ public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator or
         }
 
         campaign.UpdatedAt = now;
+        campaign.OrganisationId = actor.OrganisationId ?? CommonOrganisation(groups);
+        await approvals.InvalidateAsync(id, "The rollout was changed after the request.", ct);
         var wanted = groups.Select(g => g.Id).ToHashSet();
         foreach (var existing in campaign.Groups.Where(g => !wanted.Contains(g.DeviceGroupId)).ToList())
         {
@@ -229,6 +233,7 @@ public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator or
         campaign.Status = CampaignStatus.Cancelled;
         campaign.CompletedAt = now;
         campaign.UpdatedAt = now;
+        await approvals.InvalidateAsync(id, "The rollout was cancelled.", ct);
         db.DeploymentHistory.Add(new DeploymentHistoryEntry { CampaignId = id, EventType = DeploymentEvents.CampaignCancelled, FromStatus = from.ToString(), ToStatus = campaign.Status.ToString(), ActorType = actor.ActorType, ActorId = actor.UserId, OccurredAt = now });
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry("deployment.cancel", "DeploymentCampaign", id, AuditOutcome.Success, null), ct);
@@ -282,6 +287,8 @@ public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator or
     }
 
     // ------------------------------------------------------------------ helpers
+
+    private static Guid? CommonOrganisation(IReadOnlyList<DeviceGroup> groups) => groups.Select(g => g.OrganisationId).Distinct().ToList() is [var only] ? only : null;
 
     private async Task<ModelVersion> LoadReleasedVersionAsync(Guid versionId, CancellationToken ct)
     {
@@ -376,7 +383,9 @@ public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator or
             c.Groups.Select(g => new CampaignGroupDto(g.DeviceGroupId, g.DeviceGroup?.Name ?? string.Empty)).OrderBy(g => g.Name).ToList(),
             c.Targets.Count, waves, latest,
             c.Rollbacks.OrderByDescending(r => r.StartedAt).Select(r => (Guid?)r.Id).FirstOrDefault(),
-            c.CreatedBy, c.CreatedAt, c.UpdatedAt);
+            c.CreatedBy, c.CreatedAt, c.UpdatedAt,
+            await approvals.IsRequiredAsync(ct),
+            await ApprovalService.Project(db.ApprovalRequests.AsNoTracking().Where(a => a.EntityId == c.Id && a.EntityType == ApprovalActions.CampaignEntity).OrderByDescending(a => a.RequestedAt).Take(1)).SingleOrDefaultAsync(ct));
     }
 
     internal static TargetDto ToDto(DeploymentTarget t) =>

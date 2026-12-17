@@ -27,6 +27,8 @@ public class DeploymentCampaign : Entity
     public DateTimeOffset? CanaryPassedAt { get; set; }
     public DateTimeOffset? CompletedAt { get; set; }
     public string? FailureReason { get; set; }
+    /// <summary>Null = not assigned to an organisation; visible to platform users only.</summary>
+    public Guid? OrganisationId { get; set; }
     public Guid CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

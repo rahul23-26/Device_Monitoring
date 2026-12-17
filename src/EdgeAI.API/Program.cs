@@ -182,6 +182,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
 builder.Services.AddHostedService<PresenceMonitor>();
 builder.Services.AddHostedService<RolloutWorker>();
 builder.Services.AddHostedService<MonitoringWorker>();
+builder.Services.AddHostedService<PlatformWorker>();
 
 // ---- Metrics for Prometheus: HTTP, runtime and fleet/inference figures
 builder.Services.AddOpenTelemetry().WithMetrics(m => m

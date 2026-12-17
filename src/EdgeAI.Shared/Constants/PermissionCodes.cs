@@ -14,6 +14,8 @@ public static class PermissionCodes
     public const string DeploymentsRead = "deployments.read";
     public const string DeploymentsManage = "deployments.manage";
     public const string DeploymentsRollback = "deployments.rollback";
+    public const string DeploymentsApprove = "deployments.approve";
+    public const string ReviewsManage = "reviews.manage";
     public const string TelemetryRead = "telemetry.read";
     public const string AuditRead = "audit.read";
     public const string SystemManage = "system.manage";
@@ -21,8 +23,11 @@ public static class PermissionCodes
     public static readonly IReadOnlyList<string> All =
     [
         UsersRead, UsersManage, RolesManage, ModelsRead, ModelsManage, ModelsSign, DevicesRead, DevicesManage,
-        DeploymentsRead, DeploymentsManage, DeploymentsRollback, TelemetryRead, AuditRead, SystemManage,
+        DeploymentsRead, DeploymentsManage, DeploymentsRollback, DeploymentsApprove, ReviewsManage, TelemetryRead, AuditRead, SystemManage,
     ];
+
+    /// <summary>Permissions that act on the whole platform; they have no effect for users of an organisation.</summary>
+    public static readonly IReadOnlyList<string> PlatformOnly = [RolesManage, SystemManage];
 }
 
 public static class RoleNames
@@ -30,6 +35,7 @@ public static class RoleNames
     public const string Administrator = "Administrator";
     public const string MLEngineer = "MLEngineer";
     public const string FleetOperator = "FleetOperator";
+    public const string ReleaseApprover = "ReleaseApprover";
     public const string Viewer = "Viewer";
 }
 
@@ -54,6 +60,8 @@ public static class ClaimNames
     /// <summary>Device id claim on device principals.</summary>
     public const string DeviceId = "device_id";
     public const string DeviceCode = "device_code";
+    /// <summary>Organisation id on tokens of users that belong to one.</summary>
+    public const string Organisation = "org";
 }
 
 public static class SystemConfigKeys
@@ -87,4 +95,24 @@ public static class SystemConfigKeys
     public const string AuthLockoutThreshold = "auth.lockout_threshold";
     public const string AuthLockoutMinutes = "auth.lockout_minutes";
     public const string SigningActiveKeyId = "signing.active_key_id";
+    public const string ApprovalDeploymentsRequired = "approval.deployments_required";
+    /// <summary>Keys with this prefix are feature flags; the console reads them after sign-in.</summary>
+    public const string FeaturePrefix = "feature.";
+    public const string FeatureAnomalyReview = "feature.anomaly_review";
+    public const string FeatureModelEvaluation = "feature.model_evaluation";
+    public const string FeatureWebhooks = "feature.webhooks";
+    public const string FeatureReports = "feature.reports";
+    public const string FeatureDocuments = "feature.documents";
+    public const string ReviewMinAnomalyRate = "review.min_anomaly_rate";
+    public const string ReviewMinAnomalies = "review.min_anomalies";
+    public const string ReviewPauseMinutes = "review.pause_minutes";
+    public const string EvaluationRequiredForRelease = "evaluation.required_for_release";
+    public const string EvaluationMinAuc = "evaluation.min_auc";
+    public const string EvaluationMaxFalseAlarmRate = "evaluation.max_false_alarm_rate";
+    public const string EvaluationMaxP95LatencyMs = "evaluation.max_p95_latency_ms";
+    public const string CostCurrency = "cost.currency";
+    public const string CostCloudPer1000Inferences = "cost.cloud_per_1000_inferences";
+    public const string CostTransferPerGb = "cost.transfer_per_gb";
+    public const string CostEdgeDevicePerMonth = "cost.edge_device_per_month";
+    public const string UploadMaxDocumentSizeMb = "upload.max_document_size_mb";
 }

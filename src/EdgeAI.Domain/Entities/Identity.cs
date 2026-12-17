@@ -12,11 +12,14 @@ public class User : Entity
     public int FailedLoginCount { get; set; }
     public DateTimeOffset? LockedUntil { get; set; }
     public DateTimeOffset? LastLoginAt { get; set; }
+    /// <summary>Null = platform user, sees every organisation.</summary>
+    public Guid? OrganisationId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
     public ICollection<UserRole> UserRoles { get; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; } = [];
+    public Organisation? Organisation { get; set; }
 }
 
 public class Role : Entity

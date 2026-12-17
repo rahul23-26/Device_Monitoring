@@ -27,7 +27,7 @@ public class SchemaIntegrityTests(TestDatabase db)
         await MigrateAndSeedAsync();
         await using var ctx = db.CreateContext();
         Assert.Empty(await ctx.Database.GetPendingMigrationsAsync());
-        Assert.Equal(28, await db.ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name <> '__ef_migrations_history'"));
+        Assert.Equal(35, await db.ScalarAsync<long>("SELECT count(*) FROM information_schema.tables WHERE table_schema='public' AND table_name <> '__ef_migrations_history'"));
     }
 
     [DatabaseFact]
@@ -50,9 +50,9 @@ public class SchemaIntegrityTests(TestDatabase db)
         await MigrateAndSeedAsync();
         await MigrateAndSeedAsync();
 
-        Assert.Equal(14L, await db.ScalarAsync<long>("SELECT count(*) FROM permissions"));
-        Assert.Equal(4L, await db.ScalarAsync<long>("SELECT count(*) FROM roles WHERE is_system"));
-        Assert.Equal(14L, await db.ScalarAsync<long>("SELECT count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE r.name = 'Administrator'"));
+        Assert.Equal(16L, await db.ScalarAsync<long>("SELECT count(*) FROM permissions"));
+        Assert.Equal(5L, await db.ScalarAsync<long>("SELECT count(*) FROM roles WHERE is_system"));
+        Assert.Equal(16L, await db.ScalarAsync<long>("SELECT count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE r.name = 'Administrator'"));
         Assert.Equal(0L, await db.ScalarAsync<long>("SELECT count(*) FROM role_permissions rp JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id WHERE r.name = 'Viewer' AND p.code NOT LIKE '%.read'"));
         Assert.Equal(2L, await db.ScalarAsync<long>("SELECT count(*) FROM device_classes"));
     }

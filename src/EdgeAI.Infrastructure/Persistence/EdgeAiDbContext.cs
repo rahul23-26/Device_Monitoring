@@ -47,12 +47,28 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<SystemConfiguration> SystemConfigurations => Set<SystemConfiguration>();
 
+    // Common modules
+    public DbSet<Organisation> Organisations => Set<Organisation>();
+    public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
+    public DbSet<AnomalyReview> AnomalyReviews => Set<AnomalyReview>();
+    public DbSet<ModelEvaluation> ModelEvaluations => Set<ModelEvaluation>();
+    public DbSet<WebhookConnector> WebhookConnectors => Set<WebhookConnector>();
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+    public DbSet<Document> Documents => Set<Document>();
+
+    /// <summary>
+    /// Organisation of the signed-in user; null for platform users, devices and workers, who see everything.
+    /// Contexts are pooled, so this is set each time one is handed out (see AddInfrastructure).
+    /// </summary>
+    public Guid? OrganisationId { get; set; }
+
     public void ClearTracking() => ChangeTracker.Clear();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(EdgeAiDbContext).Assembly);
+        ApplyOrganisationFilters(modelBuilder);
 
         // A column default must never replace a value the application set. EF treats the CLR default (0, false) as
         // "not set" and would store MaxErrorRate = 0 as 0.05; every such property is initialised in code instead.
@@ -62,5 +78,47 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
         {
             property.ValueGenerated = ValueGenerated.Never;
         }
+    }
+
+    /// <summary>Tenant isolation in one place: a query cannot forget it. Telemetry is reached through its device, which is filtered.</summary>
+    private void ApplyOrganisationFilters(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<User>(b =>
+        {
+            b.HasOne(x => x.Organisation).WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+        });
+        modelBuilder.Entity<Device>(b =>
+        {
+            b.HasOne<Organisation>().WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+        });
+        modelBuilder.Entity<DeviceGroup>(b =>
+        {
+            b.HasOne<Organisation>().WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+        });
+        modelBuilder.Entity<DeviceEnrollmentToken>(b =>
+        {
+            b.HasOne<Organisation>().WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+        });
+        modelBuilder.Entity<DeploymentCampaign>(b =>
+        {
+            b.HasOne<Organisation>().WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+        });
+        modelBuilder.Entity<Notification>(b =>
+        {
+            b.HasOne<Organisation>().WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Cascade);
+            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == null || x.OrganisationId == OrganisationId);
+        });
+        modelBuilder.Entity<AuditLog>().HasQueryFilter(x => OrganisationId == null || (x.User != null && x.User.OrganisationId == OrganisationId) || (x.Device != null && x.Device.OrganisationId == OrganisationId));
+        modelBuilder.Entity<Organisation>().HasQueryFilter(x => OrganisationId == null || x.Id == OrganisationId);
+        modelBuilder.Entity<ApprovalRequest>().HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceCertificate>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<AnomalyReview>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeploymentTarget>().HasQueryFilter(x => OrganisationId == null || x.Campaign.OrganisationId == OrganisationId);
+        modelBuilder.Entity<RollbackRecord>().HasQueryFilter(x => OrganisationId == null || x.Campaign.OrganisationId == OrganisationId);
     }
 }

@@ -8,6 +8,8 @@ public interface ICurrentActor
     ActorType ActorType { get; }
     Guid? UserId { get; }
     Guid? DeviceId { get; }
+    /// <summary>Organisation of the signed-in user; null for platform users, devices and workers.</summary>
+    Guid? OrganisationId { get; }
     string? Name { get; }
     string? IpAddress { get; }
     string? UserAgent { get; }
@@ -25,6 +27,7 @@ public sealed class SystemActor : ICurrentActor
     public ActorType ActorType => ActorType.System;
     public Guid? UserId => null;
     public Guid? DeviceId => null;
+    public Guid? OrganisationId => null;
     public string? Name => "system";
     public string? IpAddress => null;
     public string? UserAgent => null;

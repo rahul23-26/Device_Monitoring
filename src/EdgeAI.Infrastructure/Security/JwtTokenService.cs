@@ -44,6 +44,11 @@ public sealed class JwtTokenService(IOptions<AuthOptions> options, TimeProvider 
             new(ClaimNames.TokenType, ClaimNames.UserTokenType),
             new(JwtRegisteredClaimNames.Jti, Guid.CreateVersion7().ToString()),
         };
+        if (user.OrganisationId is { } organisation)
+        {
+            claims.Add(new Claim(ClaimNames.Organisation, organisation.ToString()));
+        }
+
         claims.AddRange(roles.Select(r => new Claim(ClaimNames.Role, r)));
         claims.AddRange(permissions.Select(p => new Claim(ClaimNames.Permission, p)));
 

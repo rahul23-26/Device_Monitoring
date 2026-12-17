@@ -51,9 +51,17 @@ public sealed class UserService(IEdgeAiDbContext db, IPasswordHasher hasher, IAu
     public async Task<CreatedUserDto> CreateAsync(CreateUserRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
-        if (await db.Users.AnyAsync(u => u.Username == request.Username || u.Email == request.Email, ct))
+        // Across all organisations: names and addresses are unique on the platform.
+        if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Username == request.Username || u.Email == request.Email, ct))
         {
             throw new ConflictException("A user with the same username or email already exists.");
+        }
+
+        // A user of an organisation can only create colleagues.
+        var organisationId = actor.OrganisationId ?? request.OrganisationId;
+        if (organisationId is { } wanted && !await db.Organisations.AnyAsync(o => o.Id == wanted, ct))
+        {
+            throw new NotFoundException("Organisation", wanted);
         }
 
         var roles = await ResolveRolesAsync(request.Roles, ct);
@@ -65,6 +73,7 @@ public sealed class UserService(IEdgeAiDbContext db, IPasswordHasher hasher, IAu
             Email = request.Email,
             FullName = request.FullName,
             PasswordHash = hasher.Hash(password),
+            OrganisationId = organisationId,
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -83,7 +92,7 @@ public sealed class UserService(IEdgeAiDbContext db, IPasswordHasher hasher, IAu
     {
         ArgumentNullException.ThrowIfNull(request);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == id, ct) ?? throw new NotFoundException("User", id);
-        if (await db.Users.AnyAsync(u => u.Id != id && u.Email == request.Email, ct))
+        if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Id != id && u.Email == request.Email, ct))
         {
             throw new ConflictException("Another user already uses this email.");
         }
@@ -175,5 +184,6 @@ public sealed class UserService(IEdgeAiDbContext db, IPasswordHasher hasher, IAu
     }
 
     private static readonly System.Linq.Expressions.Expression<Func<User, UserDto>> Projection = u =>
-        new UserDto(u.Id, u.Username, u.Email, u.FullName, u.IsActive, u.LockedUntil, u.LastLoginAt, u.CreatedAt, u.UserRoles.Select(ur => ur.Role.Name).OrderBy(n => n).ToList());
+        new UserDto(u.Id, u.Username, u.Email, u.FullName, u.IsActive, u.LockedUntil, u.LastLoginAt, u.CreatedAt, u.UserRoles.Select(ur => ur.Role.Name).OrderBy(n => n).ToList(),
+            u.OrganisationId, u.Organisation == null ? null : u.Organisation.Name);
 }

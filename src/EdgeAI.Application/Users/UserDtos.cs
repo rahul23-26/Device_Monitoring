@@ -4,9 +4,9 @@ using FluentValidation;
 
 namespace EdgeAI.Application.Users;
 
-public sealed record UserDto(Guid Id, string Username, string Email, string FullName, bool IsActive, DateTimeOffset? LockedUntil, DateTimeOffset? LastLoginAt, DateTimeOffset CreatedAt, IReadOnlyList<string> Roles);
+public sealed record UserDto(Guid Id, string Username, string Email, string FullName, bool IsActive, DateTimeOffset? LockedUntil, DateTimeOffset? LastLoginAt, DateTimeOffset CreatedAt, IReadOnlyList<string> Roles, Guid? OrganisationId = null, string? OrganisationName = null);
 public sealed record CreatedUserDto(UserDto User, string TemporaryPassword);
-public sealed record CreateUserRequest(string Username, string Email, string FullName, IReadOnlyList<string> Roles, string? Password);
+public sealed record CreateUserRequest(string Username, string Email, string FullName, IReadOnlyList<string> Roles, string? Password, Guid? OrganisationId = null);
 public sealed record UpdateUserRequest(string Email, string FullName, bool IsActive);
 public sealed record SetRolesRequest(IReadOnlyList<string> Roles);
 public sealed record ResetPasswordResponse(string TemporaryPassword);

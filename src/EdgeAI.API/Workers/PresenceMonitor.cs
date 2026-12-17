@@ -1,4 +1,5 @@
 using EdgeAI.Application.Devices;
+using EdgeAI.Application.SystemConfig;
 
 namespace EdgeAI.API.Workers;
 
@@ -7,7 +8,7 @@ namespace EdgeAI.API.Workers;
 /// MQTT last-will messages flip devices Offline immediately once the broker bridge is wired; this sweep is the
 /// safety net for lost wills and HTTP-only agents.
 /// </summary>
-public sealed class PresenceMonitor(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<PresenceMonitor> logger) : BackgroundService
+public sealed class PresenceMonitor(IServiceScopeFactory scopes, IConfiguration configuration, JobMonitor jobs, ILogger<PresenceMonitor> logger) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromSeconds(15);
 
@@ -18,6 +19,7 @@ public sealed class PresenceMonitor(IServiceScopeFactory scopes, IConfiguration 
             return;
         }
 
+        jobs.Register("presence", "Marks silent devices offline", Interval);
         using var timer = new PeriodicTimer(Interval);
         try
         {
@@ -26,7 +28,7 @@ public sealed class PresenceMonitor(IServiceScopeFactory scopes, IConfiguration 
                 try
                 {
                     using var scope = scopes.CreateScope();
-                    await scope.ServiceProvider.GetRequiredService<IPresenceService>().SweepOfflineAsync(stoppingToken);
+                    await jobs.RunAsync("presence", async () => await scope.ServiceProvider.GetRequiredService<IPresenceService>().SweepOfflineAsync(stoppingToken) is var count and > 0 ? $"{count} went offline" : null);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

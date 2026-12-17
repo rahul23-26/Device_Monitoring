@@ -99,7 +99,7 @@ public sealed class TelemetryController(ITelemetryIngestService ingest, ITelemet
             "7d" => TimeSpan.FromDays(7),
             _ => throw new FluentValidation.ValidationException([new FluentValidation.Results.ValidationFailure("range", "Use 1h, 24h or 7d.")]),
         };
-        return (await cache.GetOrCreateAsync("dashboard:" + range, entry =>
+        return (await cache.GetOrCreateAsync($"dashboard:{HttpContext.RequestServices.GetRequiredService<ICurrentActor>().OrganisationId}:{range}", entry =>
         {
             entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(3);
             return service.DashboardAsync(span, ct);

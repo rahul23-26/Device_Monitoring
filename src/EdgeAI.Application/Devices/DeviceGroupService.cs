@@ -33,7 +33,7 @@ public sealed class DeviceClassService(IEdgeAiDbContext db) : IDeviceClassServic
     }
 }
 
-public sealed class DeviceGroupService(IEdgeAiDbContext db, IAuditWriter audit, TimeProvider clock) : IDeviceGroupService
+public sealed class DeviceGroupService(IEdgeAiDbContext db, ICurrentActor actor, IAuditWriter audit, TimeProvider clock) : IDeviceGroupService
 {
     public async Task<IReadOnlyList<DeviceGroupDto>> ListAsync(CancellationToken ct)
     {
@@ -61,7 +61,7 @@ public sealed class DeviceGroupService(IEdgeAiDbContext db, IAuditWriter audit, 
         }
 
         var now = clock.GetUtcNow();
-        var group = new DeviceGroup { Name = name, Description = request.Description, CreatedAt = now, UpdatedAt = now };
+        var group = new DeviceGroup { Name = name, Description = request.Description, OrganisationId = actor.OrganisationId, CreatedAt = now, UpdatedAt = now };
         db.DeviceGroups.Add(group);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry("device.group.create", "DeviceGroup", group.Id, AuditOutcome.Success, new { group.Name }), ct);

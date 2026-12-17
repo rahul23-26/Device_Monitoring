@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EdgeAI.Application.Approvals;
 using EdgeAI.Application.Common;
 using EdgeAI.Domain.Enums;
 using EdgeAI.Domain.Rules;
@@ -151,7 +152,9 @@ public sealed record CampaignDto(
     Guid? LatestRollbackId,
     Guid CreatedBy,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    bool ApprovalRequired,
+    ApprovalDto? Approval);
 
 public sealed record TargetDto(
     Guid Id,

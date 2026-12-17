@@ -17,6 +17,8 @@ public sealed class CurrentActor(IHttpContextAccessor accessor) : ICurrentActor
 
     public Guid? DeviceId => Guid.TryParse(Http?.User.FindFirst(DeviceIdClaim)?.Value, out var id) ? id : null;
 
+    public Guid? OrganisationId => UserId is not null && Guid.TryParse(Http?.User.FindFirst(ClaimNames.Organisation)?.Value, out var id) ? id : null;
+
     public string? Name => Http?.User.FindFirst(ClaimNames.Username)?.Value ?? Http?.User.Identity?.Name;
 
     public string? IpAddress => Http?.Connection.RemoteIpAddress?.ToString();

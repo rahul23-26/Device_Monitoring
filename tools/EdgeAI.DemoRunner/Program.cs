@@ -27,7 +27,7 @@ var ct = stop.Token;
 try
 {
     await api.LoginAsync(ct);
-    var demo = new DemoSteps(api, fleet, options, results);
+    using var demo = new DemoSteps(api, fleet, options, results);
     await demo.RunAsync(ct);
     if (options.Keep)
     {
@@ -86,11 +86,13 @@ namespace EdgeAI.DemoRunner
     }
 
     /// <summary>The story told to the jury: package and sign, 10% then 100%, faulty version, disconnect, latency and drift.</summary>
-    internal sealed class DemoSteps(PlatformClient api, AgentFleet fleet, DemoOptions options, List<(string, string, string, bool)> results)
+    internal sealed class DemoSteps(PlatformClient api, AgentFleet fleet, DemoOptions options, List<(string, string, string, bool)> results) : IDisposable
     {
+        private const string ApproverName = "demo-approver";
         private const string ModelName = "vibration-anomaly-ae";
         private const string GroupName = "demo-plant";
         private static readonly TimeSpan DeployLimit = TimeSpan.FromMinutes(30);
+        private PlatformClient? _approver;
 
         public async Task RunAsync(CancellationToken ct)
         {
@@ -207,6 +209,11 @@ namespace EdgeAI.DemoRunner
         {
             var created = await api.PostAsync("/api/deployments", new { name, modelVersionId = versionId, deviceGroupIds = new[] { groupId }, canaryPercent = 10, healthWindowSeconds = 30, minInferenceSamples = 50 }, ct);
             var id = (string)created["id"]!;
+            if ((bool?)created["approvalRequired"] == true)
+            {
+                await ApproveAsync(id, ct);
+            }
+
             var started = DateTimeOffset.UtcNow;
             await api.PostAsync($"/api/deployments/{id}/start", null, ct);
             var campaign = created;
@@ -231,6 +238,26 @@ namespace EdgeAI.DemoRunner
             var targets = (await api.GetAsync($"/api/deployments/{id}/targets?pageSize=200", ct))["items"]!.AsArray();
             return (campaign, DateTimeOffset.UtcNow - started, targets.Count(t => (string?)t!["wave"] == "Canary"));
         }
+
+        /// <summary>A second person signs in and approves: the platform refuses an approval by the person who prepared the rollout.</summary>
+        private async Task ApproveAsync(string campaignId, CancellationToken ct)
+        {
+            if (_approver is null)
+            {
+                var existing = (await api.GetAsync($"/api/users?search={ApproverName}", ct))["items"]!.AsArray().FirstOrDefault(u => (string?)u!["username"] == ApproverName);
+                var password = existing is null
+                    ? (string)(await api.PostAsync("/api/users", new { username = ApproverName, email = "demo.approver@edgeai.local", fullName = "Demo Release Approver", roles = new[] { "ReleaseApprover" } }, ct))["temporaryPassword"]!
+                    : (string)(await api.PostAsync($"/api/users/{existing["id"]}/reset-password", null, ct))["temporaryPassword"]!;
+                _approver = new PlatformClient(options with { User = ApproverName, Password = password });
+                await _approver.LoginAsync(ct);
+            }
+
+            var request = await api.PostAsync($"/api/approvals/deployments/{campaignId}", new { comment = "Demonstration" }, ct);
+            await _approver.PostAsync($"/api/approvals/{request["id"]}/approve", new { comment = "Approved for the demonstration" }, ct);
+            Console.WriteLine($"  approved by {ApproverName}");
+        }
+
+        public void Dispose() => _approver?.Dispose();
 
         private async Task DisconnectAsync(string groupId, CancellationToken ct)
         {

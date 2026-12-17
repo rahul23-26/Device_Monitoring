@@ -1,4 +1,5 @@
 using EdgeAI.Application.Abstractions;
+using EdgeAI.Application.Approvals;
 using EdgeAI.Application.Audit;
 using EdgeAI.Application.Common;
 using EdgeAI.Application.Devices;
@@ -42,6 +43,9 @@ public static class DeploymentEvents
 {
     public const string CampaignCreated = "campaign.created";
     public const string CampaignUpdated = "campaign.updated";
+    public const string ApprovalRequested = "campaign.approval_requested";
+    public const string ApprovalGranted = "campaign.approved";
+    public const string ApprovalRejected = "campaign.approval_rejected";
     public const string CampaignStarted = "campaign.started";
     public const string CanaryStarted = "campaign.canary_started";
     public const string CampaignPromoted = "campaign.promoted";
@@ -67,6 +71,7 @@ public sealed class RolloutOrchestrator(
     ICampaignEventBus events,
     INotificationPublisher notifications,
     ISystemConfigReader config,
+    IApprovalGate approvals,
     IOptions<AgentEndpointOptions> endpoints,
     ICurrentActor actor,
     IAuditWriter audit,
@@ -112,6 +117,7 @@ public sealed class RolloutOrchestrator(
     {
         var campaign = await LoadAsync(campaignId, ct);
         CampaignStateMachine.EnsureTransition(campaign.Status, CampaignStatus.InProgress);
+        await approvals.EnsureApprovedAsync(campaignId, ct);
         var now = clock.GetUtcNow();
 
         var version = campaign.ModelVersion;
@@ -315,8 +321,11 @@ public sealed class RolloutOrchestrator(
     {
         var now = clock.GetUtcNow();
         var touched = 0;
+        // A scheduled campaign whose time has come but whose approval is missing waits; it starts once approved.
+        var approvalRequired = await approvals.IsRequiredAsync(ct);
         var due = await db.DeploymentCampaigns.AsNoTracking()
             .Where(c => c.Status == CampaignStatus.Scheduled && c.ScheduledAt != null && c.ScheduledAt <= now)
+            .Where(c => !approvalRequired || db.ApprovalRequests.Any(a => a.EntityId == c.Id && a.Status == ApprovalStatus.Approved))
             .Select(c => c.Id).ToListAsync(ct);
         foreach (var id in due)
         {

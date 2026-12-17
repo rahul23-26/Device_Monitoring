@@ -26,6 +26,8 @@ public class Device : Entity
     public required string Name { get; set; }
     public Guid DeviceClassId { get; set; }
     public string? Location { get; set; }
+    /// <summary>Null = not assigned to an organisation; visible to platform users only.</summary>
+    public Guid? OrganisationId { get; set; }
     public DeviceStatus Status { get; set; } = DeviceStatus.Offline;
     public DeviceHealth Health { get; set; } = DeviceHealth.Unknown;
     public DateTimeOffset? LastSeenAt { get; set; }
@@ -49,6 +51,8 @@ public class Device : Entity
 public class DeviceGroup : Entity
 {
     public required string Name { get; set; }
+    /// <summary>Null = not assigned to an organisation; visible to platform users only.</summary>
+    public Guid? OrganisationId { get; set; }
     public string? Description { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
@@ -88,6 +92,8 @@ public class DeviceEnrollmentToken : Entity
     public required string TokenHash { get; set; }
     public Guid DeviceClassId { get; set; }
     public Guid? DeviceGroupId { get; set; }
+    /// <summary>Organisation the new device will belong to.</summary>
+    public Guid? OrganisationId { get; set; }
     public string? Description { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? UsedAt { get; set; }

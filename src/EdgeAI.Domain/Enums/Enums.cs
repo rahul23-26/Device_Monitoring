@@ -143,3 +143,27 @@ public enum ConfigValueType
     Boolean,
     Json,
 }
+
+public enum ApprovalStatus
+{
+    Pending,
+    Approved,
+    Rejected,
+    /// <summary>Taken back, or overtaken by a change of the entity it covered.</summary>
+    Withdrawn,
+}
+
+public enum ReviewStatus
+{
+    Open,
+    /// <summary>The equipment really had a problem.</summary>
+    Confirmed,
+    FalseAlarm,
+}
+
+public enum DeliveryStatus
+{
+    Pending,
+    Delivered,
+    Failed,
+}

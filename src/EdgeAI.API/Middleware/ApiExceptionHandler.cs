@@ -4,6 +4,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace EdgeAI.API.Middleware;
 
@@ -22,6 +23,7 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problemDetails, I
             ConflictException c => (StatusCodes.Status409Conflict, "Conflict.", c.Message, null),
             InvalidStateTransitionException s => (StatusCodes.Status409Conflict, "Invalid state transition.", s.Message, null),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, "Concurrent modification.", "The record was modified by someone else; reload and retry.", null),
+            DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } } => (StatusCodes.Status409Conflict, "Conflict.", "A record with the same name or code already exists.", null),
             BusinessRuleException b => (StatusCodes.Status422UnprocessableEntity, "Business rule violated.", b.Message, null),
             OperationCanceledException when httpContext.RequestAborted.IsCancellationRequested => (499, "Client closed request.", (string?)null, (Dictionary<string, string[]>?)null),
             _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.", $"Reference: {httpContext.TraceIdentifier}", null),
@@ -42,6 +44,10 @@ public sealed class ApiExceptionHandler(IProblemDetailsService problemDetails, I
             : new ValidationProblemDetails(errors) { Status = status, Title = title };
         problem.Instance = httpContext.Request.Path;
         problem.Extensions["traceId"] = httpContext.TraceIdentifier;
+        if (exception is BusinessRuleException { Code: { } code })
+        {
+            problem.Extensions["code"] = code;
+        }
 
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = exception });
     }
