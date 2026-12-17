@@ -74,10 +74,7 @@ for %f in (database\seed-data\0*.sql) do psql "%EDGEAI_DB_CONNECTION%" -v ON_ERR
 | Suite | Result |
 |-------|--------|
 | EdgeAI.Domain.Tests | 64 passed |
-| EdgeAI.Infrastructure.Tests | 3 passed, 9 skipped (no `EDGEAI_TEST_DB`, no Docker on this PC) |
-
-The 9 database tests are therefore **not yet verified**. They will run in CI (postgres:18 service) and locally
-once a connection string is provided.
+| EdgeAI.Infrastructure.Tests | 3 passed, 9 skipped at first (no `EDGEAI_TEST_DB`, no Docker); all 12 passed later the same day against a private PostgreSQL 17.5 cluster (see Phase 3 report) |
 
 ## Completed / pending
 

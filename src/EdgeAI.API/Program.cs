@@ -1,0 +1,160 @@
+
+using System.Threading.RateLimiting;
+using EdgeAI.API.Authentication;
+using EdgeAI.API.Controllers;
+using EdgeAI.API.Filters;
+using EdgeAI.API.Middleware;
+using EdgeAI.Application;
+using EdgeAI.Application.Abstractions;
+using EdgeAI.Application.Auth;
+using EdgeAI.Infrastructure;
+using EdgeAI.Infrastructure.Bootstrap;
+using EdgeAI.Infrastructure.Persistence;
+using EdgeAI.Infrastructure.Secrets;
+using EdgeAI.Infrastructure.Security;
+using EdgeAI.Shared.Constants;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Scalar.AspNetCore;
+using Serilog;
+using Serilog.Formatting.Compact;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// ---- Configuration: appsettings (no secrets) < environment < Vault KV (when configured)
+builder.Configuration.AddEnvironmentVariables("EDGEAI_");
+builder.Configuration.AddVaultKvIfConfigured();
+
+// ---- Logging: structured JSON in production, readable console in development
+builder.Host.UseSerilog((context, services, logger) =>
+{
+    logger.ReadFrom.Configuration(context.Configuration)
+        .Enrich.FromLogContext()
+        .Enrich.WithMachineName()
+        .Enrich.WithProperty("Application", "EdgeAI.API");
+    if (context.HostingEnvironment.IsDevelopment())
+    {
+        logger.WriteTo.Console();
+    }
+    else
+    {
+        logger.WriteTo.Console(new CompactJsonFormatter());
+    }
+});
+
+// ---- Layers
+builder.Services.AddInfrastructure();
+builder.Services.AddApplication();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentActor, CurrentActor>();
+
+// ---- Authentication (user JWT; device mTLS scheme is added in Phase 6). Options resolve lazily so Vault/test configuration applies.
+builder.Services.AddAuthentication(AuthSchemes.UserJwt).AddJwtBearer(AuthSchemes.UserJwt);
+builder.Services.AddOptions<JwtBearerOptions>(AuthSchemes.UserJwt).Configure<IOptions<AuthOptions>>((o, auth) =>
+{
+    o.MapInboundClaims = false;
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = auth.Value.Issuer,
+        ValidAudience = auth.Value.Audience,
+        IssuerSigningKey = JwtTokenService.CreateKey(auth.Value.SigningKey),
+        ValidateIssuer = true,
+        ValidateAudience = true,
+        ValidateIssuerSigningKey = true,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.FromSeconds(30),
+        NameClaimType = ClaimNames.Username,
+        RoleClaimType = ClaimNames.Role,
+    };
+});
+
+builder.Services.AddAuthorization(o =>
+{
+    // Deny by default: every endpoint needs an explicit [AllowAnonymous], [Authorize] or [RequirePermission].
+    o.FallbackPolicy = new AuthorizationPolicyBuilder(AuthSchemes.UserJwt).RequireAuthenticatedUser().Build();
+});
+builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
+builder.Services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
+
+// ---- Rate limiting: brute-force protection on login, a generous per-client ceiling elsewhere
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy(RateLimitPolicies.Login, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => RateLimitPartition.GetSlidingWindowLimiter(
+        ctx.User.FindFirst(ClaimNames.Subject)?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new SlidingWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:GlobalPerMinute", 600), Window = TimeSpan.FromMinutes(1), SegmentsPerWindow = 6, QueueLimit = 0 }));
+});
+
+// ---- MVC, validation, audit, errors
+builder.Services.AddControllers(o =>
+{
+    o.Filters.Add<ValidationActionFilter>();
+    o.Filters.Add<AuditActionFilter>();
+}).AddJsonOptions(o =>
+{
+    o.JsonSerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+    o.JsonSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
+});
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o => o.SuppressModelStateInvalidFilter = false);
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
+
+// ---- OpenAPI + Scalar UI
+builder.Services.AddOpenApi("v1", o =>
+{
+    o.AddDocumentTransformer((doc, _, _) =>
+    {
+        doc.Info.Title = "Universal Edge AI Deployment Framework API";
+        doc.Info.Version = "v1";
+        doc.Components ??= new OpenApiComponents();
+        doc.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+        doc.Components.SecuritySchemes["bearer"] = new OpenApiSecurityScheme { Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT" };
+        return Task.CompletedTask;
+    });
+});
+
+// ---- Health, CORS, proxies
+builder.Services.AddHealthChecks().AddDbContextCheck<EdgeAiDbContext>("postgresql", tags: ["ready"]);
+var corsOrigins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(CorrelationIdMiddleware.HeaderName)));
+builder.Services.Configure<ForwardedHeadersOptions>(o => o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto);
+
+var app = builder.Build();
+
+await DatabaseInitializer.InitializeAsync(app.Services, app.Configuration);
+
+app.UseForwardedHeaders();
+app.UseMiddleware<CorrelationIdMiddleware>();
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+app.UseSerilogRequestLogging();
+app.UseCors();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapOpenApi("/openapi/{documentName}.json").AllowAnonymous();
+app.MapScalarApiReference("/swagger", o => o.WithTitle("EdgeAI API")).AllowAnonymous();
+app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false }).AllowAnonymous();
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = c => c.Tags.Contains("ready") }).AllowAnonymous();
+
+await app.RunAsync();
+
+/// <summary>Exposed for WebApplicationFactory in API tests.</summary>
+public partial class Program;

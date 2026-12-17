@@ -1,9 +1,10 @@
+using EdgeAI.Application.Abstractions;
 using EdgeAI.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace EdgeAI.Infrastructure.Persistence;
 
-public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbContext(options)
+public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbContext(options), IEdgeAiDbContext
 {
     // Identity
     public DbSet<User> Users => Set<User>();

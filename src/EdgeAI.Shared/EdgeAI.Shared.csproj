@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>EdgeAI.Shared</RootNamespace>
+    <Description>Contracts shared between the platform and the edge agent. AOT-safe: no reflection-based serialisation, no EF.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+</Project>

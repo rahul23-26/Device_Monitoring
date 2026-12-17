@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
-namespace EdgeAI.Infrastructure.Tests;
+namespace EdgeAI.TestSupport;
 
 /// <summary>
 /// Provides a PostgreSQL database for tests.
@@ -140,10 +140,4 @@ public sealed class DatabaseFactAttribute : FactAttribute
             Skip = "Set EDGEAI_TEST_DB to a PostgreSQL connection string (a throw-away database is created) or start Docker.";
         }
     }
-}
-
-[CollectionDefinition(Name)]
-public sealed class DatabaseCollection : ICollectionFixture<TestDatabase>
-{
-    public const string Name = "database";
 }

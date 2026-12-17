@@ -8,13 +8,15 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
     <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="EdgeAI.TestSupport" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\EdgeAI.Infrastructure\EdgeAI.Infrastructure.csproj" />
+    <ProjectReference Include="..\EdgeAI.TestSupport\EdgeAI.TestSupport.csproj" />
   </ItemGroup>
 </Project>

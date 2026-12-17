@@ -35,3 +35,18 @@ Keycloak, Kong, Prometheus, Grafana, SonarQube.
 Native AOT for `linux-x64` and `linux-arm64` is produced inside the Linux build container
 (`infrastructure/docker/edge-agent.Dockerfile`), not on Windows. Docker Desktop is therefore required
 to build the agent binaries used in the demo.
+
+## Private PostgreSQL cluster for tests (no admin rights, no shared credentials)
+
+The installed PostgreSQL 17 binaries can run a throw-away cluster on another port, isolated from any existing
+server. This is what the database and API tests use on the development PC:
+
+```
+"C:\Program Files\PostgreSQL\17\bin\initdb.exe" -D D:\tmp\edgeai-pg17 -U postgres -A trust -E UTF8 --no-locale
+"C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe" -D D:\tmp\edgeai-pg17 -o "-p 5433 -c listen_addresses=localhost" -l D:\tmp\edgeai-pg17\server.log start
+set EDGEAI_TEST_DB=Host=localhost;Port=5433;Username=postgres;Database=postgres
+dotnet test EdgeAI.slnx
+```
+
+Trust authentication is acceptable only because the cluster listens on localhost, holds no real data and is
+dropped at will (`pg_ctl stop`, delete the folder). CI uses the `postgres:18` container instead.

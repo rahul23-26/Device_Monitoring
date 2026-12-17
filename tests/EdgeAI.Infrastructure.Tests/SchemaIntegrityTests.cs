@@ -163,7 +163,7 @@ public class SchemaIntegrityTests(TestDatabase db)
         ctx.AddRange(user, model, version);
         await ctx.SaveChangesAsync();
 
-        ctx.DeploymentCampaigns.Add(new DeploymentCampaign { Name = "bad", ModelVersionId = version.Id, CanaryPercent = 0, CreatedBy = user.Id });
+        ctx.DeploymentCampaigns.Add(new DeploymentCampaign { Name = "bad", ModelVersionId = version.Id, CanaryPercent = 101, CreatedBy = user.Id });
         var ex = await Assert.ThrowsAsync<DbUpdateException>(() => ctx.SaveChangesAsync());
         Assert.Equal("23514", ((PostgresException)ex.InnerException!).SqlState);
         ctx.ChangeTracker.Clear();
@@ -171,9 +171,9 @@ public class SchemaIntegrityTests(TestDatabase db)
         ctx.DeploymentCampaigns.Add(new DeploymentCampaign { Name = "ok", ModelVersionId = version.Id, CanaryPercent = 10, CreatedBy = user.Id });
         await ctx.SaveChangesAsync();
 
-        ctx.ModelVersions.Remove(await ctx.ModelVersions.SingleAsync(v => v.Id == version.Id));
-        var restrict = await Assert.ThrowsAsync<DbUpdateException>(() => ctx.SaveChangesAsync());
-        Assert.Equal("23503", ((PostgresException)restrict.InnerException!).SqlState);
+        // Delete straight in the database (the change tracker would otherwise reject the severed required relationship client-side).
+        var restrict = await Assert.ThrowsAsync<PostgresException>(() => ctx.ModelVersions.Where(v => v.Id == version.Id).ExecuteDeleteAsync());
+        Assert.Equal("23503", restrict.SqlState);
     }
 
     [DatabaseFact]

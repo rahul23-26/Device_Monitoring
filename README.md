@@ -10,7 +10,8 @@ automatic rollback, offline buffering and a central Angular console.
 |-------|-------|
 | 1 Architecture | Approved 2026-12-17 |
 | 2 Database design and migrations | Delivered (`documentation/sdlc/phases/phase-02-database.md`) |
-| 3+ | In progress |
+| 3 Backend setup and authentication | Delivered, 100 tests green (`documentation/sdlc/phases/phase-03-backend-auth.md`) |
+| 4+ | In progress |
 
 Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).
 
