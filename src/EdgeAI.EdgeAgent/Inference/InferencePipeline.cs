@@ -27,6 +27,7 @@ public sealed class InferencePipeline(
     ILogger<InferencePipeline> logger)
 {
     private readonly Random _faultRandom = new(99);
+    private volatile bool _reload;
     private PackageManifest? _loadedManifest;
     private string[] _featureOrder = [];
     private int[] _inputShape = [1, 1];
@@ -38,63 +39,129 @@ public sealed class InferencePipeline(
     public async Task RunAsync(CancellationToken ct)
     {
         using var runtime = runtimeFactory();
-        var reload = true;
-        state.ActiveModelChanged += _ => reload = true;
-
-        WindowAggregator? window = null;
-        await using var sensors = sensorFactory();
         using var recorder = string.IsNullOrWhiteSpace(options.Value.SampleLogFile) ? null : new SampleRecorder(options.Value.SampleLogFile, logger);
-        await foreach (var sample in sensors.ReadAsync(ct))
+        _reload = true;
+        state.ActiveModelChanged += _ => _reload = true;
+
+        while (true)
         {
-            recorder?.Append(sample);
-            if (reload)
+            using var reopen = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            void Reopen()
             {
-                reload = false;
-                window = null;
-                await LoadActiveAsync(runtime, ct);
+                try
+                {
+                    reopen.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // the source is being opened again already
+                }
             }
 
-            var manifest = _loadedManifest;
-            if (manifest is null || !runtime.IsLoaded)
-            {
-                continue;
-            }
-
-            var config = state.Configuration;
-            var now = DateTimeOffset.UtcNow;
-            if (window is not null && (now - window.WindowStart).TotalSeconds >= config.WindowSeconds)
-            {
-                Flush(window, now);
-                window = null;
-            }
-
-            window ??= new WindowAggregator(manifest.VersionId, now, manifest.BaselineStats);
-            var rawBytes = JsonSerializer.SerializeToUtf8Bytes(sample, AgentJsonContext.Default.SensorSample).LongLength;
-            TotalInferences++;
-
-            var simulatedErrorRate = faults.Snapshot.InferenceErrorRate;
-            if (simulatedErrorRate > 0 && _faultRandom.NextDouble() < simulatedErrorRate)
-            {
-                window.RecordFailure("simulated_fault", "Injected inference failure (demo switch).", rawBytes);
-                continue;
-            }
-
+            state.SensorSettingsChanged += Reopen;
             try
             {
-                var input = BuildInput(sample);
-                var output = await runtime.InferAsync(input, _inputShape, ct);
-                var score = output.Values.Length > 0 ? output.Values[0] : double.NaN;
-                if (!double.IsFinite(score))
+                await RunSourceAsync(runtime, recorder, reopen.Token, ct);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // another source was configured
+            }
+            finally
+            {
+                state.SensorSettingsChanged -= Reopen;
+            }
+
+            if (!reopen.IsCancellationRequested)
+            {
+                return; // the source has ended by itself
+            }
+
+            ct.ThrowIfCancellationRequested();
+            logger.LogInformation("Sensor settings changed; opening the source again");
+        }
+    }
+
+    /// <summary>Reads one source until it ends or <paramref name="reading"/> is cancelled; <paramref name="ct"/> is the life of the agent.</summary>
+    private async Task RunSourceAsync(IInferenceRuntime runtime, SampleRecorder? recorder, CancellationToken reading, CancellationToken ct)
+    {
+        WindowAggregator? window = null;
+        await using var sensors = sensorFactory();
+        logger.LogInformation("Reading sensor source '{Source}'", sensors.Name);
+        try
+        {
+            await foreach (var sample in sensors.ReadAsync(reading))
+            {
+                recorder?.Append(sample);
+                if (_reload)
                 {
-                    window.RecordFailure("non_finite_output", "Model returned a non-finite score.", rawBytes);
+                    _reload = false;
+                    window = null;
+                    await LoadActiveAsync(runtime, ct);
+                }
+
+                var manifest = _loadedManifest;
+                if (manifest is null || !runtime.IsLoaded)
+                {
                     continue;
                 }
 
-                window.RecordSuccess(sample, output.LatencyMs, score, score > config.AnomalyThreshold, rawBytes);
+                var config = state.Configuration;
+                var now = DateTimeOffset.UtcNow;
+                if (window is not null && (now - window.WindowStart).TotalSeconds >= config.WindowSeconds)
+                {
+                    Flush(window, now);
+                    window = null;
+                }
+
+                window ??= new WindowAggregator(manifest.VersionId, now, manifest.BaselineStats, sensors.Name);
+                if (faults.Snapshot.ChangesInference)
+                {
+                    window.MarkSimulated();
+                }
+
+                var rawBytes = JsonSerializer.SerializeToUtf8Bytes(sample, AgentJsonContext.Default.SensorSample).LongLength;
+                TotalInferences++;
+
+                var simulatedErrorRate = faults.Snapshot.InferenceErrorRate;
+                if (simulatedErrorRate > 0 && _faultRandom.NextDouble() < simulatedErrorRate)
+                {
+                    window.RecordFailure("simulated_fault", "Injected inference failure (demo switch).", rawBytes);
+                    continue;
+                }
+
+                if (MissingFeature(sample) is { } missing)
+                {
+                    // A zero in its place would look like a measurement.
+                    window.RecordFailure("missing_feature", $"The sensors do not deliver '{missing}', which the model needs.", rawBytes);
+                    continue;
+                }
+
+                try
+                {
+                    var input = BuildInput(sample);
+                    var output = await runtime.InferAsync(input, _inputShape, ct);
+                    var score = output.Values.Length > 0 ? output.Values[0] : double.NaN;
+                    if (!double.IsFinite(score))
+                    {
+                        window.RecordFailure("non_finite_output", "Model returned a non-finite score.", rawBytes);
+                        continue;
+                    }
+
+                    window.RecordSuccess(sample, output.LatencyMs, score, score > config.AnomalyThreshold, rawBytes);
+                }
+                catch (InferenceException ex)
+                {
+                    window.RecordFailure(ex.Code, ex.Message, rawBytes);
+                }
             }
-            catch (InferenceException ex)
+        }
+        finally
+        {
+            // The last, shorter window also counts: at a change of source and when the agent stops.
+            if (window is not null)
             {
-                window.RecordFailure(ex.Code, ex.Message, rawBytes);
+                Flush(window, DateTimeOffset.UtcNow);
             }
         }
     }
@@ -126,6 +193,9 @@ public sealed class InferencePipeline(
             logger.LogError("Could not load active model {Version}: {Code} {Message}", manifest.Version, ex.Code, ex.Message);
         }
     }
+
+    /// <summary>First feature of the model's baseline that the sample does not contain; null when it is complete or the model has no baseline.</summary>
+    private string? MissingFeature(SensorSample sample) => _featureOrder.FirstOrDefault(name => !sample.Features.ContainsKey(name));
 
     /// <summary>Feature vector in ordinal order of the baseline's feature names when the baseline matches the input width, otherwise of the sample's.</summary>
     internal float[] BuildInput(SensorSample sample)

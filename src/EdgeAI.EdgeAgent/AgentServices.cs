@@ -7,6 +7,7 @@ using EdgeAI.EdgeAgent.Platform;
 using EdgeAI.EdgeAgent.Sensors;
 using EdgeAI.EdgeAgent.Simulation;
 using EdgeAI.EdgeAgent.Telemetry;
+using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -17,6 +18,10 @@ namespace EdgeAI.EdgeAgent;
 /// <summary>Service registration of the agent, separate from Program so that a test can compose the real object graph.</summary>
 public static class AgentServices
 {
+    /// <summary>The source in use: the device's own setting wins over the platform's. Also reported with every heartbeat.</summary>
+    internal static string SelectSource(AgentOptions options, AgentState state) =>
+        (string.IsNullOrWhiteSpace(options.SensorSource) ? state.Configuration.SensorSource : options.SensorSource).Trim().ToLowerInvariant();
+
     public static IServiceCollection AddEdgeAgent(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -50,15 +55,23 @@ public static class AgentServices
             var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Sensors");
             return () =>
             {
-                var source = string.IsNullOrWhiteSpace(o.SensorSource) ? state.Configuration.SensorSource : o.SensorSource;
-                if (source.Equals("system", StringComparison.OrdinalIgnoreCase))
+                var source = SelectSource(o, state);
+                switch (source)
                 {
-                    return new SystemSensorSource(state.Configuration.SensorRateHz, o.DataDirectory, logger);
+                    case SensorSources.System:
+                        return new SystemSensorSource(state.Configuration.SensorRateHz, o.DataDirectory, logger);
+                    case SensorSources.Simulated:
+                        logger.LogWarning("This device generates its sensor data (source 'simulated'); the platform marks it as simulated");
+                        return new SimulatedSensorSource(faults, state.Configuration.SensorRateHz, o.DeviceCode.GetHashCode(StringComparison.Ordinal));
+                    case SensorSources.Mqtt when !string.IsNullOrWhiteSpace(o.SensorMqttHost):
+                        return new MqttSensorSource(o.SensorMqttHost, o.SensorMqttPort, state.DeviceId ?? Guid.Empty, logger);
+                    case SensorSources.Mqtt when !string.IsNullOrWhiteSpace(o.MqttHost) && !o.MqttTls: // development: one broker for everything
+                        return new MqttSensorSource(o.MqttHost, o.MqttPort, state.DeviceId ?? Guid.Empty, logger);
+                    case SensorSources.Mqtt:
+                        return new UnavailableSensorSource(source, "Agent:SensorMqttHost is empty", logger);
+                    default:
+                        return new UnavailableSensorSource(source, "this agent does not know it (known: " + string.Join(", ", SensorSources.All) + ")", logger);
                 }
-
-                return source.Equals("mqtt", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(o.MqttHost)
-                    ? new MqttSensorSource(o.MqttHost, o.MqttTls ? o.MqttPort : o.MqttPort, state.DeviceId ?? Guid.Empty, logger)
-                    : new SimulatedSensorSource(faults, state.Configuration.SensorRateHz, o.DeviceCode.GetHashCode(StringComparison.Ordinal));
             };
         });
         services.AddSingleton<HealthChecker>();

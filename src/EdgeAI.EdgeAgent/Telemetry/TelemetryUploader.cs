@@ -1,4 +1,5 @@
 using System.Text.Json;
+using EdgeAI.EdgeAgent.Commands;
 using EdgeAI.EdgeAgent.Platform;
 using EdgeAI.EdgeAgent.Simulation;
 using EdgeAI.Shared.Agent;
@@ -8,10 +9,11 @@ namespace EdgeAI.EdgeAgent.Telemetry;
 
 /// <summary>
 /// Drains the buffer oldest-first in pages (200 windows, 200 samples, progress one by one) with idempotent
-/// requests; nothing is deleted locally until the platform acknowledged it. Backs off while the platform is
+/// requests, over the broker session when there is one and over HTTPS otherwise; nothing is deleted locally until
+/// the platform acknowledged it. Backs off while the platform is
 /// unreachable and resumes automatically when connectivity returns.
 /// </summary>
-public sealed class TelemetryUploader(PlatformApiClient api, SqliteBuffer buffer, FaultInjection faults, AgentState state, ILogger<TelemetryUploader> logger)
+public sealed class TelemetryUploader(PlatformApiClient api, ICommandChannel broker, SqliteBuffer buffer, FaultInjection faults, AgentState state, ILogger<TelemetryUploader> logger)
 {
     public const int PageSize = 200;
 
@@ -91,7 +93,8 @@ public sealed class TelemetryUploader(PlatformApiClient api, SqliteBuffer buffer
             }
 
             buffer.MarkAttempt(windows.Select(w => w.BatchId));
-            var ack = await api.UploadInferenceAsync(new InferenceTelemetryBatch(windows), Guid.CreateVersion7(), ct);
+            var batch = new InferenceTelemetryBatch(windows);
+            var ack = await broker.TryUploadAsync(batch, ct) ?? await api.UploadInferenceAsync(batch, Guid.CreateVersion7(), ct);
             var settled = Settle(ack);
             LastSuccessfulUpload = DateTimeOffset.UtcNow;
             logger.LogInformation("Uploaded {Count} window(s): {Stored} stored, {Duplicates} duplicate(s); {Remaining} left", windows.Count, ack.Stored, ack.Duplicates, buffer.Count(BufferKind.InferenceWindow));
@@ -125,7 +128,8 @@ public sealed class TelemetryUploader(PlatformApiClient api, SqliteBuffer buffer
                 continue;
             }
 
-            var ack = await api.UploadDeviceSamplesAsync(new DeviceTelemetryBatch(samples), Guid.CreateVersion7(), ct);
+            var batch = new DeviceTelemetryBatch(samples);
+            var ack = await broker.TryUploadAsync(batch, ct) ?? await api.UploadDeviceSamplesAsync(batch, Guid.CreateVersion7(), ct);
             var settled = Settle(ack);
             LastSuccessfulUpload = DateTimeOffset.UtcNow;
             if (settled < samples.Count)
