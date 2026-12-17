@@ -138,7 +138,7 @@ const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike: false
             <label class="field"><span>Resource sample every (s)</span><input type="number" name="r" min="5" max="3600" [(ngModel)]="c.resourceSampleIntervalSeconds" /></label>
             <label class="field"><span>Offline buffer (MB)</span><input type="number" name="b" min="1" [(ngModel)]="c.bufferMaxMb" /></label>
             <label class="field"><span>Anomaly threshold</span><input type="number" name="a" step="any" min="0" [(ngModel)]="c.anomalyThreshold" /></label>
-            <label class="field"><span>Sensor source</span><select name="s" [(ngModel)]="c.sensorSource"><option value="simulated">Simulated</option><option value="mqtt">MQTT</option></select></label>
+            <label class="field"><span>Sensor source</span><select name="s" [(ngModel)]="c.sensorSource"><option value="system">System (real metrics of the device)</option><option value="simulated">Simulated</option><option value="mqtt">MQTT</option></select></label>
             <label class="field"><span>Sensor rate (Hz)</span><input type="number" name="f" step="any" min="0.1" [(ngModel)]="c.sensorRateHz" /></label>
           </div>
           <h3>Test faults (simulated sensor data)</h3>
