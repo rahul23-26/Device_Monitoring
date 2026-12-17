@@ -191,4 +191,30 @@ public sealed class AuthApiTests(TestDatabase db) : IDisposable
         Assert.NotNull(logs);
         Assert.NotEmpty(logs.Items);
     }
+
+    [DatabaseFact]
+    public async Task Session_renewal_is_not_counted_as_a_sign_in()
+    {
+        using var strict = new ApiFactory(db, loginPerMinute: 1);
+        var client = strict.CreateClient();
+        var session = await ApiFactory.LoginAsync(client);
+        for (var i = 0; i < 5; i++)
+        {
+            var response = await client.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(session.RefreshToken));
+            response.EnsureSuccessStatusCode();
+            session = (await response.Content.ReadFromJsonAsync<AuthResponse>(ApiFactory.Json))!;
+        }
+
+        var secondSignIn = await client.PostAsJsonAsync("/api/auth/login", new LoginRequest(ApiFactory.AdminUser, ApiFactory.AdminPassword));
+        Assert.Equal(HttpStatusCode.TooManyRequests, secondSignIn.StatusCode);
+    }
+
+    [DatabaseFact]
+    public async Task Contract_describes_enums_by_name()
+    {
+        var contract = await _factory.CreateClient().GetStringAsync("/openapi/v1.json");
+        using var document = System.Text.Json.JsonDocument.Parse(contract);
+        var status = document.RootElement.GetProperty("components").GetProperty("schemas").GetProperty("CampaignStatus");
+        Assert.Contains(status.GetProperty("enum").EnumerateArray(), v => v.GetString() == "RolledBack");
+    }
 }

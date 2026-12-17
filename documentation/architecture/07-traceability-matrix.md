@@ -92,14 +92,14 @@ execution report.
 | M5-10 | Historical trends | Time-bucketed series | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Batches_are_stored_once_and_invalid_windows_are_rejected_without_blocking_the_rest`, `TelemetryApiTests.Buffered_samples_arrive_later_and_the_delay_is_visible` | Verified (Phase 8) |
 | M5-11 | Error analysis | Grouped by code, device and version | `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified (Phase 8) |
 | M5-12 | Health alerts | Alerts for health, offline devices and drift | `Application/Telemetry/MonitoringService.cs` | `TelemetryApiTests.Device_health_follows_telemetry_and_alerts_on_change_only`, `TelemetryApiTests.Shifted_input_raises_drift_once_and_clears_when_the_input_returns_to_normal` | Verified (Phase 8) |
-| M5-13 | All metrics in central console | Angular telemetry screens | `frontend/.../features/telemetry` | Angular unit + e2e | Planned |
+| M5-13 | All metrics in central console | Angular telemetry screens | `frontend/edge-ai-dashboard/src/app/features/monitoring` | `e2e/screens.mjs`, `format.spec.ts` | Verified (Phase 9) |
 
 ## Console (section 4), security (8), performance (9), demo (10), tests (11), docs (12)
 
 | Req | Requirement | Implementation | Test / evidence | Status |
 |-----|-------------|----------------|-----------------|--------|
-| UI-01..17 | 17 screens | `frontend/edge-ai-dashboard/src/app/features/*` | Angular unit tests, demo guide | Planned |
-| UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard`, `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified on the server (Phase 8); screen in Phase 9 |
+| UI-01..17 | 17 screens | `frontend/edge-ai-dashboard/src/app/features/*` | `e2e/screens.mjs` (all screens), `e2e/flows.mjs` (write actions), 25 unit tests; list in `sdlc/phases/phase-09-console.md` | Verified (Phase 9) |
+| UI-KPI | 12 dashboard KPIs | `GET /api/telemetry/dashboard`, `Infrastructure/Telemetry/TelemetryQueryService.cs` | `TelemetryApiTests.Dashboard_reports_the_twelve_kpis_savings_errors_and_streams_updates` | Verified (Phase 8 server, Phase 9 screen) |
 | SEC-01 | JWT auth | `Application/Auth` | `AuthApiTests` | Verified (Phase 3) |
 | SEC-02 | RBAC server-side | `PermissionPolicyProvider` | `AuthApiTests.Viewer_*`, `ModelsApiTests.Model_endpoints_require_permissions` | Verified (Phase 3/4) |
 | SEC-03 | Secure device auth / mTLS | see M3-02, M3-10; device certificates open no console endpoint, user tokens open no agent endpoint | `DevicesApiTests.Device_certificate_authenticates_agent_endpoints_and_nothing_else` | Verified (Phase 6, forwarded-header path); TLS handshake path Planned (Phase 11) |
@@ -116,6 +116,6 @@ execution report.
 | PERF-02 | 100% failed-update recovery | `RollbackTests` | test execution report | Planned |
 | PERF-03 | >= 80% transfer reduction | `/telemetry/transfer-savings` | `TransferSavingsTests`, report | Planned |
 | PERF-04 | >= 2 device classes | seed + fleet | demo | Planned |
-| DEMO-01..13 | 13 demo steps | `tools/EdgeAI.DemoRunner`, `08-demo-strategy.md` | `documentation/testing/demo-rehearsal-report.md` (five jury steps passed; console steps open) | In progress |
+| DEMO-01..13 | 13 demo steps | `tools/EdgeAI.DemoRunner`, `08-demo-strategy.md` | `documentation/testing/demo-rehearsal-report.md` (five jury steps); `e2e/flows.mjs` (same steps in the console) | Verified locally (Phase 9); server rehearsal open |
 | TEST-01..11 | 11 test categories | `tests/*` | test execution report | Planned |
 | DOC-01..17 | 17 documents | `documentation/*` | README index | 1 of 17 in progress (architecture) |

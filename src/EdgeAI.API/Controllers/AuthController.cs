@@ -24,7 +24,7 @@ public sealed class AuthController(IAuthService auth) : ControllerBase
     /// <summary>Exchanges a refresh token for a new token pair; the old refresh token is revoked.</summary>
     [HttpPost("refresh")]
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitPolicies.Login)]
+    [EnableRateLimiting(RateLimitPolicies.Refresh)]
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<AuthResponse>> Refresh([FromBody] RefreshRequest request, CancellationToken ct) =>
@@ -57,6 +57,7 @@ public sealed class AuthController(IAuthService auth) : ControllerBase
 public static class RateLimitPolicies
 {
     public const string Login = "login";
+    public const string Refresh = "refresh";
     public const string Global = "global";
     public const string Enrollment = "enrollment";
 }

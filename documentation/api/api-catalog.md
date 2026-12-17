@@ -102,7 +102,7 @@ Device identity comes only from the client certificate: chain to the device CA, 
 | POST | `/api/agent/heartbeat` | mTLS:device | Fallback presence when MQTT unavailable (agent version, uptime) |
 | GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL (or `.../download/content` streamed by the API), only if the device has a target in an active campaign shipping that package; 403 otherwise |
 | POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` (202). Monotonic: late/duplicate reports never move a target backwards; Healthy/RolledBack update the device's current version |
-| GET | `/api/agent/commands` | mTLS:device | Commands waiting for the calling device, `?wait=0..30` seconds (long poll). Used when the device has no MQTT session; a command that arrives both ways runs once |
+| GET | `/api/agent/commands` | mTLS:device | Commands waiting for the calling device, `?wait=0..25` seconds (long poll). Used when the device has no MQTT session; a command that arrives both ways runs once |
 | GET | `/api/agent/ping` | mTLS:device | Connectivity probe for the buffer's reconnect logic |
 
 ## 6. Deployments (DOM-04)

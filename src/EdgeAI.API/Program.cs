@@ -1,5 +1,6 @@
 
 using System.Threading.RateLimiting;
+using EdgeAI.API;
 using EdgeAI.API.Authentication;
 using EdgeAI.API.Controllers;
 using EdgeAI.API.Filters;
@@ -119,6 +120,10 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy(RateLimitPolicies.Login, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 5), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+    // Renewal needs a random 256-bit token, not a password to guess. With the sign-in limit a few page reloads would end a session.
+    o.AddPolicy(RateLimitPolicies.Refresh, ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:RefreshPerMinute", 120), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
     o.AddPolicy(RateLimitPolicies.Enrollment, ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:EnrollmentPerMinute", 10), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
@@ -142,6 +147,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 // ---- OpenAPI + Scalar UI
+// The contract generator reads these options, not the controller ones: without the converter it describes enums as numbers.
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter()));
 builder.Services.AddOpenApi("v1", o =>
 {
     o.AddDocumentTransformer((doc, _, _) =>
@@ -188,6 +195,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseConsole();
 app.UseSerilogRequestLogging();
 app.UseCors();
 app.UseMiddleware<ForwardedClientCertificateMiddleware>();
