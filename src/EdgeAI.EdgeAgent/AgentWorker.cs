@@ -20,6 +20,8 @@ public sealed class AgentWorker(
     EnrollmentService enrollment,
     DeploymentExecutor executor,
     MqttConnection mqtt,
+    HttpCommandPoller poller,
+    CommandDispatcher dispatcher,
     InferencePipeline pipeline,
     TelemetryUploader uploader,
     ResourceSampler sampler,
@@ -51,7 +53,8 @@ public sealed class AgentWorker(
 
         var tasks = new[]
         {
-            Guard("mqtt", mqtt.RunAsync(stoppingToken)),
+            Guard("mqtt", mqtt.RunAsync((payload, ct) => dispatcher.HandleAsync(payload, ct), stoppingToken)),
+            Guard("commands", poller.RunAsync(stoppingToken)),
             Guard("inference", pipeline.RunAsync(stoppingToken)),
             Guard("uploader", uploader.RunAsync(stoppingToken)),
             Guard("sampler", SampleLoopAsync(stoppingToken)),

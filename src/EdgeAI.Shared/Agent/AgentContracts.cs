@@ -61,8 +61,11 @@ public sealed record AgentConfiguration(
     public static readonly AgentConfiguration Default = new(10, 15, 30, 30, 256, 1.0, "simulated", 10, null);
 }
 
-/// <summary>Fault-injection switches for the demo (never used in production builds of the agent).</summary>
-public sealed record SimulationSwitches(bool Disconnected, bool CpuSpike, double InferenceErrorRate, double FeatureDrift, double AnomalyRate);
+/// <summary>
+/// Fault-injection switches for the demo. A disconnect always ends by itself after DisconnectSeconds, because a
+/// disconnected device cannot receive the command to reconnect.
+/// </summary>
+public sealed record SimulationSwitches(bool Disconnected, bool CpuSpike, double InferenceErrorRate, double FeatureDrift, double AnomalyRate, int DisconnectSeconds = 120);
 
 // ---- MQTT commands (server -> device), topic edgeai/devices/{deviceId}/commands
 
@@ -82,6 +85,9 @@ public sealed record DeviceCommand(
     DeployCommand? Deploy,
     RollbackCommand? Rollback,
     AgentConfiguration? Config);
+
+/// <summary>GET /api/agent/commands: commands waiting for the device, oldest first. Used when the device has no broker session.</summary>
+public sealed record DeviceCommandBatch(IReadOnlyList<DeviceCommand> Commands);
 
 public sealed record DeployCommand(Guid CampaignId, Guid TargetId, Guid PackageId, Guid VersionId, string DownloadUrl, string Sha256, long SizeBytes, int HealthCheckMaxLatencyMs);
 
@@ -186,6 +192,7 @@ public sealed record LocalInferResponse(IReadOnlyList<float> Output, IReadOnlyLi
 [JsonSerializable(typeof(AgentMeResponse))]
 [JsonSerializable(typeof(AgentConfiguration))]
 [JsonSerializable(typeof(DeviceCommand))]
+[JsonSerializable(typeof(DeviceCommandBatch))]
 [JsonSerializable(typeof(DeploymentProgress))]
 [JsonSerializable(typeof(Presence))]
 [JsonSerializable(typeof(Heartbeat))]

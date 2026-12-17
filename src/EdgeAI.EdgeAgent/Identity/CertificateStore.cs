@@ -46,10 +46,10 @@ public sealed class CertificateStore(IOptions<AgentOptions> options, ILogger<Cer
         var cert = X509Certificate2.CreateFromPemFile(CertificatePath, KeyPath);
         if (OperatingSystem.IsWindows())
         {
-            // Windows TLS needs a persisted key; re-import from PKCS#12 to attach it.
+            // Windows TLS cannot use an in-memory key; re-import so the key is stored for the lifetime of the certificate object.
             var pfx = cert.Export(X509ContentType.Pkcs12);
             cert.Dispose();
-            return X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.Exportable | X509KeyStorageFlags.EphemeralKeySet);
+            return X509CertificateLoader.LoadPkcs12(pfx, null, X509KeyStorageFlags.UserKeySet);
         }
 
         return cert;

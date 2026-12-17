@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
+using System.Threading.Channels;
 using EdgeAI.Application.Abstractions;
 using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.Logging;
@@ -37,10 +38,17 @@ public static class MqttTopics
 /// <summary>Record of one published command, kept by the in-memory publisher for diagnostics and tests.</summary>
 public sealed record PublishedCommand(Guid DeviceId, string Topic, DeviceCommand Command, DateTimeOffset PublishedAt);
 
-/// <summary>No-broker publisher: logs each command and keeps the last 1000 so the dev profile and tests can observe them.</summary>
-public sealed class InMemoryCommandPublisher(ILogger<InMemoryCommandPublisher> logger, TimeProvider clock) : ICommandPublisher
+/// <summary>
+/// One mailbox per device, collected over HTTPS. Commands are kept in memory only: the rollout re-sends unanswered
+/// deploy and rollback commands, so a restart delays them but does not lose them. Also keeps the last 1000 commands for diagnostics.
+/// </summary>
+public sealed class InMemoryCommandPublisher(ILogger<InMemoryCommandPublisher> logger, TimeProvider clock) : ICommandPublisher, ICommandMailbox
 {
     private const int Capacity = 1000;
+    private const int MailboxCapacity = 50;
+    /// <summary>An old deploy or rollback may no longer match the campaign; a current one has been sent again by then.</summary>
+    private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(2);
+    private readonly ConcurrentDictionary<Guid, Channel<DeviceCommand>> _mailboxes = new();
     private readonly ConcurrentQueue<PublishedCommand> _published = new();
 
     public IReadOnlyList<PublishedCommand> Published => _published.ToArray();
@@ -56,8 +64,63 @@ public sealed class InMemoryCommandPublisher(ILogger<InMemoryCommandPublisher> l
         {
         }
 
-        logger.LogInformation("[no broker] command {Type} {CommandId} for device {DeviceId} on {Topic}", command.Type, command.CommandId, deviceId, topic);
+        Mailbox(deviceId).Writer.TryWrite(command);
+        logger.LogInformation("Command {Type} {CommandId} queued for device {DeviceId}", command.Type, command.CommandId, deviceId);
         return Task.CompletedTask;
+    }
+
+    public async Task<IReadOnlyList<DeviceCommand>> ReceiveAsync(Guid deviceId, TimeSpan wait, CancellationToken ct)
+    {
+        var reader = Mailbox(deviceId).Reader;
+        var deadline = clock.GetUtcNow() + wait;
+        while (true)
+        {
+            var commands = new List<DeviceCommand>();
+            while (reader.TryRead(out var command))
+            {
+                if (command.Type == CommandTypes.Config || clock.GetUtcNow() - command.IssuedAt <= MaxAge)
+                {
+                    commands.Add(command);
+                }
+            }
+
+            var left = deadline - clock.GetUtcNow();
+            if (commands.Count > 0 || left <= TimeSpan.Zero)
+            {
+                return commands;
+            }
+
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(left);
+            try
+            {
+                await reader.WaitToReadAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                return [];
+            }
+        }
+    }
+
+    private Channel<DeviceCommand> Mailbox(Guid deviceId) => _mailboxes.GetOrAdd(deviceId, _ =>
+        Channel.CreateBounded<DeviceCommand>(new BoundedChannelOptions(MailboxCapacity) { FullMode = BoundedChannelFullMode.DropOldest }));
+}
+
+/// <summary>Mailbox first, then the broker. A broker outage is logged, not fatal: devices without a session collect over HTTPS.</summary>
+public sealed class BrokerCommandPublisher(InMemoryCommandPublisher mailbox, MqttCommandPublisher broker, ILogger<BrokerCommandPublisher> logger) : ICommandPublisher
+{
+    public async Task PublishAsync(Guid deviceId, DeviceCommand command, CancellationToken ct)
+    {
+        await mailbox.PublishAsync(deviceId, command, ct);
+        try
+        {
+            await broker.PublishAsync(deviceId, command, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Broker did not accept command {CommandId} for device {DeviceId} ({Error}); it stays available over HTTPS", command.CommandId, deviceId, ex.Message);
+        }
     }
 }
 
@@ -83,6 +146,43 @@ public sealed class MqttCommandPublisher(IOptions<MqttOptions> options, ILogger<
         logger.LogInformation("Published command {Type} {CommandId} to device {DeviceId}", command.Type, command.CommandId, deviceId);
     }
 
+    /// <summary>Connection settings shared with the bridge that listens to devices.</summary>
+    internal static MqttClientOptions BuildOptions(MqttOptions options, string clientId)
+    {
+        var builder = new MqttClientOptionsBuilder().WithTcpServer(options.Host, options.Port).WithClientId(clientId).WithCleanSession();
+        if (!string.IsNullOrEmpty(options.Username))
+        {
+            builder.WithCredentials(options.Username, options.Password);
+        }
+
+        if (options.Tls)
+        {
+            builder.WithTlsOptions(tls =>
+            {
+                tls.UseTls();
+                if (options.DangerousAcceptAnyServerCertificate)
+                {
+                    tls.WithCertificateValidationHandler(_ => true);
+                }
+                else if (!string.IsNullOrEmpty(options.CaCertificateFile))
+                {
+                    var ca = new X509Certificate2Collection();
+                    ca.ImportFromPemFile(options.CaCertificateFile);
+                    tls.WithCertificateValidationHandler(args =>
+                    {
+                        using var chain = new X509Chain();
+                        chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+                        chain.ChainPolicy.CustomTrustStore.AddRange(ca);
+                        chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+                        using var leaf = new X509Certificate2(args.Certificate);
+                        return chain.Build(leaf);
+                    });
+                }
+            });
+        }
+        return builder.Build();
+    }
+
     private async Task<IMqttClient> GetClientAsync(CancellationToken ct)
     {
         if (_client is { IsConnected: true })
@@ -99,42 +199,7 @@ public sealed class MqttCommandPublisher(IOptions<MqttOptions> options, ILogger<
             }
 
             _client ??= new MqttClientFactory().CreateMqttClient();
-            var builder = new MqttClientOptionsBuilder()
-                .WithTcpServer(_options.Host, _options.Port)
-                .WithClientId(_options.ClientId + "-" + Environment.MachineName)
-                .WithCleanSession();
-            if (!string.IsNullOrEmpty(_options.Username))
-            {
-                builder.WithCredentials(_options.Username, _options.Password);
-            }
-
-            if (_options.Tls)
-            {
-                builder.WithTlsOptions(tls =>
-                {
-                    tls.UseTls();
-                    if (_options.DangerousAcceptAnyServerCertificate)
-                    {
-                        tls.WithCertificateValidationHandler(_ => true);
-                    }
-                    else if (!string.IsNullOrEmpty(_options.CaCertificateFile))
-                    {
-                        var ca = new X509Certificate2Collection();
-                        ca.ImportFromPemFile(_options.CaCertificateFile);
-                        tls.WithCertificateValidationHandler(args =>
-                        {
-                            using var chain = new X509Chain();
-                            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-                            chain.ChainPolicy.CustomTrustStore.AddRange(ca);
-                            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-                            using var leaf = new X509Certificate2(args.Certificate);
-                            return chain.Build(leaf);
-                        });
-                    }
-                });
-            }
-
-            await _client.ConnectAsync(builder.Build(), ct);
+            await _client.ConnectAsync(BuildOptions(_options, _options.ClientId + "-" + Environment.MachineName), ct);
             logger.LogInformation("Connected to MQTT broker {Host}:{Port}", _options.Host, _options.Port);
             return _client;
         }

@@ -10,7 +10,7 @@ the acceptance criteria.
 |------|-------|
 | Simulated devices | 20 containers: 12 x `GATEWAY_X64`, 8 x `GATEWAY_ARM64` (arm64 under QEMU, or x64 build with class override when QEMU is unavailable - stated in the report) |
 | Groups | `plant-a-line-1` (10 devices), `plant-a-line-2` (6), `plant-b` (4) |
-| Models | `vibration-anomaly-ae` v1.0.0 (ONNX, both classes), v1.1.0 (ONNX, both classes, healthy), v1.2.0 (ONNX, **faulty**: wrong input shape, fails health check), v1.0.0-tflite (TFLite, x64 only) |
+| Models | `vibration-anomaly-ae` v1.0.0 (ONNX, both classes), v1.1.0 (ONNX, both classes, healthy), v1.2.0 (ONNX, **faulty**: loads and answers without errors, but reports every input as an anomaly), v1.0.0-tflite (TFLite, x64 only) |
 | Sensor source | In-agent simulated stream by default; Python generator over MQTT for drift injection |
 
 ## Step-by-step mapping
@@ -24,7 +24,7 @@ the acceptance criteria.
 | 5 Deploy 10% | Start | Status `Canary`, 2 of 16 targets Notified -> Healthy, live SSE updates | `RolloutTests.Canary_Wave_Is_Ten_Percent` |
 | 6 Validate health | Rollout monitoring panel | Health evaluations: install ok, error rate 0%, p95 within limit | `HealthEvaluatorTests.Passes_When_All_Canary_Healthy` |
 | 7 Complete 100% | Automatic promotion after window (or Promote) | Status `Successful`; 16 devices on v1.1.0; campaign duration shown vs 30-min target | `RolloutTests.Promotes_To_Full_After_Health_Pass` |
-| 8 Push faulty version | New campaign with v1.2.0 on same groups, start | Canary devices report `Failed` (health-check inference error) | `RolloutTests.Faulty_Version_Fails_Canary` |
+| 8 Push faulty version | New campaign with v1.2.0 on same groups, start | The canary exceeds the anomaly limit (`campaign.max_anomaly_rate`) within the health window | `HealthPolicyTests.Fails_when_most_results_are_anomalies_although_there_are_no_errors` |
 | 9 Auto rollback <= 2 min | No action | Status `Failed` -> `RollingBack` -> `RolledBack`; Rollback history shows `duration_ms`; devices back on v1.1.0 | `RollbackTests.Auto_Rollback_Completes_Within_Two_Minutes` |
 | 10 Disconnect device | Device details -> Simulate disconnect (fault-injection switch) or `docker network disconnect` | Device turns `Offline` (LWT) within presence timeout | `PresenceTests.Lwt_Marks_Offline` |
 | 11 Offline inference + buffer | Wait 2-3 min | Agent log shows windows buffered; device telemetry (last known) shows buffered items growing | `BufferTests.Windows_Persist_While_Offline` |

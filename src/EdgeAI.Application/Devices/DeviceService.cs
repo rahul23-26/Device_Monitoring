@@ -128,7 +128,10 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
         ArgumentNullException.ThrowIfNull(configuration);
         var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == id, ct) ?? throw new NotFoundException("Device", id);
         var now = clock.GetUtcNow();
-        device.Configuration = DeviceMapping.SerializeConfiguration(configuration);
+        // A simulated disconnect or CPU spike is a one-time action: stored, it would start again at every agent restart.
+        device.Configuration = DeviceMapping.SerializeConfiguration(configuration.Simulation is { } simulation
+            ? configuration with { Simulation = simulation with { Disconnected = false, CpuSpike = false } }
+            : configuration);
         device.UpdatedAt = now;
         await db.SaveChangesAsync(ct);
 

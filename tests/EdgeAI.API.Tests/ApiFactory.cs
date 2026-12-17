@@ -8,7 +8,7 @@ using Microsoft.Extensions.Configuration;
 namespace EdgeAI.API.Tests;
 
 /// <summary>Boots the real API against the shared test database with migrations, seeds and a bootstrap admin.</summary>
-public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100) : WebApplicationFactory<Program>
+public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100, int? mqttPort = null) : WebApplicationFactory<Program>
 {
     public static readonly System.Text.Json.JsonSerializerOptions Json = EdgeAI.Application.Common.JsonDefaults.Options;
 
@@ -47,7 +47,10 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100) : WebA
                 ["Ca:Local:KeyDirectory"] = Path.Combine(ScratchRoot, "ca"),
                 ["Ca:Local:GenerateIfMissing"] = "true",
                 ["DeviceAuth:ForwardedCertificateHeader"] = ClientCertificateHeader,
-                ["Mqtt:Enabled"] = "false",
+                ["Mqtt:Enabled"] = mqttPort is null ? "false" : "true",
+                ["Mqtt:Host"] = "127.0.0.1",
+                ["Mqtt:Port"] = mqttPort?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "8883",
+                ["Mqtt:Tls"] = "false", // the broker of the tests runs in this process
                 ["Workers:Enabled"] = "false", // tests drive TickAsync/SweepOfflineAsync themselves
                 ["Agent:ApiBaseUrl"] = "http://localhost",
                 ["Agent:MqttHost"] = "mqtt.test.local",

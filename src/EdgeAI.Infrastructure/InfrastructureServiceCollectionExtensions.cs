@@ -92,14 +92,17 @@ public static class InfrastructureServiceCollectionExtensions
                 ? sp.GetRequiredService<VaultPkiCertificateAuthority>()
                 : sp.GetRequiredService<LocalCertificateAuthority>());
 
-        // ---- Device command channel: MQTT broker, or in-memory when Mqtt:Enabled is false.
+        // ---- Device command channel: a mailbox collected over HTTPS, plus the MQTT broker when Mqtt:Enabled is true.
         services.AddOptions<MqttOptions>().BindConfiguration(MqttOptions.SectionName);
         services.AddSingleton<InMemoryCommandPublisher>();
+        services.AddSingleton<ICommandMailbox>(sp => sp.GetRequiredService<InMemoryCommandPublisher>());
+        services.AddSingleton<BrokerCommandPublisher>();
         services.AddSingleton<MqttCommandPublisher>();
         services.AddSingleton<ICommandPublisher>(sp =>
             sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MqttOptions>>().Value.Enabled
-                ? sp.GetRequiredService<MqttCommandPublisher>()
+                ? sp.GetRequiredService<BrokerCommandPublisher>()
                 : sp.GetRequiredService<InMemoryCommandPublisher>());
+        services.AddHostedService<MqttDeviceBridge>();
         return services;
     }
 }

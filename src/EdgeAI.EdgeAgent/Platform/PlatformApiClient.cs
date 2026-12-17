@@ -89,6 +89,14 @@ public sealed class PlatformApiClient : IDisposable
         await EnsureSuccessAsync(response, ct);
     }
 
+    /// <summary>Waits up to the given time for commands (long poll). Returns an empty list when there are none.</summary>
+    public async Task<IReadOnlyList<DeviceCommand>> ReceiveCommandsAsync(int waitSeconds, CancellationToken ct)
+    {
+        using var response = await Client.GetAsync($"/api/agent/commands?wait={waitSeconds}", ct);
+        await EnsureSuccessAsync(response, ct);
+        return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.DeviceCommandBatch, ct))!.Commands;
+    }
+
     public async Task<bool> PingAsync(CancellationToken ct)
     {
         try
@@ -219,30 +227,8 @@ public sealed class PlatformApiClient : IDisposable
             return;
         }
 
-        var ca = new X509Certificate2Collection();
-        if (!string.IsNullOrEmpty(_options.CaCertificateFile) && File.Exists(_options.CaCertificateFile))
-        {
-            ca.ImportFromPemFile(_options.CaCertificateFile);
-        }
-
-        ca.AddRange(_store.LoadCaChain());
-        if (ca.Count > 0)
-        {
-            handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, _, _) =>
-            {
-                if (certificate is null)
-                {
-                    return false;
-                }
-
-                using var chain = new X509Chain();
-                chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-                chain.ChainPolicy.CustomTrustStore.AddRange(ca);
-                chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-                using var leaf = new X509Certificate2(certificate);
-                return chain.Build(leaf);
-            };
-        }
+        var cas = ServerTrust.LoadPrivateCas(_options, _store);
+        handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, chain, errors) => ServerTrust.IsTrusted(certificate, chain, errors, cas);
     }
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken ct)

@@ -116,6 +116,6 @@ execution report.
 | PERF-02 | 100% failed-update recovery | `RollbackTests` | test execution report | Planned |
 | PERF-03 | >= 80% transfer reduction | `/telemetry/transfer-savings` | `TransferSavingsTests`, report | Planned |
 | PERF-04 | >= 2 device classes | seed + fleet | demo | Planned |
-| DEMO-01..13 | 13 demo steps | see `08-demo-strategy.md` | integration tests | Planned |
+| DEMO-01..13 | 13 demo steps | `tools/EdgeAI.DemoRunner`, `08-demo-strategy.md` | `documentation/testing/demo-rehearsal-report.md` (five jury steps passed; console steps open) | In progress |
 | TEST-01..11 | 11 test categories | `tests/*` | test execution report | Planned |
 | DOC-01..17 | 17 documents | `documentation/*` | README index | 1 of 17 in progress (architecture) |

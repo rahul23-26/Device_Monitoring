@@ -137,6 +137,15 @@ public class HealthPolicyTests
     }
 
     [Fact]
+    public void Fails_when_most_results_are_anomalies_although_there_are_no_errors()
+    {
+        var input = new CanaryHealthInput(1, 1, 0, 0, 100, 0, 5, TimeSpan.FromSeconds(10), AnomalyCount: 100);
+        Assert.Equal(HealthVerdict.Fail, HealthPolicy.Evaluate(input, Window, 0.05m, 500, 20, 0.5m).Verdict);
+        Assert.Equal(HealthVerdict.Undecided, HealthPolicy.Evaluate(input with { AnomalyCount = 10 }, Window, 0.05m, 500, 20, 0.5m).Verdict);
+        Assert.Equal(HealthVerdict.Undecided, HealthPolicy.Evaluate(input with { InferenceCount = 10, AnomalyCount = 10 }, Window, 0.05m, 500, 20, 0.5m).Verdict); // too few samples to judge
+    }
+
+    [Fact]
     public void Fails_when_p95_latency_exceeds_limit()
     {
         var input = new CanaryHealthInput(2, 2, 0, 0, 100, 0, 900, TimeSpan.FromSeconds(10));

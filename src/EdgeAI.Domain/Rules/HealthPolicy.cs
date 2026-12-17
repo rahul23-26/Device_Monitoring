@@ -8,7 +8,8 @@ public sealed record CanaryHealthInput(
     int InferenceCount,
     int FailureCount,
     float P95LatencyMs,
-    TimeSpan Elapsed);
+    TimeSpan Elapsed,
+    int AnomalyCount = 0);
 
 public enum HealthVerdict
 {
@@ -26,7 +27,7 @@ public sealed record HealthEvaluation(HealthVerdict Verdict, string Reason, doub
 /// </summary>
 public static class HealthPolicy
 {
-    public static HealthEvaluation Evaluate(CanaryHealthInput input, TimeSpan window, decimal maxErrorRate, int maxP95LatencyMs, int minSamples)
+    public static HealthEvaluation Evaluate(CanaryHealthInput input, TimeSpan window, decimal maxErrorRate, int maxP95LatencyMs, int minSamples, decimal maxAnomalyRate = 1m)
     {
         ArgumentNullException.ThrowIfNull(input);
 
@@ -45,6 +46,12 @@ public static class HealthPolicy
         if (input.InferenceCount >= minSamples && input.P95LatencyMs > maxP95LatencyMs)
         {
             return new HealthEvaluation(HealthVerdict.Fail, $"p95 latency {input.P95LatencyMs:F0} ms exceeds limit {maxP95LatencyMs} ms.", errorRate);
+        }
+
+        // A model that calls most of the normal traffic anomalous answers quickly and without errors, but is useless.
+        if (input.InferenceCount >= minSamples && input.InferenceCount > 0 && (decimal)input.AnomalyCount / input.InferenceCount is var anomalyRate && anomalyRate > maxAnomalyRate)
+        {
+            return new HealthEvaluation(HealthVerdict.Fail, $"Anomaly rate {anomalyRate:P0} exceeds limit {maxAnomalyRate:P0}.", errorRate);
         }
 
         if (input.Elapsed < window)

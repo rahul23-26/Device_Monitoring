@@ -696,7 +696,7 @@ public sealed class RolloutOrchestrator(
         var telemetry = await db.InferenceTelemetry.AsNoTracking()
             .Where(t => t.ModelVersionId == campaign.ModelVersionId && deviceIds.Contains(t.DeviceId) && t.ReceivedAt >= since) // server time: device clocks may be wrong
             .GroupBy(_ => 1)
-            .Select(g => new { Inferences = g.Sum(t => t.InferenceCount), Failures = g.Sum(t => t.FailureCount), P95 = g.Max(t => t.LatencyP95Ms) })
+            .Select(g => new { Inferences = g.Sum(t => t.InferenceCount), Failures = g.Sum(t => t.FailureCount), Anomalies = g.Sum(t => t.AnomalyCount), P95 = g.Max(t => t.LatencyP95Ms) })
             .SingleOrDefaultAsync(ct);
         var input = new CanaryHealthInput(
             canary.Count,
@@ -706,8 +706,10 @@ public sealed class RolloutOrchestrator(
             telemetry?.Inferences ?? 0,
             telemetry?.Failures ?? 0,
             telemetry?.P95 ?? 0f,
-            ObservedFor(canary, now));
-        var evaluation = HealthPolicy.Evaluate(input, TimeSpan.FromSeconds(campaign.HealthWindowSeconds), campaign.MaxErrorRate, campaign.MaxP95LatencyMs, campaign.MinInferenceSamples);
+            ObservedFor(canary, now),
+            telemetry?.Anomalies ?? 0);
+        var maxAnomalyRate = await config.GetDecimalAsync(SystemConfigKeys.CampaignMaxAnomalyRate, 0.5m, ct);
+        var evaluation = HealthPolicy.Evaluate(input, TimeSpan.FromSeconds(campaign.HealthWindowSeconds), campaign.MaxErrorRate, campaign.MaxP95LatencyMs, campaign.MinInferenceSamples, maxAnomalyRate);
         return new HealthSnapshotDto(evaluation.Verdict, evaluation.Reason, input.TargetsTotal, input.TargetsHealthy, input.TargetsFailed, input.TargetsPending,
             input.InferenceCount, input.FailureCount, evaluation.ErrorRate, input.P95LatencyMs, (int)input.Elapsed.TotalSeconds, now);
     }

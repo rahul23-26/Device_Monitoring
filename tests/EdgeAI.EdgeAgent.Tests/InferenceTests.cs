@@ -149,4 +149,36 @@ public sealed class InferenceTests : IDisposable
         Assert.Equal(1f, WindowAggregator.Quantile([1], 0.95));
         Assert.Equal(2.5f, WindowAggregator.Quantile([1, 2, 3, 4], 0.5));
     }
+
+    [Fact]
+    public void Demo_baseline_matches_the_simulated_signal_and_reveals_drift()
+    {
+        var baseline = EdgeAI.ModelForge.SensorBaseline.Create(SimulatedSensorSource.FeatureNames);
+        using var faults = new FaultInjection();
+        Assert.All(Psi(), p => Assert.True(p.Value < 0.1, $"{p.Key}: {p.Value}"));
+        faults.Apply(new SimulationSwitches(false, false, 0, FeatureDrift: 0.25, AnomalyRate: 0));
+        Assert.Contains(Psi(), p => p.Value > 0.25);
+
+        Dictionary<string, double> Psi()
+        {
+            var source = new SimulatedSensorSource(faults, 10, seed: 5);
+            var samples = Enumerable.Range(0, 6000).Select(_ => source.Next()).ToList(); // ten minutes
+            return baseline.ToDictionary(b => b.Key, b =>
+            {
+                var counts = new long[b.Value.HistogramCounts.Length];
+                foreach (var sample in samples)
+                {
+                    var bin = 0;
+                    while (bin < counts.Length - 1 && sample.Features[b.Key] >= b.Value.HistogramEdges[bin + 1])
+                    {
+                        bin++;
+                    }
+
+                    counts[bin]++;
+                }
+
+                return (double)b.Value.HistogramCounts.Zip(counts, (e, o) => (E: Math.Max(1e-4, e / 50_000d), O: Math.Max(1e-4, o / 6000d))).Sum(x => (x.O - x.E) * Math.Log(x.O / x.E));
+            });
+        }
+    }
 }

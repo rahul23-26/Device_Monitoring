@@ -1,4 +1,5 @@
 using EdgeAI.API.Authentication;
+using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Devices;
 using EdgeAI.Application.Models;
 using EdgeAI.Shared.Agent;
@@ -11,8 +12,10 @@ namespace EdgeAI.API.Controllers;
 [Route("api/agent")]
 [AuthorizeDevice]
 [Produces("application/json")]
-public sealed class AgentController(IAgentService agent) : ControllerBase
+public sealed class AgentController(IAgentService agent, ICommandMailbox mailbox, ICurrentActor actor) : ControllerBase
 {
+    private const int MaxWaitSeconds = 25;
+
     /// <summary>Identity echo, server time, configuration, expected model version and the trusted signing keys.</summary>
     [HttpGet("me")]
     [ProducesResponseType<AgentMeResponse>(StatusCodes.Status200OK)]
@@ -25,6 +28,15 @@ public sealed class AgentController(IAgentService agent) : ControllerBase
     {
         await agent.HeartbeatAsync(heartbeat, ct);
         return NoContent();
+    }
+
+    /// <summary>Commands for the calling device. Holds the request up to "wait" seconds until one arrives.</summary>
+    [HttpGet("commands")]
+    [ProducesResponseType<DeviceCommandBatch>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<DeviceCommandBatch>> Commands([FromQuery] int wait, CancellationToken ct)
+    {
+        await agent.PingAsync(ct);
+        return Ok(new DeviceCommandBatch(await mailbox.ReceiveAsync(actor.DeviceId!.Value, TimeSpan.FromSeconds(Math.Clamp(wait, 0, MaxWaitSeconds)), ct)));
     }
 
     /// <summary>Connectivity probe used by the agent's buffer/reconnect logic.</summary>

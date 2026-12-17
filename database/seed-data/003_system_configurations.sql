@@ -10,6 +10,7 @@ INSERT INTO system_configurations (key, value, value_type, description, is_secre
   ('campaign.default_max_error_rate',     '0.05', 'Decimal', 'Default maximum inference error rate during canary (0..1).', false),
   ('campaign.default_max_p95_latency_ms', '500',  'Integer', 'Default maximum p95 inference latency during canary.', false),
   ('campaign.default_min_inference_samples','20', 'Integer', 'Minimum inferences on the new version before canary can pass.', false),
+  ('campaign.max_anomaly_rate',           '0.5',  'Decimal', 'A canary that reports more than this share of inputs as anomalies (0..1) fails.', false),
   ('campaign.health_evaluation_interval_seconds','10','Integer','How often the health evaluator inspects canary campaigns.', false),
   ('campaign.max_concurrent_notifications','50',  'Integer', 'Upper bound of deploy commands in flight per orchestrator tick.', false),
   ('rollback.sla_seconds',                '120',  'Integer', 'Acceptance target: auto rollback must complete within this many seconds of detection.', false),

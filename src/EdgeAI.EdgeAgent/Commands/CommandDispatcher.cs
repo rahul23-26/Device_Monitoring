@@ -26,14 +26,22 @@ public sealed class CommandDispatcher(DeploymentExecutor executor, AgentState st
         }
     }
 
-    public async Task HandleAsync(ReadOnlyMemory<byte> payload, CancellationToken ct)
+    public Task HandleAsync(ReadOnlyMemory<byte> payload, CancellationToken ct)
     {
         var command = Parse(payload.Span);
         if (command is null)
         {
             logger.LogWarning("Ignoring unparseable command ({Bytes} bytes)", payload.Length);
-            return;
+            return Task.CompletedTask;
         }
+
+        return HandleAsync(command, ct);
+    }
+
+    /// <summary>A command may arrive twice (broker and HTTP, or re-sent); only the first one is executed.</summary>
+    public async Task HandleAsync(DeviceCommand command, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(command);
 
         if (!Remember(command.CommandId))
         {

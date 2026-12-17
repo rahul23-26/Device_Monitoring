@@ -16,6 +16,7 @@ automatic rollback, offline buffering and a central Angular console.
 | 6 Device fleet management | Delivered, 169 tests green (`documentation/sdlc/phases/phase-06-device-fleet.md`) |
 | 7 Staged rollout and automatic rollback | Delivered, 177 tests green (`documentation/sdlc/phases/phase-07-rollout-rollback.md`) |
 | 8 Telemetry, device health and drift | Delivered, 194 tests green (`documentation/sdlc/phases/phase-08-telemetry-drift.md`) |
+| Demo rehearsal: five jury steps with 10 agent processes | Passed, 206 tests green (`documentation/testing/demo-rehearsal-report.md`) |
 | 9+ | In progress |
 
 Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).

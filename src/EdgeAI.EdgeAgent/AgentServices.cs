@@ -1,0 +1,67 @@
+using EdgeAI.EdgeAgent.Commands;
+using EdgeAI.EdgeAgent.Configuration;
+using EdgeAI.EdgeAgent.Deployment;
+using EdgeAI.EdgeAgent.Identity;
+using EdgeAI.EdgeAgent.Inference;
+using EdgeAI.EdgeAgent.Platform;
+using EdgeAI.EdgeAgent.Sensors;
+using EdgeAI.EdgeAgent.Simulation;
+using EdgeAI.EdgeAgent.Telemetry;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+
+namespace EdgeAI.EdgeAgent;
+
+/// <summary>Service registration of the agent, separate from Program so that a test can compose the real object graph.</summary>
+public static class AgentServices
+{
+    public static IServiceCollection AddEdgeAgent(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configuration);
+        services.AddOptions<AgentOptions>().Bind(configuration.GetSection(AgentOptions.SectionName))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.DeviceCode), "Agent:DeviceCode is required.")
+            .Validate(o => !string.IsNullOrWhiteSpace(o.ApiBaseUrl), "Agent:ApiBaseUrl is required.")
+            .ValidateOnStart();
+
+        services.AddSingleton<AgentState>();
+        services.AddSingleton<FaultInjection>();
+        services.AddSingleton<CertificateStore>();
+        services.AddSingleton<PlatformApiClient>();
+        services.AddSingleton<EnrollmentService>();
+        services.AddSingleton<SqliteBuffer>();
+        services.AddSingleton<ResourceSampler>();
+        services.AddSingleton<ModelStore>();
+        services.AddSingleton<PackageDownloader>();
+        services.AddSingleton<Func<IInferenceRuntime>>(sp =>
+        {
+            var o = sp.GetRequiredService<IOptions<AgentOptions>>().Value;
+            return o.InferenceRuntime.Equals("Http", StringComparison.OrdinalIgnoreCase)
+                ? () => new HttpInferenceRuntime(new Uri(o.HttpRuntimeUrl.TrimEnd('/') + "/"), o.InferenceThreads)
+                : () => new OnnxInProcessRuntime(o.InferenceThreads);
+        });
+        services.AddSingleton<Func<ISensorSource>>(sp =>
+        {
+            var o = sp.GetRequiredService<IOptions<AgentOptions>>().Value;
+            var state = sp.GetRequiredService<AgentState>();
+            var faults = sp.GetRequiredService<FaultInjection>();
+            var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Sensors");
+            return () => state.Configuration.SensorSource.Equals("mqtt", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(o.MqttHost)
+                ? new MqttSensorSource(o.MqttHost, o.MqttTls ? o.MqttPort : o.MqttPort, state.DeviceId ?? Guid.Empty, logger)
+                : new SimulatedSensorSource(faults, state.Configuration.SensorRateHz, o.DeviceCode.GetHashCode(StringComparison.Ordinal));
+        });
+        services.AddSingleton<HealthChecker>();
+        services.AddSingleton<MqttConnection>();
+        services.AddSingleton<ICommandChannel>(sp => sp.GetRequiredService<MqttConnection>());
+        services.AddSingleton<IProgressReporter, ProgressReporter>();
+        services.AddSingleton<DeploymentExecutor>();
+        services.AddSingleton<CommandDispatcher>();
+        services.AddSingleton<HttpCommandPoller>();
+        services.AddSingleton<InferencePipeline>();
+        services.AddSingleton<TelemetryUploader>();
+        services.AddHostedService<AgentWorker>();
+        return services;
+    }
+}

@@ -3,11 +3,13 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using EdgeAI.EdgeAgent.Configuration;
 using EdgeAI.EdgeAgent.Identity;
+using EdgeAI.EdgeAgent.Platform;
 using EdgeAI.EdgeAgent.Simulation;
 using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MQTTnet;
+using MQTTnet.Formatter;
 using MQTTnet.Protocol;
 
 namespace EdgeAI.EdgeAgent.Commands;
@@ -17,7 +19,7 @@ namespace EdgeAI.EdgeAgent.Commands;
 /// presence with a Last-Will so the server marks the device Offline the moment the session drops, and publishes
 /// deployment progress. Reconnects with backoff; the "disconnected" fault switch tears the session down on purpose.
 /// </summary>
-public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateStore store, AgentState state, CommandDispatcher dispatcher, FaultInjection faults, ILogger<MqttConnection> logger) : ICommandChannel, IDisposable
+public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateStore store, AgentState state, FaultInjection faults, ILogger<MqttConnection> logger) : ICommandChannel, IDisposable
 {
     private readonly AgentOptions _options = options.Value;
     private readonly IMqttClient _client = new MqttClientFactory().CreateMqttClient();
@@ -31,11 +33,13 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
 
     public static string ProgressTopic(Guid deviceId, Guid campaignId) => $"edgeai/devices/{deviceId}/deployments/{campaignId}";
 
-    public async Task RunAsync(CancellationToken ct)
+    /// <param name="onCommand">Receives raw command payloads. Passed in by the worker: the dispatcher reports progress through this connection, so it cannot be a constructor dependency.</param>
+    public async Task RunAsync(Func<byte[], CancellationToken, Task> onCommand, CancellationToken ct)
     {
+        ArgumentNullException.ThrowIfNull(onCommand);
         if (string.IsNullOrWhiteSpace(_options.MqttHost))
         {
-            logger.LogWarning("Agent:MqttHost is empty; commands cannot be received (HTTP heartbeat only)");
+            logger.LogInformation("Agent:MqttHost is empty; commands are received over HTTPS");
             return;
         }
 
@@ -44,7 +48,7 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
         {
             if (e.ApplicationMessage.Topic == CommandsTopic(deviceId))
             {
-                await dispatcher.HandleAsync(e.ApplicationMessage.Payload.ToArray(), ct);
+                await onCommand(e.ApplicationMessage.Payload.ToArray(), ct);
             }
         };
 
@@ -150,6 +154,7 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
         var will = new Presence(false, AgentState.AgentVersion, state.CurrentVersionId, DateTimeOffset.UtcNow);
         var builder = new MqttClientOptionsBuilder()
             .WithTcpServer(_options.MqttHost, _options.MqttPort)
+            .WithProtocolVersion(MqttProtocolVersion.V500) // 3.1.1 cannot ask the broker to publish the last will on disconnect
             .WithClientId($"device-{_options.DeviceCode}")
             .WithCleanSession()
             .WithKeepAlivePeriod(TimeSpan.FromSeconds(30))
@@ -176,24 +181,8 @@ public sealed class MqttConnection(IOptions<AgentOptions> options, CertificateSt
                 }
                 else
                 {
-                    var ca = store.LoadCaChain();
-                    if (!string.IsNullOrEmpty(_options.CaCertificateFile) && File.Exists(_options.CaCertificateFile))
-                    {
-                        ca.ImportFromPemFile(_options.CaCertificateFile);
-                    }
-
-                    if (ca.Count > 0)
-                    {
-                        tls.WithCertificateValidationHandler(args =>
-                        {
-                            using var chain = new X509Chain();
-                            chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
-                            chain.ChainPolicy.CustomTrustStore.AddRange(ca);
-                            chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
-                            using var leaf = new X509Certificate2(args.Certificate);
-                            return chain.Build(leaf);
-                        });
-                    }
+                    var cas = ServerTrust.LoadPrivateCas(_options, store);
+                    tls.WithCertificateValidationHandler(args => ServerTrust.IsTrusted(args.Certificate, args.Chain, args.SslPolicyErrors, cas));
                 }
             });
         }

@@ -11,16 +11,18 @@ public sealed class FaultInjection : IDisposable
     private readonly object _lock = new();
     private SimulationSwitches _switches = new(false, false, 0, 0, 0);
     private CancellationTokenSource? _cpuSpike;
+    private DateTimeOffset _reconnectAt;
 
     public SimulationSwitches Snapshot => _switches;
 
-    public bool Disconnected => _switches.Disconnected;
+    public bool Disconnected => _switches.Disconnected && DateTimeOffset.UtcNow < _reconnectAt;
 
     public void Apply(SimulationSwitches? switches)
     {
         var next = switches ?? new SimulationSwitches(false, false, 0, 0, 0);
         lock (_lock)
         {
+            _reconnectAt = DateTimeOffset.UtcNow.AddSeconds(Math.Clamp(next.DisconnectSeconds, 5, 3600));
             _switches = next;
             if (next.CpuSpike && _cpuSpike is null)
             {

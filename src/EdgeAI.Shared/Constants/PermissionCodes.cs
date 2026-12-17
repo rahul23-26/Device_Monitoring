@@ -68,6 +68,7 @@ public static class SystemConfigKeys
     public const string CampaignDefaultMaxErrorRate = "campaign.default_max_error_rate";
     public const string CampaignDefaultMaxP95LatencyMs = "campaign.default_max_p95_latency_ms";
     public const string CampaignDefaultMinInferenceSamples = "campaign.default_min_inference_samples";
+    public const string CampaignMaxAnomalyRate = "campaign.max_anomaly_rate";
     public const string CampaignHealthEvaluationIntervalSeconds = "campaign.health_evaluation_interval_seconds";
     public const string CampaignMaxConcurrentNotifications = "campaign.max_concurrent_notifications";
     public const string RollbackSlaSeconds = "rollback.sla_seconds";

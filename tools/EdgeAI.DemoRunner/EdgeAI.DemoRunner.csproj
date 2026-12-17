@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EdgeAI.DemoRunner</RootNamespace>
+    <NoWarn>$(NoWarn);CA1303;CA2007;CA1031;CA1032;CA1064;CA5399;CA2000;CA2234;CA1812</NoWarn>
+  </PropertyGroup>
+</Project>
