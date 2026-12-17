@@ -54,12 +54,14 @@ Conventions
 | GET | `/api/models/{id}/versions/{versionId}` | JWT:models.read | Version, package, signature, compatibility |
 | PUT | `/api/models/{id}/versions/{versionId}` | JWT:models.manage | Update specs/compatibility while status <= Verified |
 | POST | `/api/models/{id}/versions/{versionId}/package` | JWT:models.manage | Build manifest + `.edgepkg` |
-| POST | `/api/models/{id}/sign` | JWT:models.sign | body `{versionId}` -> sign current package (Vault Transit) |
+| POST | `/api/models/{id}/sign` | JWT:models.sign | body `{versionId}` -> sign current package manifest (ECDSA P-256/SHA-256, Vault Transit or local key); Packaged -> Signed |
 | POST | `/api/models/{id}/verify` | JWT:models.read | body `{versionId}` -> verify signature + hashes; records result |
 | POST | `/api/models/{id}/versions/{versionId}/release` | JWT:models.manage | Verified -> Released (deployable) |
 | POST | `/api/models/{id}/versions/{versionId}/deprecate` | JWT:models.manage | Released -> Deprecated (no new campaigns) |
+| POST | `/api/models/{id}/versions/{versionId}/revoke` | JWT:models.sign | body `{reason}`; any state after Signed -> Revoked, signatures marked Failed |
 | GET | `/api/models/{id}/versions/{versionId}/manifest` | JWT:models.read | Manifest JSON |
-| GET | `/api/models/{id}/versions/{versionId}/download` | JWT:models.read | Presigned package URL (5 min) |
+| GET | `/api/models/{id}/versions/{versionId}/download` | JWT:models.read | `{url, expiresAt, sha256, sizeBytes, packageId}`: presigned MinIO URL (TTL `package.download_url_ttl_seconds`), or the `download/content` endpoint when storage cannot presign |
+| GET | `/api/models/{id}/versions/{versionId}/download/content` | JWT:models.read | Streams the current `.edgepkg` (application/zip) |
 | GET | `/api/models/{id}/versions/{versionId}/compatibility` | JWT:models.read | Device classes + count of compatible devices per group |
 
 ## 4. Devices and groups (DOM-03)
@@ -69,7 +71,7 @@ Conventions
 | POST | `/api/devices/enrollment-tokens` | JWT:devices.manage | Create one-time enrollment token (class, optional group, TTL) |
 | GET | `/api/devices/enrollment-tokens` | JWT:devices.read | List (hashed; shows used/expired) |
 | DELETE | `/api/devices/enrollment-tokens/{id}` | JWT:devices.manage | Revoke unused token |
-| POST | `/api/devices/register` | anonymous + enrollment token (rate limited) | Register device with CSR -> certificate, ids, endpoints, pinned signing public key |
+| POST | `/api/devices/register` | anonymous + enrollment token (rate limited, `RateLimiting:EnrollmentPerMinute`) | Register device with CSR -> certificate (CN = device code), CA chain, endpoints, trusted signing keys, configuration. 401 unknown/used/expired/revoked token, 403 class mismatch, 409 code already holds an active certificate, 422 CSR invalid or CN mismatch |
 | GET | `/api/devices` | JWT:devices.read | Paged; filters: `groupId`, `classId`, `location`, `status`, `health`, `modelVersionId`, `search` |
 | GET | `/api/devices/{id}` | JWT:devices.read | Device, class, groups, certificate, current model, last telemetry |
 | PUT | `/api/devices/{id}` | JWT:devices.manage | Name, location, maintenance flag |
@@ -79,7 +81,7 @@ Conventions
 | PUT | `/api/devices/{id}/status` | JWT:devices.manage | Set `Maintenance` / clear |
 | GET | `/api/devices/{id}/certificates` | JWT:devices.read | Certificate history |
 | POST | `/api/devices/{id}/certificates/revoke` | JWT:devices.manage | Revoke active cert (device must re-enrol) |
-| POST | `/api/devices/{id}/certificates/renew` | mTLS:device | Agent-initiated renewal with new CSR |
+| POST | `/api/devices/{id}/certificates/renew` | mTLS:device | Agent-initiated renewal with new CSR; 403 when `{id}` is not the caller. Previous certificate stays valid until it expires |
 | GET | `/api/devices/{id}/deployments` | JWT:devices.read | Per-device deployment history |
 | GET | `/api/device-classes` | JWT:devices.read | Classes |
 | GET | `/api/device-groups` | JWT:devices.read | Groups with device counts and status breakdown |
@@ -92,12 +94,15 @@ Conventions
 
 ## 5. Agent-facing endpoints (consumed by DOM-02, all mTLS)
 
+Device identity comes only from the client certificate: chain to the device CA, validity period, SHA-256 thumbprint matched to an `Active` row in `device_certificates`. Revoked -> 403, anything else -> 401 with `WWW-Authenticate: ClientCertificate`. Kestrel terminates mTLS directly; behind a TLS-terminating gateway the certificate arrives in the header named by `DeviceAuth:ForwardedCertificateHeader` (the gateway must strip it from inbound traffic).
+
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | GET | `/api/agent/me` | mTLS:device | Identity echo, server time, assigned configuration, current expected model version |
 | POST | `/api/agent/heartbeat` | mTLS:device | Fallback presence when MQTT unavailable (agent version, uptime) |
-| GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL, only if the device has a target for that package |
-| POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` |
+| GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL (or `.../download/content` streamed by the API), only if the device has a target in an active campaign shipping that package; 403 otherwise |
+| POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` (202). Monotonic: late/duplicate reports never move a target backwards; Healthy/RolledBack update the device's current version |
+| GET | `/api/agent/commands` | mTLS:device | Commands waiting for the calling device, `?wait=0..25` seconds (long poll). Used when the device has no MQTT session; a command that arrives both ways runs once |
 | GET | `/api/agent/ping` | mTLS:device | Connectivity probe for the buffer's reconnect logic |
 
 ## 6. Deployments (DOM-04)
@@ -126,11 +131,11 @@ Conventions
 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
-| POST | `/api/telemetry/inference` | mTLS:device | Batch of inference windows (max 500) -> `202 {acceptedBatchIds[]}`; duplicates acknowledged, not re-stored |
+| POST | `/api/telemetry/inference` | mTLS:device | Batch of inference windows (max 500) -> `202 {acceptedIds[], stored, duplicates, rejectedIds[]?}` after the commit; duplicates acknowledged, not re-stored; rejected ids can never be stored and are dropped by the agent |
 | POST | `/api/telemetry/device` | mTLS:device | Batch of resource samples |
 | GET | `/api/telemetry/dashboard` | JWT:telemetry.read | KPI block (12 KPIs from spec section 4) with `?range=1h|24h|7d` |
-| GET | `/api/telemetry/stream` | JWT:telemetry.read | SSE for live KPI deltas |
-| GET | `/api/telemetry/devices/{id}` | JWT:telemetry.read | Device time-series: latency, counts, errors, cpu/mem/disk, connectivity, buffered items; `?from&to&bucket=1m` |
+| GET | `/api/telemetry/stream` | JWT:telemetry.read | SSE: the dashboard every 5 s (`?range`, `?access_token` for EventSource) |
+| GET | `/api/telemetry/devices/{id}` | JWT:telemetry.read | Device time-series: latency, counts, errors, cpu/mem/disk, connectivity, buffered items; `?from&to&bucketSeconds` (default: last hour, at most 31 days) |
 | GET | `/api/telemetry/models/{id}` | JWT:telemetry.read | Model (all versions) time-series and per-version comparison |
 | GET | `/api/telemetry/models/{id}/versions/{versionId}` | JWT:telemetry.read | Per-version metrics across fleet |
 | GET | `/api/telemetry/errors` | JWT:telemetry.read | Error analysis: grouped by error type, device, version |
@@ -155,7 +160,7 @@ Conventions
 | GET | `/api/audit-logs/{id}` | JWT:audit.read | |
 | GET | `/api/system/configurations` | JWT:system.manage | Non-secret settings (presence timeout, retention, canary defaults, thresholds) |
 | PUT | `/api/system/configurations/{key}` | JWT:system.manage | Validated per `value_type`; audited |
-| GET | `/api/system/signing-keys` | JWT:system.manage | Active signing key id and public key (PEM) |
+| GET | `/api/system/signing-keys` | JWT:system.manage | All trusted signing keys (id, public key PEM, active flag, created) |
 | POST | `/api/system/signing-keys/rotate` | JWT:system.manage | Create new key version; old remains valid for verification |
 | GET | `/api/system/ca` | JWT:system.manage | CA chain, issued/revoked counts |
 | GET | `/health/live` | anonymous | Liveness |

@@ -6,8 +6,21 @@ automatic rollback, offline buffering and a central Angular console.
 
 ## Status
 
-Phase 1 (requirement analysis and architecture design) delivered - **awaiting approval before
-implementation**. See `documentation/architecture/`.
+| Phase | State |
+|-------|-------|
+| 1 Architecture | Approved 2026-12-17 |
+| 2 Database design and migrations | Delivered (`documentation/sdlc/phases/phase-02-database.md`) |
+| 3 Backend setup and authentication | Delivered, 100 tests green (`documentation/sdlc/phases/phase-03-backend-auth.md`) |
+| 4 Model packaging and signature verification | Delivered, 136 tests green (`documentation/sdlc/phases/phase-04-model-packaging.md`) |
+| 5 Edge agent and AI services | Delivered, 156 tests green (`documentation/sdlc/phases/phase-05-edge-agent.md`) |
+| 6 Device fleet management | Delivered, 169 tests green (`documentation/sdlc/phases/phase-06-device-fleet.md`) |
+| 7 Staged rollout and automatic rollback | Delivered, 177 tests green (`documentation/sdlc/phases/phase-07-rollout-rollback.md`) |
+| 8 Telemetry, device health and drift | Delivered, 194 tests green (`documentation/sdlc/phases/phase-08-telemetry-drift.md`) |
+| Demo rehearsal: five jury steps with 10 agent processes | Passed, 206 tests green (`documentation/testing/demo-rehearsal-report.md`) |
+| 9 Console | Delivered, 25 unit tests and browser checks green (`documentation/sdlc/phases/phase-09-console.md`) |
+| 10+ | In progress |
+
+Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).
 
 ## Branches
 
@@ -28,7 +41,7 @@ The architecture documents and the OpenAPI contract are kept identical on both d
 | 3 | Functional requirements | `documentation/architecture/07-traceability-matrix.md` | Draft |
 | 4 | Non-functional requirements | `documentation/architecture/01-problem-understanding.md` section 4 | Draft |
 | 5 | Software architecture | `documentation/architecture/02-solution-architecture.md` | Draft |
-| 6 | Database ER diagram | `documentation/database/er-diagram.md` | Draft |
+| 6 | Database ER diagram | `documentation/database/er-diagram.md`, column level: `documentation/database/schema.md` | Done (Phase 2) |
 | 7 | API documentation | `documentation/api/api-catalog.md` | Draft (catalog) |
 | 8 | Module-wise technical documentation | `documentation/modules/` | Pending |
 | 9 | Deployment guide | `documentation/deployment/` | Pending |
@@ -38,7 +51,7 @@ The architecture documents and the OpenAPI contract are kept identical on both d
 | 13 | Test execution report | `documentation/testing/test-execution-report.md` | Pending |
 | 14 | User manual | `documentation/user-manual/` | Pending |
 | 15 | Demo execution guide | `documentation/architecture/08-demo-strategy.md` (strategy); guide pending | Draft |
-| 16 | SDLC documentation | `documentation/architecture/05-timeline-and-phases.md`; `documentation/sdlc/` pending | Draft |
+| 16 | SDLC documentation | `documentation/architecture/05-timeline-and-phases.md`, phase reports in `documentation/sdlc/phases/` | In progress |
 | 17 | Known limitations and future enhancements | `documentation/limitations.md` | Pending |
 
 Also: decisions and assumptions (`00-decisions-and-assumptions.md`), project structure (`03-`),
