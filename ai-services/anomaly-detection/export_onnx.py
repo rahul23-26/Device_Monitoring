@@ -49,7 +49,7 @@ def main() -> None:
     import onnxruntime as ort
 
     folder = Path(__file__).parent / "models" / args.version
-    trained = keras.saving.load_model(folder / "model.keras", safe_mode=False)
+    trained = keras.saving.load_model(folder / "model.keras")
     target = folder / f"vibration-anomaly-ae-{args.version}.onnx"
     onnx.save(build(trained.get_layer("encoder").get_weights(), trained.get_layer("decoder").get_weights()), str(target))
 

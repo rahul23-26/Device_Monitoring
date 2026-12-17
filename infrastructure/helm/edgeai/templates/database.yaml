@@ -1,0 +1,55 @@
+{{- if .Values.database.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: database, labels: { app.kubernetes.io/name: database, app.kubernetes.io/part-of: edgeai } }
+spec:
+  serviceName: database
+  replicas: 1
+  selector: { matchLabels: { app.kubernetes.io/name: database } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: database, app.kubernetes.io/part-of: edgeai } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 999, fsGroup: 999, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: database
+          image: {{ .Values.images.database }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          env:
+            - { name: POSTGRES_USER, value: edgeai }
+            - { name: POSTGRES_DB, value: edgeai }
+            - { name: POSTGRES_PASSWORD_FILE, value: /run/secrets/database-password }
+          ports: [{ name: postgres, containerPort: 5432 }]
+          readinessProbe: { exec: { command: [pg_isready, -U, edgeai, -d, edgeai] }, periodSeconds: 5 }
+          resources: {{ toJson .Values.resources.database }}
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql }
+            - { name: secrets, mountPath: /run/secrets, readOnly: true }
+      volumes:
+        - { name: secrets, secret: { secretName: {{ .Values.secretName }}, items: [{ key: database-password, path: database-password }] } }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.storageClassName }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: { requests: { storage: {{ .Values.database.storage }} } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: database }
+spec:
+  selector: { app.kubernetes.io/name: database }
+  ports: [{ name: postgres, port: 5432, targetPort: postgres }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: database }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: database } }
+  ingress:
+    - ports: [{ port: postgres }]
+      from: [{ podSelector: { matchLabels: { app.kubernetes.io/name: api } } }]
+{{- end }}

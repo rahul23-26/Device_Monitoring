@@ -1,0 +1,6 @@
+apiVersion: v2
+name: edgeai
+description: Universal Edge AI Deployment Framework - platform API, console, device broker and database
+type: application
+version: 1.0.0
+appVersion: "1.0.0"

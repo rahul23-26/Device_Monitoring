@@ -28,7 +28,10 @@ def build_model(hidden: int, seed: int):
     h = keras.layers.Dense(hidden, activation="relu", name="encoder")(inputs)
     x_hat = keras.layers.Dense(len(FEATURES), name="decoder")(h)
     # Output is the per-sample mean squared reconstruction error so the edge agent reads a single anomaly score.
-    error = keras.layers.Lambda(lambda t: keras.ops.mean(keras.ops.square(t[0] - t[1]), axis=1, keepdims=True), output_shape=(1,), name="reconstruction_error")([x_hat, inputs])
+    # Built from standard layers only: a saved model with a Python function in it cannot be loaded safely elsewhere.
+    difference = keras.layers.Subtract(name="difference")([x_hat, inputs])
+    squared = keras.layers.Multiply(name="squared")([difference, difference])
+    error = keras.layers.GlobalAveragePooling1D(name="reconstruction_error")(keras.layers.Reshape((len(FEATURES), 1))(squared))
     autoencoder = keras.Model(inputs, x_hat, name="autoencoder")
     scorer = keras.Model(inputs, error, name="anomaly_scorer")
     return autoencoder, scorer

@@ -20,7 +20,7 @@ def main() -> None:
     import tensorflow as tf
 
     folder = Path(__file__).parent / "models" / args.version
-    model = keras.saving.load_model(folder / "model.keras", safe_mode=False)
+    model = keras.saving.load_model(folder / "model.keras")
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
     converter.optimizations = []
     tflite_model = converter.convert()

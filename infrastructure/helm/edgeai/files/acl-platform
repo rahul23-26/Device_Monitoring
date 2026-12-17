@@ -1,0 +1,4 @@
+user edgeai-api
+topic write edgeai/devices/+/commands
+topic read edgeai/devices/+/status
+topic read edgeai/devices/+/deployments/#

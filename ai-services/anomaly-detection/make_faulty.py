@@ -32,7 +32,7 @@ def main() -> None:
     src = root / args.source
     dst = root / args.version
     dst.mkdir(parents=True, exist_ok=True)
-    model = keras.saving.load_model(src / "model.keras", safe_mode=False)
+    model = keras.saving.load_model(src / "model.keras")
     decoder = model.get_layer("decoder")
     kernel, bias = decoder.get_weights()
     kernel = kernel * args.gain
