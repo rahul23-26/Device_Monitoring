@@ -29,6 +29,24 @@ public sealed class MqttDeviceBridge(IOptions<MqttOptions> options, IServiceScop
 {
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// The broker admits devices by the certificates of the device authority. A local authority is created on first use;
+    /// asking for it here means its certificate exists as soon as the platform runs, before the first device registers,
+    /// so the broker can be configured and started right away.
+    /// </summary>
+    private async Task EnsureDeviceAuthorityAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<ICertificateAuthority>().GetCaChainPemAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "The device certificate authority is not available yet; it is asked again when the first device registers");
+        }
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var settings = options.Value;
@@ -37,6 +55,7 @@ public sealed class MqttDeviceBridge(IOptions<MqttOptions> options, IServiceScop
             return;
         }
 
+        await EnsureDeviceAuthorityAsync(stoppingToken);
         using var client = new MqttClientFactory().CreateMqttClient();
         client.ApplicationMessageReceivedAsync += async e =>
         {
