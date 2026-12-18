@@ -5,6 +5,7 @@
   <ItemGroup>
     <ProjectReference Include="..\EdgeAI.Domain\EdgeAI.Domain.csproj" />
     <ProjectReference Include="..\EdgeAI.Shared\EdgeAI.Shared.csproj" />
+    <ProjectReference Include="..\EdgeAI.Integration\EdgeAI.Integration.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore" />

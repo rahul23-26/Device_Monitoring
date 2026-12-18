@@ -20,7 +20,7 @@ public interface IPresenceService
     Task<int> SweepOfflineAsync(CancellationToken ct);
 }
 
-public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader config, INotificationPublisher notifications, TimeProvider clock, ILogger<PresenceService> logger) : IPresenceService
+public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader config, INotificationPublisher notifications, Registry.ICapabilityService capabilities, TimeProvider clock, ILogger<PresenceService> logger) : IPresenceService
 {
     public async Task MarkSeenAsync(Guid deviceId, PresenceUpdate update, CancellationToken ct)
     {
@@ -64,6 +64,11 @@ public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader con
         }
 
         await db.SaveChangesAsync(ct);
+        if (update.Heartbeat?.Runtime is { } runtime)
+        {
+            // What the agent says about the runtime it carries is a discovered capability; it is written only when it changes.
+            await capabilities.RecordDiscoveredAsync(deviceId, Registry.AgentFacts.FromRuntime(runtime), ct);
+        }
     }
 
     public async Task<int> SweepOfflineAsync(CancellationToken ct)
@@ -71,8 +76,9 @@ public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader con
         var offlineAfter = await config.GetIntAsync(SystemConfigKeys.PresenceOfflineAfterSeconds, 90, ct);
         var cutoff = clock.GetUtcNow().AddSeconds(-offlineAfter);
         var now = clock.GetUtcNow();
+        // Only devices that report themselves are swept: a device read through an adapter is as alive as its connection, which its host records.
         var stale = await db.Devices.AsNoTracking()
-            .Where(d => (d.Status == DeviceStatus.Online || d.Status == DeviceStatus.Error) && (d.LastSeenAt == null || d.LastSeenAt < cutoff))
+            .Where(d => d.IntegrationMode == Domain.Entities.DeviceIntegrationMode.NativeEdgeAgent && (d.Status == DeviceStatus.Online || d.Status == DeviceStatus.Error) && (d.LastSeenAt == null || d.LastSeenAt < cutoff))
             .OrderBy(d => d.DeviceCode).Select(d => new { d.Id, d.DeviceCode }).ToListAsync(ct);
         if (stale.Count == 0)
         {

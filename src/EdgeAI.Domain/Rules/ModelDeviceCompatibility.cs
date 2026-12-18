@@ -162,12 +162,26 @@ public static class ModelDeviceCompatibility
             checks.Add(new("external_data", CheckOutcome.Fail, $"The model needs the external data file \"{file}\", which is not part of the package."));
         }
 
+        return Decide(checks, path, executor?.DeviceId);
+    }
+
+    /// <summary>Adds checks made outside the engine (the origin of a fact, the state of the model file) and decides again by the same rule.</summary>
+    public static CompatibilityReport With(CompatibilityReport report, IEnumerable<CompatibilityCheck> more)
+    {
+        ArgumentNullException.ThrowIfNull(report);
+        ArgumentNullException.ThrowIfNull(more);
+        var executor = report.ExecutionDeviceId;
+        return Decide([.. report.Checks, .. more], report.Path, executor);
+    }
+
+    private static CompatibilityReport Decide(List<CompatibilityCheck> checks, ExecutionPath path, Guid? executor)
+    {
         var result = checks.Any(c => c.Outcome == CheckOutcome.Fail) ? CompatibilityResult.Incompatible
             : checks.Any(c => c.Outcome == CheckOutcome.Unknown) ? CompatibilityResult.CompatibilityUnknown
             : checks.Any(c => c.Outcome == CheckOutcome.Warning) ? CompatibilityResult.CompatibleWithWarning
             : path == ExecutionPath.Gateway ? CompatibilityResult.GatewayExecutionRequired
             : CompatibilityResult.DirectExecutionSupported;
-        return new CompatibilityReport(result, path, result == CompatibilityResult.Incompatible ? null : executor?.DeviceId, checks);
+        return new CompatibilityReport(result, path, result == CompatibilityResult.Incompatible ? null : executor, checks);
     }
 
     private static void Executor(ModelRequirements model, ExecutorFacts device, List<CompatibilityCheck> checks)
