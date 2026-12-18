@@ -26,6 +26,21 @@ automatic rollback, offline buffering and a central Angular console.
 Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).
 Install on a server: `documentation/deployment/deployment-guide.md`. All 34 modules: `documentation/modules/module-catalogue.md`.
 
+## Run it with Docker, demo data included
+
+Needs Docker (Docker Desktop on Windows, with Git Bash for these commands). From a fresh clone of `main`:
+
+```bash
+cd infrastructure/docker
+./setup.sh 192.168.1.20               # once, with the IP address of this machine: random secrets, certificates, .env
+docker compose up -d --build --wait   # first time about 20 minutes
+```
+
+Console: `https://localhost/`, user `admin`, password in `infrastructure/docker/secrets/Bootstrap__AdminPassword`.
+The first start loads the demo snapshot (`infrastructure/docker/demo-data/`): devices, trained models, deployments, readings
+and users of the demo platform. No secret is in the repository; `setup.sh` creates them for each installation.
+Details, Windows notes and how to start empty: [deployment guide, section A](documentation/deployment/deployment-guide.md#a-docker-compose).
+
 ## Run it locally with a real database and a real device
 
 No Docker needed: your PostgreSQL server, the API with the console, an MQTT broker, and the edge agent on the same

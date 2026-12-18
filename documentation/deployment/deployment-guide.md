@@ -22,12 +22,11 @@ For a developer's machine, with your own PostgreSQL and the machine itself as a 
 
 ## A. Docker Compose
 
-Needs Docker Engine with the Compose plugin, `openssl`, `git`, and internet access for the first build.
+Needs Docker Engine with the Compose plugin (2.20 or newer), `openssl`, `git`, and internet access for the first build.
+On Windows: Docker Desktop, and Git Bash for the commands below (see [Docker Desktop on Windows](#docker-desktop-on-windows)).
 
 ```bash
-git clone -b developement-backend <repository> /opt/edgeai && cd /opt/edgeai
-git fetch origin devlopment-frontend && git checkout FETCH_HEAD -- frontend     # not needed once both are merged to main
-cd infrastructure/docker
+git clone <repository> /opt/edgeai && cd /opt/edgeai/infrastructure/docker     # main holds backend and frontend
 ./setup.sh edge.example.org          # name or IP address under which people and devices reach the server
 docker compose up -d --build --wait
 ```
@@ -48,6 +47,41 @@ trusted on the PC. To use an official certificate, put `server.crt` (with the fu
 running `setup.sh`.
 
 **Keep a copy of `secrets/` in a safe place.** Without the key of the device authority every device must register again.
+
+### Demo data
+
+The first start fills the empty database with a copy of the demo platform, so a fresh clone shows real content at once: its
+devices, device groups, trained and signed models with their versions, deployments with their rollbacks, readings, drift,
+notifications, audit trail and users. It lives in `infrastructure/docker/demo-data/` (database dump of about 48 MB and the
+model files) and is loaded by the one-shot service `demo-data` before the API starts. A database that already holds data is
+never touched, so later starts and updates keep what you changed.
+
+| | |
+|---|---|
+| Administrator | `admin` with the password of **this** installation (`secrets/Bootstrap__AdminPassword`); the snapshot holds no password for it |
+| Other users of the snapshot | Keep their passwords from the demo platform. Sign in as `admin` and give them new ones under Users & Roles |
+| Devices of the snapshot | Show as offline: they belong to the demo platform. New devices register as usual (Devices > Add device) |
+| Models of the snapshot | Keep their signatures: the packages verify with the public key that comes with the snapshot; new packages are signed with the key of this installation |
+| Not in the snapshot | Private keys, secrets, sign-in sessions, open enrolment tokens |
+
+`EDGEAI_DEMO_DATA=none` in `.env` starts an empty platform instead (reference data and the administrator only).
+To start again from the snapshot, remove the data with `docker compose down -v` (everything in the database is lost), then
+`docker compose up -d --wait`.
+
+To renew the snapshot from a running platform (needs the PostgreSQL client tools):
+`PGHOST=localhost PGPORT=5433 PGUSER=postgres demo-data/make-snapshot.sh <database> <folder with storage/ and keys/>`.
+It removes sign-in sessions, open enrolment tokens and the administrator's password from the copy and takes only the public
+signing keys.
+
+### Docker Desktop on Windows
+
+- Docker Desktop needs WSL 2 (`wsl --install --no-distribution` as administrator, then restart) and, without administrator
+  rights, membership in the local group `docker-users`.
+- Run `setup.sh` and `docker compose` in Git Bash. Give `setup.sh` the IP address of the PC (`ipconfig`), not `localhost`:
+  devices and the simulated gateways use this address; the console also answers on `https://localhost/`.
+- Ports 80, 443, 7443 and 8883 must be free on the PC. Another program on them stops the start with "port is already allocated".
+- The first start downloads and builds about 2.5 GB of images; on a 4-core PC it took about 20 minutes. Later starts take
+  less than a minute.
 
 ### Backup and restore
 
