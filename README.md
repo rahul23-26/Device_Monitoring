@@ -21,9 +21,58 @@ automatic rollback, offline buffering and a central Angular console.
 | 10 Common modules, integration and load tests | Delivered, 232 backend and 33 console tests green (`documentation/sdlc/phases/phase-10-common-modules-and-tests.md`) |
 | 11 Containers, server installation, CI/CD | Delivered; installation on the target server open (`documentation/sdlc/phases/phase-11-deployment.md`) |
 | 12 Documentation | Delivered |
+| 13 Real database and real device | Delivered; run with a real device on PostgreSQL 17.5, see `documentation/testing/real-environment-test-report.md` (`documentation/sdlc/phases/phase-13-real-database-and-device.md`) |
 
 Build: `dotnet build EdgeAI.slnx` (requires the .NET 10 SDK, see `documentation/deployment/environment-prerequisites.md`).
 Install on a server: `documentation/deployment/deployment-guide.md`. All 34 modules: `documentation/modules/module-catalogue.md`.
+
+## Run it locally with a real database and a real device
+
+No Docker needed: your PostgreSQL server, the API with the console, an MQTT broker, and the edge agent on the same
+machine as a real device that measures the machine itself. Nothing generates data. Each step with its expected
+output and the problems you may meet: `documentation/deployment/local-real-environment.md`.
+
+```bash
+# 1  Settings (no secrets in this file). Needs .NET SDK 10, PostgreSQL 17 or 18 with psql, Node.js 22, OpenSSL, bash.
+cp .env.example .env                 # edit EDGEAI_HOME, PGHOST, PGPORT, PG_ADMIN_USER, APP_DB, APP_ROLE, DEVICE_CODE
+set -a; . ./.env; set +a             # repeat in every new terminal
+
+# 2  Folders, TLS certificate, random secrets, login role and empty database (database/01_database_setup)
+scripts/local/setup.sh
+
+# 3  Schema: created by the API at its first start. With SQL scripts instead: database/README.md, then MIGRATE=false below.
+
+# 4  Programs and console
+scripts/local/build.sh
+(cd frontend/edge-ai-dashboard && npm ci && npx ng build)
+
+# 5  Platform, in a terminal of its own.  Console: https://localhost:9443  user admin
+scripts/local/start-platform.sh
+curl -k https://localhost:9443/health/ready                    # Healthy
+
+# 6  MQTT broker, in a terminal of its own
+scripts/local/start-broker.sh
+
+# 7  One-time enrolment token for the device
+scripts/local/enrol-device.sh
+
+# 8  Edge agent as a real device, in a terminal of its own
+scripts/local/start-agent.sh
+
+# 9  What the platform measured: database, broker, device, data source
+scripts/local/check.sh                                         # "mode":"Real" ... data System
+
+# 10 After 30 minutes of recording: train a model on the device's own data and roll it out
+IGNORE=disk_used_pct scripts/local/publish-model.sh "$EDGEAI_HOME/agent/samples.csv" workstation-health 1.0.0 "$DEVICE_CODE"
+
+# 11 A deliberately wrong version is rolled back automatically; the duration is stored
+node scripts/local/make-wrong-samples.mjs "$EDGEAI_HOME/agent/samples.csv" "$EDGEAI_HOME/models/samples-wrong.csv"
+IGNORE=disk_used_pct scripts/local/publish-model.sh "$EDGEAI_HOME/models/samples-wrong.csv" workstation-health 1.0.1 "$DEVICE_CODE"
+sleep 70; scripts/local/check.sh                               # 1.0.1 -> 1.0.0  Auto ... within limit: true
+```
+
+The first password of `admin` is in `$EDGEAI_HOME/run.env` (`ADMIN_PASSWORD`); change it after the first sign-in.
+On a server use Docker Compose instead: `infrastructure/docker/setup.sh <host>`, then `docker compose up -d --build --wait`.
 
 ## Branches
 
@@ -44,14 +93,14 @@ The architecture documents and the OpenAPI contract are kept identical on both d
 | 3 | Functional requirements | `documentation/architecture/07-traceability-matrix.md` | Done |
 | 4 | Non-functional requirements | `documentation/architecture/01-problem-understanding.md` section 4 | Done |
 | 5 | Software architecture | `documentation/architecture/02-solution-architecture.md` | Done |
-| 6 | Database ER diagram | `documentation/database/er-diagram.md`, column level: `documentation/database/schema.md` | Done (Phase 2) |
-| 7 | API documentation | `documentation/api/api-catalog.md` | Done |
+| 6 | Database ER diagram | `documentation/database/er-diagram.md`, column level: `documentation/database/schema.md`, scripts: `database/README.md` | Done |
+| 7 | API documentation | `documentation/api/api-catalog.md`; MQTT topics: `documentation/api/mqtt-topics.md` | Done |
 | 8 | Module-wise technical documentation | `documentation/modules/module-catalogue.md` | Done |
-| 9 | Deployment guide | `documentation/deployment/deployment-guide.md` | Done |
+| 9 | Deployment guide | `documentation/deployment/deployment-guide.md`; one machine with a real database and device: `documentation/deployment/local-real-environment.md` | Done |
 | 10 | Environment setup guide | `documentation/deployment/environment-prerequisites.md` | Done |
 | 11 | Security architecture | `documentation/security/security-architecture.md` | Done |
 | 12 | Testing strategy | `documentation/testing/testing-strategy.md` | Done |
-| 13 | Test execution report | `documentation/testing/test-execution-report.md` | Done |
+| 13 | Test execution report | `documentation/testing/test-execution-report.md`; with a real database and device: `documentation/testing/real-environment-test-report.md` | Done |
 | 14 | User manual | `documentation/user-manual/user-manual.md` | Done |
 | 15 | Demo execution guide | `documentation/testing/demo-execution-guide.md` | Done |
 | 16 | SDLC documentation | `documentation/architecture/05-timeline-and-phases.md`, phase reports in `documentation/sdlc/phases/` | Done |

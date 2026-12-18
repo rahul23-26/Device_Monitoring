@@ -18,7 +18,8 @@ public interface ITelemetryIngestService
 
 public interface ITelemetryQueryService
 {
-    Task<DashboardDto> DashboardAsync(TimeSpan range, CancellationToken ct);
+    /// <param name="realOnly">Counts only devices and results with a real data source; generated and unlabelled data is left out.</param>
+    Task<DashboardDto> DashboardAsync(TimeSpan range, bool realOnly, CancellationToken ct);
     Task<DeviceTelemetryDto> DeviceAsync(Guid deviceId, TelemetryRangeQuery query, CancellationToken ct);
     Task<ModelTelemetryDto> ModelAsync(Guid modelId, TelemetryRangeQuery query, CancellationToken ct);
     Task<VersionTelemetryDto> VersionAsync(Guid modelId, Guid versionId, TelemetryRangeQuery query, CancellationToken ct);

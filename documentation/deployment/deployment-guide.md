@@ -8,6 +8,9 @@ Three ways to install, with the same program. Choose one.
 | One process and PostgreSQL | Docker is not allowed, or the server runs Windows | B |
 | Helm on Kubernetes | A cluster exists | C |
 
+For a developer's machine, with your own PostgreSQL and the machine itself as a real device, see
+[local installation with a real database and a real device](local-real-environment.md).
+
 ## What the server needs
 
 | | Minimum | Recommended |
@@ -72,7 +75,7 @@ This is the way used for the rehearsals on Windows.
 
 | Setting | Value |
 |---------|-------|
-| `ConnectionStrings__EdgeAi` | `Host=localhost;Database=edgeai;Username=...;Password=...` |
+| `ConnectionStrings__EdgeAi` or `ConnectionStrings__DefaultConnection` | `Host=localhost;Database=edgeai;Username=...;Password=...` |
 | `Jwt__SigningKey` | At least 64 random characters |
 | `Bootstrap__AdminPassword` | First password of `admin` |
 | `Database__MigrateOnStartup`, `Database__SeedOnStartup` | `true` |
@@ -122,6 +125,11 @@ on a machine with that processor). Copy `/opt/edgeai` from the image to the devi
 | File `/etc/edgeai/enrollment.token` | Token from the console, page "Enrolment" |
 | `EDGEAGENT_Agent__SensorSource` | `system` on a real device: the agent reads the machine's own CPU, memory, disk, network and process metrics (10 features) instead of the platform's sensor-source setting. `mqtt` for industrial sensors on a broker |
 | `EDGEAGENT_Agent__SampleLogFile` | Optional CSV file every sensor sample is appended to, the training data for `edgeai-modelforge train` |
+
+A settings file with every option and a systemd unit are in `infrastructure/edge-agent/` (`agent.env.example`,
+`edgeai-agent.service`). Without `EDGEAGENT_Agent__SensorSource` the agent uses what the platform configured for the
+device, and that is `system` unless someone changed it. The agent never falls back to generated data: a source that
+cannot be opened is reported as an error and produces nothing.
 
 ### A Windows laptop or workstation as a real device
 

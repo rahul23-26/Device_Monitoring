@@ -30,7 +30,13 @@ public class Device : Entity
     public Guid? OrganisationId { get; set; }
     public DeviceStatus Status { get; set; } = DeviceStatus.Offline;
     public DeviceHealth Health { get; set; } = DeviceHealth.Unknown;
+    /// <summary>Any sign of life: heartbeat, upload, command request or broker session.</summary>
     public DateTimeOffset? LastSeenAt { get; set; }
+    public DateTimeOffset? LastHeartbeatAt { get; set; }
+    /// <summary>Reported by the agent with every heartbeat.</summary>
+    public DeviceDataSource DataSource { get; set; } = DeviceDataSource.Unknown;
+    /// <summary>A fault switch of the demonstration is changing this device's data.</summary>
+    public bool TestFaults { get; set; }
     public string? AgentVersion { get; set; }
     public string? OsVersion { get; set; }
     public string? IpAddress { get; set; }

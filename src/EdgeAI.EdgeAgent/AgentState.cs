@@ -23,7 +23,27 @@ public sealed class AgentState
 
     public PackageManifest? CurrentManifest { get { lock (_lock) { return _currentManifest; } } }
 
-    public AgentConfiguration Configuration { get { lock (_lock) { return _configuration; } } set { lock (_lock) { _configuration = value; } } }
+    public AgentConfiguration Configuration
+    {
+        get { lock (_lock) { return _configuration; } }
+        set
+        {
+            bool sensorsChanged;
+            lock (_lock)
+            {
+                sensorsChanged = !_configuration.SensorSource.Equals(value.SensorSource, StringComparison.OrdinalIgnoreCase) || _configuration.SensorRateHz != value.SensorRateHz;
+                _configuration = value;
+            }
+
+            if (sensorsChanged)
+            {
+                SensorSettingsChanged?.Invoke();
+            }
+        }
+    }
+
+    /// <summary>The platform chose another sensor source or rate; the inference pipeline opens the source again.</summary>
+    public event Action? SensorSettingsChanged;
 
     public IReadOnlyList<TrustedKey> SigningKeys { get { lock (_lock) { return _signingKeys; } } set { lock (_lock) { _signingKeys = value; } } }
 

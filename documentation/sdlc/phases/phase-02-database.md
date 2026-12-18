@@ -20,8 +20,8 @@ idempotent SQL export, seed data, and tests that prove the schema's integrity ru
 | `src/EdgeAI.Infrastructure/Persistence/DesignTimeDbContextFactory.cs` | `dotnet ef` support (`EDGEAI_DB_CONNECTION`) |
 | `src/EdgeAI.Infrastructure/Persistence/Configurations/*.cs` | Fluent mappings: keys, FKs with delete behaviour, unique/partial/BRIN indexes, check constraints, jsonb, text[] |
 | `src/EdgeAI.Infrastructure/Persistence/Migrations/*` | `InitialSchema` migration + model snapshot |
-| `database/migrations/0001_initial_schema.sql` | Idempotent SQL export (psql-ready) |
-| `database/seed-data/001..003_*.sql`, `100_demo_device_groups.sql` | Permissions, roles, grants, device classes, system configuration, demo groups |
+| `database/08_migrations/0001_initial_schema.sql` | Idempotent SQL export (psql-ready) |
+| `database/07_seed_data/001..003_*.sql`, `100_demo_device_groups.sql` | Permissions, roles, grants, device classes, system configuration, demo groups |
 | `documentation/database/schema.md` | Column-level documentation generated from the SQL |
 | `tests/EdgeAI.Domain.Tests/*` | 64 unit tests for state machines and rules |
 | `tests/EdgeAI.Infrastructure.Tests/*` | 3 model/snapshot tests + 9 live-database tests |
@@ -58,8 +58,8 @@ dotnet test EdgeAI.slnx
 set EDGEAI_DB_CONNECTION=Host=localhost;Port=5432;Database=edgeai;Username=edgeai;Password=<from Vault>
 dotnet ef database update -p src/EdgeAI.Infrastructure
 # or with psql
-psql "%EDGEAI_DB_CONNECTION%" -v ON_ERROR_STOP=1 -f database/migrations/0001_initial_schema.sql
-for %f in (database\seed-data\0*.sql) do psql "%EDGEAI_DB_CONNECTION%" -v ON_ERROR_STOP=1 -f %f
+psql "%EDGEAI_DB_CONNECTION%" -v ON_ERROR_STOP=1 -f database/08_migrations/0001_initial_schema.sql
+for %f in (database\07_seed_data\0*.sql) do psql "%EDGEAI_DB_CONNECTION%" -v ON_ERROR_STOP=1 -f %f
 ```
 
 ## Testing steps
@@ -81,7 +81,7 @@ for %f in (database\seed-data\0*.sql) do psql "%EDGEAI_DB_CONNECTION%" -v ON_ERR
 | Requirement | Status |
 |-------------|--------|
 | Section 5: 23 tables with columns, types, PK, FK, unique, defaults, indexes | Implemented (`schema.md`); verified by snapshot tests; live constraints pending DB |
-| Migration scripts | Implemented (`database/migrations/0001_initial_schema.sql`) |
-| Seed data | Implemented (`database/seed-data`) |
+| Migration scripts | Implemented (`database/08_migrations/0001_initial_schema.sql`) |
+| Seed data | Implemented (`database/07_seed_data`) |
 | Database tests (section 11) | Written; 9 pending execution against PostgreSQL |
 | Domain state machines and rules (M4-06, M4-07, M4-12, M3-08, M5-06 logic) | Implemented and unit-tested (not yet wired to services) |

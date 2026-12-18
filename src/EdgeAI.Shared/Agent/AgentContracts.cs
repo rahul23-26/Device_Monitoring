@@ -58,16 +58,39 @@ public sealed record AgentConfiguration(
     int SensorRateHz,
     SimulationSwitches? Simulation)
 {
-    public static readonly AgentConfiguration Default = new(10, 15, 30, 30, 256, 1.0, "simulated", 10, null);
+    /// <summary>What a new device starts with. It reads its own machine: generated data has to be asked for.</summary>
+    public static readonly AgentConfiguration Default = new(10, 15, 30, 30, 256, 1.0, SensorSources.System, 10, null);
+}
+
+/// <summary>Where the samples a device runs its model on come from.</summary>
+public static class SensorSources
+{
+    /// <summary>Metrics of the machine the agent runs on.</summary>
+    public const string System = "system";
+    /// <summary>Sensors that publish on a broker the agent can reach.</summary>
+    public const string Mqtt = "mqtt";
+    /// <summary>Generated signal for demonstrations. Never used unless it is configured.</summary>
+    public const string Simulated = "simulated";
+
+    public static readonly IReadOnlyList<string> All = [System, Mqtt, Simulated];
 }
 
 /// <summary>
 /// Fault-injection switches for the demo. A disconnect always ends by itself after DisconnectSeconds, because a
 /// disconnected device cannot receive the command to reconnect.
 /// </summary>
-public sealed record SimulationSwitches(bool Disconnected, bool CpuSpike, double InferenceErrorRate, double FeatureDrift, double AnomalyRate, int DisconnectSeconds = 120);
+public sealed record SimulationSwitches(bool Disconnected, bool CpuSpike, double InferenceErrorRate, double FeatureDrift, double AnomalyRate, int DisconnectSeconds = 120)
+{
+    /// <summary>At least one switch is on.</summary>
+    [JsonIgnore]
+    public bool Any => Disconnected || CpuSpike || ChangesInference;
 
-// ---- MQTT commands (server -> device), topic edgeai/devices/{deviceCode}/commands
+    /// <summary>Results of the model are no longer those of the real input.</summary>
+    [JsonIgnore]
+    public bool ChangesInference => InferenceErrorRate > 0 || FeatureDrift > 0 || AnomalyRate > 0;
+}
+
+// ---- MQTT commands (server -> device), topic edge/{deviceCode}/deployment/command
 
 public static class CommandTypes
 {
@@ -95,7 +118,7 @@ public sealed record RollbackCommand(Guid CampaignId, Guid TargetId, Guid ToVers
 
 // ---- device -> server
 
-/// <summary>Published on edgeai/devices/{deviceCode}/deployments/{campaignId}; HTTP fallback POST /api/agent/deployments/{campaignId}/progress.</summary>
+/// <summary>Published on edge/{deviceCode}/deployment/status; HTTP fallback POST /api/agent/deployments/{campaignId}/progress.</summary>
 public sealed record DeploymentProgress(Guid CampaignId, Guid TargetId, string Status, string? ErrorCode, string? Message, int? HealthCheckLatencyMs, Guid? ActiveVersionId, DateTimeOffset At);
 
 /// <summary>Target statuses an agent reports (subset of the server's TargetStatus).</summary>
@@ -110,7 +133,7 @@ public static class ProgressStatus
     public const string RolledBack = "RolledBack";
 }
 
-/// <summary>Retained presence message with Last-Will (online=false) on edgeai/devices/{deviceCode}/status.</summary>
+/// <summary>Retained presence message with Last-Will (online=false) on edge/{deviceCode}/status.</summary>
 public sealed record Presence(bool Online, string AgentVersion, Guid? CurrentVersionId, DateTimeOffset At);
 
 /// <summary>POST /api/devices/{id}/certificates/renew (mTLS): a fresh CSR for the same device key or a rotated one.</summary>
@@ -118,8 +141,12 @@ public sealed record RenewCertificateRequest(string CsrPem);
 
 public sealed record RenewCertificateResponse(Guid DeviceId, string CertificatePem, string CaChainPem, DateTimeOffset CertificateExpiresAt);
 
-/// <summary>POST /api/agent/heartbeat.</summary>
-public sealed record Heartbeat(string AgentVersion, long UptimeSeconds, Guid? CurrentVersionId, int BufferedItems, DateTimeOffset At);
+/// <summary>
+/// Published on edge/{deviceCode}/heartbeat; POST /api/agent/heartbeat without a broker session.
+/// SensorSource is what the agent really reads (see <see cref="SensorSources"/>), which can differ from the platform's configuration;
+/// null from agents older than 0.2. TestFaults: a fault switch is changing the data right now.
+/// </summary>
+public sealed record Heartbeat(string AgentVersion, long UptimeSeconds, Guid? CurrentVersionId, int BufferedItems, DateTimeOffset At, string? SensorSource = null, bool TestFaults = false);
 
 // ---- telemetry
 
@@ -129,7 +156,10 @@ public sealed record ErrorSample(string Code, string Message, int Count);
 
 public sealed record AnomalySample(DateTimeOffset Ts, double Score);
 
-/// <summary>One aggregated inference window. BatchId is client-generated (UUIDv7) for idempotent upload.</summary>
+/// <summary>
+/// One aggregated inference window. BatchId is client-generated (UUIDv7) for idempotent upload. DataSource is the
+/// <see cref="SensorSources"/> value of the samples in this window; a window changed by a fault switch counts as simulated.
+/// </summary>
 public sealed record InferenceWindow(
     Guid BatchId,
     Guid ModelVersionId,
@@ -147,7 +177,8 @@ public sealed record InferenceWindow(
     long BytesUploaded,
     IReadOnlyDictionary<string, FeatureStats>? InputStats,
     IReadOnlyList<ErrorSample>? ErrorSamples,
-    IReadOnlyList<AnomalySample>? AnomalySamples);
+    IReadOnlyList<AnomalySample>? AnomalySamples,
+    string? DataSource = null);
 
 public sealed record DeviceSample(
     Guid SampleId,
@@ -165,12 +196,17 @@ public sealed record DeviceSample(
     string AgentVersion,
     Guid? ModelVersionId);
 
-public sealed record InferenceTelemetryBatch(IReadOnlyList<InferenceWindow> Windows);
+/// <summary>MessageId is set on MQTT only: the answer on the sync topic repeats it. Over HTTPS the response is the answer.</summary>
+public sealed record InferenceTelemetryBatch(IReadOnlyList<InferenceWindow> Windows, Guid? MessageId = null);
 
-public sealed record DeviceTelemetryBatch(IReadOnlyList<DeviceSample> Samples);
+/// <inheritdoc cref="InferenceTelemetryBatch"/>
+public sealed record DeviceTelemetryBatch(IReadOnlyList<DeviceSample> Samples, Guid? MessageId = null);
 
 /// <summary>202 response: every id the server now holds (new or already stored), and ids it will never accept (the agent drops them).</summary>
 public sealed record TelemetryAck(IReadOnlyList<Guid> AcceptedIds, int Stored, int Duplicates, IReadOnlyList<Guid>? RejectedIds = null);
+
+/// <summary>Answer to one upload over MQTT, on edge/{deviceCode}/sync. Without an acknowledgement nothing was stored and the device sends the items again.</summary>
+public sealed record TelemetrySync(Guid MessageId, TelemetryAck? Ack, string? Error);
 
 /// <summary>Sensor stream sample (MQTT sensors/{deviceId}/stream or the simulator).</summary>
 public sealed record SensorSample(DateTimeOffset Ts, IReadOnlyDictionary<string, double> Features);
@@ -203,6 +239,7 @@ public sealed record LocalInferResponse(IReadOnlyList<float> Output, IReadOnlyLi
 [JsonSerializable(typeof(InferenceTelemetryBatch))]
 [JsonSerializable(typeof(DeviceTelemetryBatch))]
 [JsonSerializable(typeof(TelemetryAck))]
+[JsonSerializable(typeof(TelemetrySync))]
 [JsonSerializable(typeof(SensorSample))]
 [JsonSerializable(typeof(LocalInferLoadRequest))]
 [JsonSerializable(typeof(LocalInferRequest))]

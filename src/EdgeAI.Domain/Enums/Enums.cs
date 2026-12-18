@@ -31,6 +31,16 @@ public enum SignatureVerificationStatus
     Failed,
 }
 
+/// <summary>What the device says its model runs on. Only System and Mqtt are real data.</summary>
+public enum DeviceDataSource
+{
+    /// <summary>Not reported yet, or an agent older than 0.2.</summary>
+    Unknown,
+    System,
+    Mqtt,
+    Simulated,
+}
+
 public enum DeviceStatus
 {
     Online,

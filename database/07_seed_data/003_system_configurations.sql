@@ -49,6 +49,7 @@ INSERT INTO system_configurations (key, value, value_type, description, is_secre
   ('cost.transfer_per_gb', '8.00', 'Decimal', 'Assumed price of sending 1 GB from a site.', false),
   ('cost.edge_device_per_month', '0', 'Decimal', 'Assumed monthly running cost of one gateway.', false),
   ('upload.max_document_size_mb', '20', 'Integer', 'Maximum size of an attached file.', false),
+  ('simulation.allowed', 'true', 'Boolean', 'true: devices may use generated sensor data and fault switches, shown as simulation everywhere. false: real operating mode, such settings and such data are refused.', false),
   ('ca.issuer_ref',                       'pki/edgeai-devices', 'String', 'Vault PKI mount used to issue device certificates.', true)
 ON CONFLICT (key) DO UPDATE SET
   value_type = EXCLUDED.value_type,

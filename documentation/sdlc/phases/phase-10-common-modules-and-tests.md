@@ -12,7 +12,7 @@ Deliver the common modules of the brief that were still missing, and prove the w
 | `src/EdgeAI.Application/{Approvals,Organisations,Reviews,Evaluations,Connectors,Documents,Reports}` | One folder per module |
 | `src/EdgeAI.Infrastructure/Inference`, `Messaging/WebhookSender.cs` | Runs ONNX models on the platform; sends signed messages |
 | `src/EdgeAI.API/Controllers/PlatformControllers.cs`, `Workers/PlatformWorker.cs` | Addresses and background work |
-| `database/migrations/0003_common_modules.sql` | Seven tables, organisation columns |
+| `database/08_migrations/0003_common_modules.sql` | Seven tables, organisation columns |
 | `tests/EdgeAI.API.Tests/PlatformApiTests.cs` | Tests of these modules |
 | `scripts/load-test.mjs` | Load test over mutual TLS |
 | Console: eight new screens and panels | Approvals, anomaly review, reports, organisations, connected systems, background jobs, help; model tests and documents inside existing pages |

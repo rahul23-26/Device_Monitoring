@@ -49,10 +49,23 @@ internal static class DeviceMapping
     public static DeviceCertificate? ActiveCertificate(IEnumerable<DeviceCertificate> certificates, DateTimeOffset now) =>
         certificates.Where(c => c.Status == CertificateStatus.Active && c.NotAfter > now).OrderByDescending(c => c.NotAfter).FirstOrDefault();
 
-    public static DeviceSummaryDto ToSummary(Device d) =>
+    /// <summary>Anything the platform does not know, also from older agents, is Unknown: never presented as real data.</summary>
+    public static DeviceDataSource ParseDataSource(string? source) => source?.ToLowerInvariant() switch
+    {
+        SensorSources.System => DeviceDataSource.System,
+        SensorSources.Mqtt => DeviceDataSource.Mqtt,
+        SensorSources.Simulated => DeviceDataSource.Simulated,
+        _ => DeviceDataSource.Unknown,
+    };
+
+    public static DeviceSummaryDto ToSummary(Device d, DeviceLatestTelemetry? latest) =>
         new(d.Id, d.DeviceCode, d.Name, d.DeviceClassId, d.DeviceClass.Code, d.Location, d.Status, d.Health, d.LastSeenAt, d.AgentVersion,
             d.CurrentModelVersionId, d.CurrentModelVersion?.Version,
-            d.GroupMappings.Select(m => new DeviceGroupRefDto(m.GroupId, m.Group.Name)).OrderBy(g => g.Name).ToList(), d.RegisteredAt);
+            d.GroupMappings.Select(m => new DeviceGroupRefDto(m.GroupId, m.Group.Name)).OrderBy(g => g.Name).ToList(), d.RegisteredAt,
+            d.CurrentModelVersion?.Model.Name, d.IpAddress, d.LastHeartbeatAt, d.DataSource, d.TestFaults,
+            latest is null ? null : new DeviceUsageDto(latest.CollectedAt, Math.Round(latest.CpuPercent, 1), Percent(latest.MemoryUsedMb, latest.MemoryTotalMb), Percent(latest.DiskUsedMb, latest.DiskTotalMb)));
+
+    private static double Percent(int used, int total) => total <= 0 ? 0 : Math.Round(100d * used / total, 1);
 
     public static DeviceResourceSnapshotDto ToDto(DeviceTelemetry t) =>
         new(t.CollectedAt, t.CpuPercent, t.MemoryUsedMb, t.MemoryTotalMb, t.DiskUsedMb, t.DiskTotalMb, t.TemperatureC, t.UptimeSeconds, t.BufferedItems);

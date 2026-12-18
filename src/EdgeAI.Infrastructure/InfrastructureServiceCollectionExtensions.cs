@@ -23,6 +23,8 @@ namespace EdgeAI.Infrastructure;
 public static class InfrastructureServiceCollectionExtensions
 {
     public const string ConnectionStringName = "EdgeAi";
+    /// <summary>The usual ASP.NET Core name, accepted when the one above is not set.</summary>
+    public const string DefaultConnectionStringName = "DefaultConnection";
 
     private static IPackageSigner ResolveSigner(IServiceProvider sp) =>
         sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<SigningOptions>>().Value.Provider.Equals("VaultTransit", StringComparison.OrdinalIgnoreCase)
@@ -37,10 +39,16 @@ public static class InfrastructureServiceCollectionExtensions
     {
         services.AddPooledDbContextFactory<EdgeAiDbContext>((sp, o) =>
         {
-            var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString(ConnectionStringName);
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            var connectionString = configuration.GetConnectionString(ConnectionStringName);
             if (string.IsNullOrWhiteSpace(connectionString))
             {
-                throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} is not configured (expected from Vault or the EDGEAI_ConnectionStrings__{ConnectionStringName} environment variable).");
+                connectionString = configuration.GetConnectionString(DefaultConnectionStringName);
+            }
+
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException($"ConnectionStrings:{ConnectionStringName} (or {DefaultConnectionStringName}) is not configured (expected from Vault or the EDGEAI_ConnectionStrings__{ConnectionStringName} environment variable).");
             }
 
             EdgeAiDbContextOptions.Configure(o, connectionString);
@@ -120,6 +128,9 @@ public static class InfrastructureServiceCollectionExtensions
             sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<MqttOptions>>().Value.Enabled
                 ? sp.GetRequiredService<BrokerCommandPublisher>()
                 : sp.GetRequiredService<InMemoryCommandPublisher>());
+        services.AddSingleton<BrokerStatus>();
+        services.AddSingleton<Application.SystemConfig.IBrokerStatus>(sp => sp.GetRequiredService<BrokerStatus>());
+        services.AddSingleton<Application.SystemConfig.IDatabaseProbe, DatabaseProbe>();
         services.AddHostedService<MqttDeviceBridge>();
         return services;
     }

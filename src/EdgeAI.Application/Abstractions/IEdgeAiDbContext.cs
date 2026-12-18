@@ -35,6 +35,7 @@ public interface IEdgeAiDbContext
     DbSet<RollbackRecord> RollbackHistory { get; }
     DbSet<InferenceTelemetry> InferenceTelemetry { get; }
     DbSet<DeviceTelemetry> DeviceTelemetry { get; }
+    DbSet<DeviceLatestTelemetry> DeviceLatestTelemetry { get; }
     DbSet<ModelDriftMetric> ModelDriftMetrics { get; }
     DbSet<Notification> Notifications { get; }
     DbSet<AuditLog> AuditLogs { get; }

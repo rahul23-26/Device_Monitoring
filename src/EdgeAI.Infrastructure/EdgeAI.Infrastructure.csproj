@@ -30,7 +30,7 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Seed SQL is embedded so the API can seed at start-up from the single source in database/seed-data. -->
-    <EmbeddedResource Include="..\..\database\seed-data\0*.sql" LinkBase="SeedData" LogicalName="SeedData.%(Filename)%(Extension)" />
+    <!-- Seed SQL is embedded so the API can seed at start-up from the single source in database/07_seed_data. -->
+    <EmbeddedResource Include="..\..\database\07_seed_data\0*.sql" LinkBase="SeedData" LogicalName="SeedData.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

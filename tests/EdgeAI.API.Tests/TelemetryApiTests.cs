@@ -241,7 +241,7 @@ public sealed class TelemetryApiTests(TestDatabase db) : IDisposable
     internal static InferenceWindow Window(Guid versionId, DateTimeOffset start, int success, int failure = 0, float latency = 10) => new(
         Guid.CreateVersion7(), versionId, start, start.AddSeconds(10), success + failure, success, failure, 0, latency, latency, latency * 2, latency * 3, 10_000, 1_000, null, null, null);
 
-    private static DeviceSample Sample(DateTimeOffset at, float cpu, int buffered = 0) =>
+    internal static DeviceSample Sample(DateTimeOffset at, float cpu, int buffered = 0) =>
         new(Guid.CreateVersion7(), at, cpu, 4096, 8192, 16384, 65536, 45, 3600, 1000, 2000, buffered, "0.1.0-test", null);
 
     private static Dictionary<string, FeatureStats> Stats(FeatureStats stats) => new() { ["f0"] = stats };
@@ -276,7 +276,7 @@ public sealed class TelemetryApiTests(TestDatabase db) : IDisposable
 
     private static async Task<DeviceHealthDto> GetDeviceAsync(HttpClient admin, Guid id) => (await admin.GetFromJsonAsync<DeviceHealthDto>($"/api/devices/{id}/health", ApiFactory.Json))!;
 
-    private static async Task<(Guid ModelId, ModelVersionDto Version)> UploadVersionAsync(HttpClient admin)
+    internal static async Task<(Guid ModelId, ModelVersionDto Version)> UploadVersionAsync(HttpClient admin)
     {
         var create = await admin.PostAsJsonAsync("/api/models", new CreateModelRequest("tel-" + Guid.NewGuid().ToString("N")[..12], "telemetry test", "anomaly-detection"), ApiFactory.Json);
         var modelId = (await create.Content.ReadFromJsonAsync<ModelDto>(ApiFactory.Json))!.Id;

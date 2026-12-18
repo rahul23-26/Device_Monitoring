@@ -1,0 +1,57 @@
+{
+  "//": "Template. The committed appsettings.Development.json holds no secrets; put yours into user secrets, not into a file of the repository: dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" \"Host=localhost;Port=5432;Database=edgeai_dev;Username=edgeai_app;Password=...\" --project src/EdgeAI.API. The values below show the names and the shape only.",
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=localhost;Port=5432;Database=edgeai_dev;Username=edgeai_app;Password=<user secret, never here>"
+  },
+  "Jwt": {
+    "SigningKey": "<user secret: at least 64 random characters>",
+    "DevelopmentEphemeralKey": false
+  },
+  "Bootstrap": {
+    "AdminPassword": "<user secret: first password of admin>"
+  },
+  "Database": {
+    "MigrateOnStartup": true,
+    "SeedOnStartup": true
+  },
+  "Storage": {
+    "Provider": "FileSystem",
+    "FileSystem": {
+      "Root": "<folder for model files and packages>"
+    }
+  },
+  "Signing": {
+    "Provider": "Local",
+    "Local": {
+      "KeyDirectory": "<folder for the signing key>",
+      "DevelopmentEphemeralKey": false
+    }
+  },
+  "Ca": {
+    "Provider": "Local",
+    "Local": {
+      "KeyDirectory": "<folder for the device certificate authority>",
+      "GenerateIfMissing": true
+    }
+  },
+  "Agent": {
+    "ApiBaseUrl": "https://localhost:9443",
+    "MqttHost": "localhost",
+    "MqttPort": 9883,
+    "MqttTls": true
+  },
+  "Mqtt": {
+    "Enabled": true,
+    "Host": "127.0.0.1",
+    "Port": 9884,
+    "Tls": false,
+    "Username": "edgeai-api",
+    "Password": "<user secret: content of broker.password>"
+  },
+  "Cors": {
+    "Origins": [
+      "http://localhost:4200",
+      "https://localhost:4200"
+    ]
+  }
+}

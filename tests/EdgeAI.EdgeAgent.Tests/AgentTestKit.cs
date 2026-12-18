@@ -127,3 +127,11 @@ public sealed class FakeHttpHandler(Func<HttpRequestMessage, int, HttpResponseMe
         return Task.FromResult(responder(request, n));
     }
 }
+
+/// <summary>A device without a broker session: everything goes over HTTPS.</summary>
+internal sealed class NoBroker : EdgeAI.EdgeAgent.Commands.ICommandChannel
+{
+    public bool IsConnected => false;
+
+    public Task<bool> TryPublishProgressAsync(EdgeAI.Shared.Agent.DeploymentProgress progress, CancellationToken ct) => Task.FromResult(false);
+}

@@ -19,5 +19,7 @@
     <ProjectReference Include="..\..\src\EdgeAI.API\EdgeAI.API.csproj" />
     <ProjectReference Include="..\EdgeAI.TestSupport\EdgeAI.TestSupport.csproj" />
     <ProjectReference Include="..\..\tools\EdgeAI.ModelForge\EdgeAI.ModelForge.csproj" />
+    <ProjectReference Include="..\..\src\EdgeAI.EdgeAgent\EdgeAI.EdgeAgent.csproj" />
+    <ProjectReference Include="..\..\tools\EdgeAI.DevBroker\EdgeAI.DevBroker.csproj" />
   </ItemGroup>
 </Project>

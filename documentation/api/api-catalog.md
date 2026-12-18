@@ -72,7 +72,7 @@ Conventions
 | GET | `/api/devices/enrollment-tokens` | JWT:devices.read | List (hashed; shows used/expired) |
 | DELETE | `/api/devices/enrollment-tokens/{id}` | JWT:devices.manage | Revoke unused token |
 | POST | `/api/devices/register` | anonymous + enrollment token (rate limited, `RateLimiting:EnrollmentPerMinute`) | Register device with CSR -> certificate (CN = device code), CA chain, endpoints, trusted signing keys, configuration. 401 unknown/used/expired/revoked token, 403 class mismatch, 409 code already holds an active certificate, 422 CSR invalid or CN mismatch |
-| GET | `/api/devices` | JWT:devices.read | Paged; filters: `groupId`, `classId`, `location`, `status`, `health`, `modelVersionId`, `search` |
+| GET | `/api/devices` | JWT:devices.read | Paged; filters: `groupId`, `classId`, `location`, `status`, `health`, `modelVersionId`, `dataSource` (`System`, `Mqtt`, `Simulated`, `Unknown`), `search`. Each device: name, code, class, location, status, health, `currentModelName`, `currentModelVersion`, `ipAddress`, `lastHeartbeatAt`, `lastSeenAt`, `dataSource`, `testFaults`, `usage{collectedAt, cpuPercent, memoryPercent, diskPercent}` (newest sample, absent when none) |
 | GET | `/api/devices/{id}` | JWT:devices.read | Device, class, groups, certificate, current model, last telemetry |
 | PUT | `/api/devices/{id}` | JWT:devices.manage | Name, location, maintenance flag |
 | DELETE | `/api/devices/{id}` | JWT:devices.manage | Decommission (revokes cert) |
@@ -99,7 +99,7 @@ Device identity comes only from the client certificate: chain to the device CA, 
 | Method | Path | Auth | Purpose |
 |--------|------|------|---------|
 | GET | `/api/agent/me` | mTLS:device | Identity echo, server time, assigned configuration, current expected model version |
-| POST | `/api/agent/heartbeat` | mTLS:device | Fallback presence when MQTT unavailable (agent version, uptime) |
+| POST | `/api/agent/heartbeat` | mTLS:device | The heartbeat when the device has no broker session; otherwise it is published on `edge/{code}/heartbeat`. Agent version, uptime, current version, buffered items, `sensorSource`, `testFaults` |
 | GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL (or `.../download/content` streamed by the API), only if the device has a target in an active campaign shipping that package; 403 otherwise |
 | POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` (202). Monotonic: late/duplicate reports never move a target backwards; Healthy/RolledBack update the device's current version |
 | GET | `/api/agent/commands` | mTLS:device | Commands waiting for the calling device, `?wait=0..25` seconds (long poll). Used when the device has no MQTT session; a command that arrives both ways runs once |
@@ -133,8 +133,8 @@ Device identity comes only from the client certificate: chain to the device CA, 
 |--------|------|------|---------|
 | POST | `/api/telemetry/inference` | mTLS:device | Batch of inference windows (max 500) -> `202 {acceptedIds[], stored, duplicates, rejectedIds[]?}` after the commit; duplicates acknowledged, not re-stored; rejected ids can never be stored and are dropped by the agent |
 | POST | `/api/telemetry/device` | mTLS:device | Batch of resource samples |
-| GET | `/api/telemetry/dashboard` | JWT:telemetry.read | KPI block (12 KPIs from spec section 4) with `?range=1h|24h|7d` |
-| GET | `/api/telemetry/stream` | JWT:telemetry.read | SSE: the dashboard every 5 s (`?range`, `?access_token` for EventSource) |
+| GET | `/api/telemetry/dashboard` | JWT:telemetry.read | KPI block (12 KPIs from spec section 4) with `?range=1h|24h|7d`. `?source=real` counts measured data only. The answer says what it contains: `realOnly`, `sources{real, simulated, unlabelled}` (inference windows of the period) |
+| GET | `/api/telemetry/stream` | JWT:telemetry.read | SSE: the dashboard every 5 s (`?range`, `?source`, `?access_token` for EventSource) |
 | GET | `/api/telemetry/devices/{id}` | JWT:telemetry.read | Device time-series: latency, counts, errors, cpu/mem/disk, connectivity, buffered items; `?from&to&bucketSeconds` (default: last hour, at most 31 days) |
 | GET | `/api/telemetry/models/{id}` | JWT:telemetry.read | Model (all versions) time-series and per-version comparison |
 | GET | `/api/telemetry/models/{id}/versions/{versionId}` | JWT:telemetry.read | Per-version metrics across fleet |
@@ -163,6 +163,7 @@ Device identity comes only from the client certificate: chain to the device CA, 
 | GET | `/api/system/signing-keys` | JWT:system.manage | All trusted signing keys (id, public key PEM, active flag, created) |
 | POST | `/api/system/signing-keys/rotate` | JWT:system.manage | Create new key version; old remains valid for verification |
 | GET | `/api/system/ca` | JWT:system.manage | CA chain, issued/revoked counts |
+| GET | `/api/system/environment` | JWT | What is connected, measured when asked: `mode` (`Real`, `Simulation`, `Mixed`, `NoDevices`, `Unknown`), `simulationAllowed` (absent while the database is away), `database{connected, server?, name?, latencyMs?}`, `broker{enabled, connected, since?}`, `devices{total, online, realOnline, simulatedOnline, unknownOnline, lastHeartbeatAt?}`, `serverTime`. Answers also without the database, with `database.connected = false` |
 | GET | `/health/live` | anonymous | Liveness |
 | GET | `/health/ready` | anonymous (internal network) | Readiness: DB, MinIO, MQTT, queue, cache |
 | GET | `/metrics` | internal network | Prometheus |
@@ -209,14 +210,21 @@ ML engineers and fleet operators also have `reviews.manage`.
 
 ## 11. MQTT and Kafka contracts
 
+The MQTT topics with their messages, delivery rules and access rules are described in [MQTT topics](mqtt-topics.md).
 The Kafka rows were planned and not built, see [limitations](../limitations.md). Devices can also collect commands with
 `GET /api/agent/commands`.
 
+**Database outage.** While PostgreSQL is not reachable, every call that needs it answers `503` with a problem document
+containing `code: "database_unavailable"` and the header `Retry-After: 5`. Nothing is answered from a cache.
+
 | Channel | Topic | Direction | Message |
 |---------|-------|-----------|---------|
-| MQTT | `edgeai/devices/{deviceCode}/commands` | server -> device | `DeployCommand{campaignId,targetId,packageId,versionId,downloadUrl,sha256,manifest}`, `RollbackCommand{campaignId,targetId,toVersionId}`, `ConfigCommand{configuration}`, `PingCommand` |
-| MQTT | `edgeai/devices/{deviceCode}/deployments/{campaignId}` | device -> server | `DeploymentProgress{targetId,status,errorCode?,message?,latencyMs?,at}` |
-| MQTT | `edgeai/devices/{deviceCode}/status` (retained, LWT) | device -> server | `Presence{online,agentVersion,currentVersionId,at}` |
+| MQTT | `edge/{deviceCode}/deployment/command` | server -> device | `DeployCommand{campaignId,targetId,packageId,versionId,downloadUrl,sha256,manifest}`, `RollbackCommand{campaignId,targetId,toVersionId}`, `ConfigCommand{configuration}`, `PingCommand` |
+| MQTT | `edge/{deviceCode}/deployment/status` | device -> server | `DeploymentProgress{campaignId,targetId,status,errorCode?,message?,healthCheckLatencyMs?,activeVersionId?,at}` |
+| MQTT | `edge/{deviceCode}/heartbeat` | device -> server | `Heartbeat{agentVersion,uptimeSeconds,currentVersionId?,bufferedItems,at,sensorSource?,testFaults}` |
+| MQTT | `edge/{deviceCode}/telemetry`, `edge/{deviceCode}/inference` | device -> server | `DeviceTelemetryBatch`, `InferenceTelemetryBatch`, each with `messageId` |
+| MQTT | `edge/{deviceCode}/sync` | server -> device | `TelemetrySync{messageId,ack?,error?}`: what is stored and may leave the device's buffer |
+| MQTT | `edge/{deviceCode}/status` (retained, LWT) | device -> server | `Presence{online,agentVersion,currentVersionId,at}` |
 | MQTT | `sensors/{deviceId}/stream` | generator -> device | `{ts, features{temperature,vibration,pressure,current}}` |
 | Kafka | `telemetry.inference` (key deviceId) | API -> ingestion | `InferenceWindow` |
 | Kafka | `telemetry.device` (key deviceId) | API -> ingestion | `DeviceSample` |

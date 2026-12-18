@@ -1,0 +1,38 @@
+# systemd unit of the edge agent on a Linux gateway.
+#
+#   sudo useradd --system --home /var/lib/edgeai --shell /usr/sbin/nologin edgeai
+#   sudo install -d -o edgeai -g edgeai -m 0750 /var/lib/edgeai
+#   sudo install -d -o root -g edgeai -m 0750 /etc/edgeai
+#   sudo install -o root -g edgeai -m 0640 agent.env.example /etc/edgeai/agent.env      # then edit it
+#   sudo install -o root -g edgeai -m 0640 enrollment.token /etc/edgeai/enrollment.token
+#   sudo cp -r <agent build> /opt/edgeai                                                # from infrastructure/docker/edge-agent.Dockerfile
+#   sudo install -m 0644 edgeai-agent.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#   sudo systemctl enable --now edgeai-agent && journalctl -u edgeai-agent -f
+#
+# Written from the systemd documentation; not started on a gateway by the project team yet (see documentation/limitations.md).
+[Unit]
+Description=EdgeAI edge agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=edgeai
+Group=edgeai
+EnvironmentFile=/etc/edgeai/agent.env
+WorkingDirectory=/opt/edgeai
+ExecStart=/opt/edgeai/edgeai-agent
+# The agent buffers on disk and continues where it stopped; a crash must not end the device's work.
+Restart=always
+RestartSec=5
+# The agent needs its data folder and the network, nothing else of the machine.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/edgeai
+ReadOnlyPaths=/etc/edgeai /opt/edgeai
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

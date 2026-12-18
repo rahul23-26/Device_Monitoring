@@ -2,14 +2,15 @@ using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Notifications;
 using EdgeAI.Application.SystemConfig;
 using EdgeAI.Domain.Enums;
+using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace EdgeAI.Application.Devices;
 
-/// <summary>A sighting of a device: HTTP heartbeat, MQTT presence (retained + last will) or any telemetry upload.</summary>
-public sealed record PresenceUpdate(bool Online, string? AgentVersion, Guid? CurrentVersionId, string? IpAddress);
+/// <summary>A sighting of a device: heartbeat, MQTT presence (retained + last will) or any telemetry upload. Heartbeat is set only for the first.</summary>
+public sealed record PresenceUpdate(bool Online, string? AgentVersion, Guid? CurrentVersionId, string? IpAddress, Heartbeat? Heartbeat = null);
 
 public interface IPresenceService
 {
@@ -35,6 +36,13 @@ public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader con
         device.UpdatedAt = now;
         if (update.AgentVersion is not null) device.AgentVersion = update.AgentVersion;
         if (update.IpAddress is not null) device.IpAddress = update.IpAddress;
+        if (update.Heartbeat is { } heartbeat)
+        {
+            device.LastHeartbeatAt = now;
+            device.DataSource = DeviceMapping.ParseDataSource(heartbeat.SensorSource);
+            device.TestFaults = heartbeat.TestFaults;
+        }
+
         if (update.CurrentVersionId is { } versionId && device.CurrentModelVersionId != versionId)
         {
             // Trust the device about what it runs only if the version exists; anything else is reported by progress/telemetry.

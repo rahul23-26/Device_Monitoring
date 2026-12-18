@@ -43,7 +43,7 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
         ArgumentNullException.ThrowIfNull(query);
         var q = db.Devices.AsNoTracking()
             .Include(d => d.DeviceClass)
-            .Include(d => d.CurrentModelVersion)
+            .Include(d => d.CurrentModelVersion).ThenInclude(v => v!.Model)
             .Include(d => d.GroupMappings).ThenInclude(m => m.Group)
             .AsQueryable();
         if (query.GroupId is { } groupId) q = q.Where(d => d.GroupMappings.Any(m => m.GroupId == groupId));
@@ -56,6 +56,7 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
 
         if (query.Status is { } status) q = q.Where(d => d.Status == status);
         if (query.Health is { } health) q = q.Where(d => d.Health == health);
+        if (query.DataSource is { } source) q = q.Where(d => d.DataSource == source);
         if (query.ModelVersionId is { } versionId) q = q.Where(d => d.CurrentModelVersionId == versionId);
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -64,7 +65,9 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
         }
 
         var page = await q.ApplySort(query, Sortable, x => x.OrderBy(d => d.Name).ThenBy(d => d.Id)).ToPagedResultAsync(query, ct);
-        return new PagedResult<DeviceSummaryDto>(page.Items.Select(DeviceMapping.ToSummary).ToList(), page.Page, page.PageSize, page.TotalCount);
+        var ids = page.Items.Select(d => d.Id).ToList();
+        var latest = await db.DeviceLatestTelemetry.Where(t => ids.Contains(t.DeviceId)).ToDictionaryAsync(t => t.DeviceId, ct);
+        return new PagedResult<DeviceSummaryDto>(page.Items.Select(d => DeviceMapping.ToSummary(d, latest.GetValueOrDefault(d.Id))).ToList(), page.Page, page.PageSize, page.TotalCount);
     }
 
     public async Task<DeviceDetailDto> GetAsync(Guid id, CancellationToken ct)
@@ -127,6 +130,12 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
     {
         ArgumentNullException.ThrowIfNull(configuration);
         var device = await db.Devices.SingleOrDefaultAsync(d => d.Id == id, ct) ?? throw new NotFoundException("Device", id);
+        if ((configuration.SensorSource.Equals(SensorSources.Simulated, StringComparison.OrdinalIgnoreCase) || configuration.Simulation is { Any: true })
+            && !await config.GetBoolAsync(SystemConfigKeys.SimulationAllowed, true, ct))
+        {
+            throw new Domain.Exceptions.BusinessRuleException("simulation_not_allowed", "This platform runs in real operating mode: generated sensor data and test faults are switched off (setting simulation.allowed).");
+        }
+
         var now = clock.GetUtcNow();
         // A simulated disconnect or CPU spike is a one-time action: stored, it would start again at every agent restart.
         device.Configuration = DeviceMapping.SerializeConfiguration(configuration.Simulation is { } simulation
@@ -211,7 +220,10 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
             telemetry,
             active,
             d.RegisteredAt,
-            d.UpdatedAt);
+            d.UpdatedAt,
+            d.LastHeartbeatAt,
+            d.DataSource,
+            d.TestFaults);
     }
 
     private async Task<DeviceResourceSnapshotDto?> LastTelemetryAsync(Guid deviceId, CancellationToken ct)
