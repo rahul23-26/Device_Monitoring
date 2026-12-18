@@ -13,6 +13,20 @@ public sealed class OnnxInProcessRuntime(int threads = 2) : IInferenceRuntime
     private string _outputName = "output";
 
     public string Name => "onnxruntime";
+
+    /// <summary>The runtime this agent carries, asked from the library itself. Null when the library cannot be loaded: then nothing is claimed.</summary>
+    public static EdgeAI.Shared.Agent.RuntimeInfo? Describe()
+    {
+        try
+        {
+            var environment = OrtEnv.Instance();
+            return new EdgeAI.Shared.Agent.RuntimeInfo("onnxruntime", environment.GetVersionString(), environment.GetAvailableProviders());
+        }
+        catch (Exception ex) when (ex is OnnxRuntimeException or DllNotFoundException or TypeInitializationException or EntryPointNotFoundException or BadImageFormatException)
+        {
+            return null;
+        }
+    }
     public bool IsLoaded => _session is not null;
 
     public Task LoadAsync(string modelDirectory, PackageManifest manifest, CancellationToken ct)

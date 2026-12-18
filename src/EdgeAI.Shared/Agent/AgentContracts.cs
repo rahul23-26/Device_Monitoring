@@ -67,6 +67,8 @@ public static class SensorSources
 {
     /// <summary>Metrics of the machine the agent runs on.</summary>
     public const string System = "system";
+    /// <summary>How many values the system source delivers per sample; a model fed by it must take this many.</summary>
+    public const int SystemFeatureCount = 10;
     /// <summary>Sensors that publish on a broker the agent can reach.</summary>
     public const string Mqtt = "mqtt";
     /// <summary>Generated signal for demonstrations. Never used unless it is configured.</summary>
@@ -146,7 +148,11 @@ public sealed record RenewCertificateResponse(Guid DeviceId, string CertificateP
 /// SensorSource is what the agent really reads (see <see cref="SensorSources"/>), which can differ from the platform's configuration;
 /// null from agents older than 0.2. TestFaults: a fault switch is changing the data right now.
 /// </summary>
-public sealed record Heartbeat(string AgentVersion, long UptimeSeconds, Guid? CurrentVersionId, int BufferedItems, DateTimeOffset At, string? SensorSource = null, bool TestFaults = false);
+/// <summary>The model runtime the agent really loaded: its name, version and the execution providers it offers.</summary>
+public sealed record RuntimeInfo(string Name, string Version, IReadOnlyList<string> ExecutionProviders);
+
+/// <param name="Runtime">Sent by agents that can say which runtime they carry; null from older agents, and then nothing is assumed.</param>
+public sealed record Heartbeat(string AgentVersion, long UptimeSeconds, Guid? CurrentVersionId, int BufferedItems, DateTimeOffset At, string? SensorSource = null, bool TestFaults = false, RuntimeInfo? Runtime = null);
 
 // ---- telemetry
 

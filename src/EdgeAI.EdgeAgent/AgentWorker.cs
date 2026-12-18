@@ -73,6 +73,8 @@ public sealed class AgentWorker(
         }
     }
 
+    private static readonly Lazy<RuntimeInfo?> Runtime = new(Inference.OnnxInProcessRuntime.Describe);
+
     private async Task HeartbeatLoopAsync(CancellationToken ct)
     {
         while (!ct.IsCancellationRequested)
@@ -82,7 +84,7 @@ public sealed class AgentWorker(
                 try
                 {
                     var heartbeat = new Heartbeat(AgentState.AgentVersion, state.UptimeSeconds, state.CurrentVersionId, buffer.Count(), DateTimeOffset.UtcNow,
-                        AgentServices.SelectSource(options.Value, state), faults.Snapshot.Any);
+                        AgentServices.SelectSource(options.Value, state), faults.Snapshot.Any, Runtime.Value);
                     if (!await mqtt.TryPublishHeartbeatAsync(heartbeat, ct))
                     {
                         await api.HeartbeatAsync(heartbeat, ct);
