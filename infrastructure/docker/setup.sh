@@ -3,6 +3,8 @@
 #   ./setup.sh edge.example.org        or        ./setup.sh 10.1.2.3
 # An official certificate can be used instead: put server.crt (full chain) and server.key into secrets/ first.
 set -euo pipefail
+# Git Bash on Windows rewrites arguments that start with / into Windows paths (-subj "/O=EdgeAI/..."): not here.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 cd "$(dirname "$0")"
 HOST="${1:?usage: ./setup.sh <host name or IP address of this server>}"
 command -v openssl >/dev/null || { echo "openssl is required" >&2; exit 1; }
@@ -28,8 +30,8 @@ if [ ! -s secrets/broker-passwords ]; then
 fi
 
 # Certificate authority for devices. Losing its key means that every device must register again: keep a backup.
-if [ ! -s secrets/Ca__Local__PrivateKeyPem ]; then
-  openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out secrets/Ca__Local__PrivateKeyPem 2>/dev/null
+[ -s secrets/Ca__Local__PrivateKeyPem ] || openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out secrets/Ca__Local__PrivateKeyPem 2>/dev/null
+if [ ! -s secrets/Ca__Local__CertificatePem ]; then # separate step: a run that stopped after the key still gets its certificate
   openssl req -x509 -new -key secrets/Ca__Local__PrivateKeyPem -sha256 -days 3650 -subj "/O=EdgeAI/CN=EdgeAI Device CA" \
     -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" -out secrets/Ca__Local__CertificatePem
 fi
