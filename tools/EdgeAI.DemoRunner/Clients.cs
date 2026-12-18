@@ -151,6 +151,7 @@ internal sealed class AgentFleet(DemoOptions options) : IDisposable
         Set("DeviceCode", code);
         Set("DeviceName", "Demo gateway " + code[^3..]);
         Set("DeviceClassCode", deviceClass);
+        Set("SensorSource", "simulated"); // the demonstration fleet has no sensors; the platform shows these devices as simulated
         Set("DataDirectory", folder);
         Set("EnrollmentTokenFile", Path.Combine(folder, "enrollment.token"));
         Set("InferenceThreads", 1.ToString(CultureInfo.InvariantCulture));

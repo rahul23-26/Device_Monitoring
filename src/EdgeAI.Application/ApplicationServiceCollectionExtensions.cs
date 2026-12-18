@@ -46,6 +46,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IDeviceClassService, DeviceClassService>();
         services.AddScoped<IDeviceCertificateService, DeviceCertificateService>();
         services.AddScoped<IPresenceService, PresenceService>();
+        services.AddScoped<IEnvironmentService, EnvironmentService>();
         services.AddScoped<IAgentService, AgentService>();
         services.AddScoped<IDeploymentProgressHandler, DeploymentProgressService>();
         services.AddScoped<ICampaignService, CampaignService>();
@@ -65,6 +66,15 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IFeatureService, FeatureService>();
         services.AddScoped<IAssistantService, AssistantService>();
+        services.AddScoped<Registry.IRegistryService, Registry.RegistryService>();
+        services.AddScoped<Registry.ICapabilityService, Registry.CapabilityService>();
+        services.AddScoped<Registry.ICompatibilityService, Registry.CompatibilityService>();
+        services.AddScoped<Registry.IIntegrationService, Registry.IntegrationService>();
+        services.AddScoped<Registry.IDeviceDataService, Registry.DeviceDataService>();
+        services.AddScoped<Registry.IAdapterIngest, Registry.AdapterIngest>();
+        services.AddScoped<Models.IModelInspectionService, Models.ModelInspectionService>();
+        // The adapters this platform has. Others are added here by registering an IDeviceAdapter (see the adapter SDK document).
+        services.AddSingleton(_ => EdgeAI.Integration.AdapterCatalogue.WithIncludedAdapters());
         services.AddSingleton<JobMonitor>();
         services.AddScoped<NotificationService>();
         services.AddScoped<INotificationService>(sp => sp.GetRequiredService<NotificationService>());

@@ -101,7 +101,7 @@ public sealed class CommandChannelTests(TestDatabase db)
             using var factory = new ApiFactory(db, mqttPort: port);
             var admin = await factory.CreateAuthenticatedClientAsync();
             using var device = await DeviceEnroller.EnrolAsync(factory, admin, SyntheticModels.GatewayX64ClassId);
-            var topic = MqttTopics.Commands(device.DeviceCode);
+            var topic = EdgeTopics.DeploymentCommand(device.DeviceCode);
             var received = new ConcurrentQueue<DeviceCommand>();
 
             using var session = new MqttClientFactory().CreateMqttClient();
@@ -111,11 +111,11 @@ public sealed class CommandChannelTests(TestDatabase db)
                 return Task.CompletedTask;
             };
             await session.ConnectAsync(new MqttClientOptionsBuilder().WithTcpServer("127.0.0.1", port).WithClientId("device-" + device.DeviceCode).WithProtocolVersion(MqttProtocolVersion.V500)
-                .WithWillTopic(MqttTopics.Status(device.DeviceCode)).WithWillPayload(PresencePayload(online: false)).WithWillQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce).Build());
+                .WithWillTopic(EdgeTopics.Status(device.DeviceCode)).WithWillPayload(PresencePayload(online: false)).WithWillQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce).Build());
             await session.SubscribeAsync(topic, MqttQualityOfServiceLevel.AtLeastOnce);
 
             // Presence, retained so that it also arrives when the API subscribes later.
-            await session.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(MqttTopics.Status(device.DeviceCode)).WithPayload(PresencePayload(online: true)).WithRetainFlag().WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce).Build());
+            await session.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(EdgeTopics.Status(device.DeviceCode)).WithPayload(PresencePayload(online: true)).WithRetainFlag().WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce).Build());
             await UntilAsync(async () => (await DeviceAsync(admin, device.DeviceId)).Status == DeviceStatus.Online, "device online");
 
             var command = Command(CommandTypes.Ping);
@@ -124,7 +124,7 @@ public sealed class CommandChannelTests(TestDatabase db)
             Assert.Equal(command, Assert.Single(received));
 
             // Nonsense on a device topic is ignored and does not stop the messages after it.
-            await session.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(MqttTopics.Status(device.DeviceCode)).WithPayload("not json").Build());
+            await session.PublishAsync(new MqttApplicationMessageBuilder().WithTopic(EdgeTopics.Status(device.DeviceCode)).WithPayload("not json").Build());
             session.Dispose(); // the connection breaks without a goodbye, as after a power cut
             await UntilAsync(async () => (await DeviceAsync(admin, device.DeviceId)).Status == DeviceStatus.Offline, "device offline after its last will");
         }

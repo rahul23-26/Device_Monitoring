@@ -15,7 +15,8 @@ public static class EdgeAiDbContextOptions
             .UseNpgsql(connectionString, npgsql =>
             {
                 npgsql.MigrationsHistoryTable(MigrationsHistoryTable);
-                npgsql.EnableRetryOnFailure(maxRetryCount: 5, maxRetryDelay: TimeSpan.FromSeconds(10), errorCodesToAdd: null);
+                // A short interruption is retried; a real outage must be reported to the caller within seconds, not after half a minute.
+                npgsql.EnableRetryOnFailure(maxRetryCount: 3, maxRetryDelay: TimeSpan.FromSeconds(2), errorCodesToAdd: null);
                 npgsql.MigrationsAssembly(typeof(EdgeAiDbContext).Assembly.FullName);
             })
             // Child rows without a filter of their own are only read through their filtered parent.

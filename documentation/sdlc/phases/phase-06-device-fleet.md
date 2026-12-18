@@ -13,7 +13,7 @@ Phase 5 agent already calls (`/api/agent/*`, package download, deployment progre
 | Path | Purpose |
 |------|---------|
 | `src/EdgeAI.Application/Abstractions/ICertificateAuthority.cs` | CSR -> certificate issuance, CA chain, trusted issuers (dev local CA or Vault PKI) |
-| `src/EdgeAI.Application/Abstractions/ICommandPublisher.cs` | Server -> device command channel (`edgeai/devices/{code}/commands`) |
+| `src/EdgeAI.Application/Abstractions/ICommandPublisher.cs` | Server -> device command channel (`edge/{code}/deployment/command`) |
 | `src/EdgeAI.Application/Devices/DeviceDtos.cs` | DTOs, list queries and FluentValidation rules for tokens, devices, groups, classes, certificates, `AgentConfiguration` |
 | `Devices/EnrollmentTokenService.cs` | `eat_` + 32 random bytes; SHA-256 stored only; list with derived state Active/Used/Expired/Revoked; revoke |
 | `Devices/EnrollmentService.cs` | Registration: token lookup + class binding, CSR issuance, **atomic token claim** (`ExecuteUpdate ... WHERE used_at IS NULL` inside the EF execution strategy), device upsert, certificate row, group mapping from the token, bootstrap response (endpoints, trusted signing keys, configuration) |
@@ -76,7 +76,7 @@ set by an operator, is never overridden by presence; clearing it restores Online
 
 **Configuration push.** `PUT /api/devices/{id}/configuration` validates the `AgentConfiguration` (windows,
 intervals, buffer size, threshold, sensor source `simulated|mqtt`, simulation switches), stores it on the device,
-publishes a `Config` `DeviceCommand` on `edgeai/devices/{code}/commands` and returns the command id. With
+publishes a `Config` `DeviceCommand` on `edge/{code}/deployment/command` and returns the command id. With
 `Mqtt:Enabled=false` the in-memory publisher records the command (the test asserts on it); with a broker the
 MQTTnet publisher sends it with QoS 1. `/api/agent/me` returns the stored configuration, so an agent that missed
 the command converges on restart.

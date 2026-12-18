@@ -119,6 +119,7 @@ public sealed record DeviceListQuery : PagingQuery
     public string? Location { get; init; }
     public DeviceStatus? Status { get; init; }
     public DeviceHealth? Health { get; init; }
+    public DeviceDataSource? DataSource { get; init; }
     public Guid? ModelVersionId { get; init; }
 }
 
@@ -136,7 +137,16 @@ public sealed record DeviceSummaryDto(
     Guid? CurrentModelVersionId,
     string? CurrentModelVersion,
     IReadOnlyList<DeviceGroupRefDto> Groups,
-    DateTimeOffset RegisteredAt);
+    DateTimeOffset RegisteredAt,
+    string? CurrentModelName,
+    string? IpAddress,
+    DateTimeOffset? LastHeartbeatAt,
+    DeviceDataSource DataSource,
+    bool TestFaults,
+    DeviceUsageDto? Usage);
+
+/// <summary>Newest resource sample of a device, in percent. CollectedAt tells how old it is: an offline device keeps its last values.</summary>
+public sealed record DeviceUsageDto(DateTimeOffset CollectedAt, double CpuPercent, double MemoryPercent, double DiskPercent);
 
 public sealed record DeviceCertificateDto(
     Guid Id,
@@ -178,7 +188,10 @@ public sealed record DeviceDetailDto(
     DeviceResourceSnapshotDto? LastTelemetry,
     ActiveDeploymentDto? ActiveDeployment,
     DateTimeOffset RegisteredAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset? LastHeartbeatAt,
+    DeviceDataSource DataSource,
+    bool TestFaults);
 
 public sealed record DeviceHealthDto(
     Guid DeviceId,
@@ -243,7 +256,6 @@ public sealed class RenewCertificateRequestValidator : AbstractValidator<RenewCe
 
 public sealed class AgentConfigurationValidator : AbstractValidator<AgentConfiguration>
 {
-    public static readonly IReadOnlyList<string> SensorSources = ["simulated", "mqtt", "system"];
 
     public AgentConfigurationValidator()
     {
@@ -253,7 +265,7 @@ public sealed class AgentConfigurationValidator : AbstractValidator<AgentConfigu
         RuleFor(x => x.ResourceSampleIntervalSeconds).InclusiveBetween(5, 3600);
         RuleFor(x => x.BufferMaxMb).InclusiveBetween(1, 10 * 1024);
         RuleFor(x => x.AnomalyThreshold).GreaterThan(0).LessThanOrEqualTo(1_000_000);
-        RuleFor(x => x.SensorSource).NotEmpty().Must(s => SensorSources.Contains(s, StringComparer.OrdinalIgnoreCase)).WithMessage("sensorSource must be 'simulated', 'mqtt' or 'system' (the real metrics of the device).");
+        RuleFor(x => x.SensorSource).NotEmpty().Must(s => SensorSources.All.Contains(s, StringComparer.OrdinalIgnoreCase)).WithMessage("sensorSource must be 'system' (the real metrics of the device), 'mqtt' or 'simulated'.");
         RuleFor(x => x.SensorRateHz).InclusiveBetween(1, 10_000);
         When(x => x.Simulation is not null, () =>
         {

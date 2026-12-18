@@ -161,7 +161,7 @@ public sealed class AssistantService(
 
     public async Task<AssistantAnswerDto> FleetBriefingAsync(string language, CancellationToken ct)
     {
-        var dashboard = await telemetry.DashboardAsync(TimeSpan.FromHours(24), ct);
+        var dashboard = await telemetry.DashboardAsync(TimeSpan.FromHours(24), false, ct);
         var alerts = (await drift.AlertsAsync(ct)).Take(15).ToList();
         var recent = await notifications.ListAsync(new NotificationListQuery { PageSize = 20 }, ct);
         var running = await campaigns.ListAsync(new CampaignListQuery { PageSize = 10 }, ct);

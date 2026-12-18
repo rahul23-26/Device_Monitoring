@@ -28,7 +28,7 @@ public sealed class PlatformApiClient : IDisposable
     public PlatformApiClient(IOptions<AgentOptions> options, CertificateStore store, ILogger<PlatformApiClient> logger) : this(options, store, logger, null) { }
 
     /// <summary>Test constructor: all traffic goes through the given handler.</summary>
-    internal PlatformApiClient(IOptions<AgentOptions> options, CertificateStore store, ILogger<PlatformApiClient> logger, HttpMessageHandler? testHandler)
+    public PlatformApiClient(IOptions<AgentOptions> options, CertificateStore store, ILogger<PlatformApiClient> logger, HttpMessageHandler? testHandler)
     {
         _options = options.Value;
         _store = store;

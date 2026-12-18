@@ -21,14 +21,20 @@ public sealed class WindowAggregator
     private int _anomalyCount;
     private long _rawBytes;
 
-    public WindowAggregator(Guid modelVersionId, DateTimeOffset windowStart, IReadOnlyDictionary<string, FeatureBaseline>? baseline)
+    public WindowAggregator(Guid modelVersionId, DateTimeOffset windowStart, IReadOnlyDictionary<string, FeatureBaseline>? baseline, string? dataSource = null)
     {
+        DataSource = dataSource;
         _modelVersionId = modelVersionId;
         WindowStart = windowStart;
         _baseline = baseline;
     }
 
     public DateTimeOffset WindowStart { get; }
+
+    public string? DataSource { get; private set; }
+
+    /// <summary>A fault switch changed at least one result, so the whole window no longer describes the real input.</summary>
+    public void MarkSimulated() => DataSource = SensorSources.Simulated;
 
     public int Count => _success + _failure;
 
@@ -86,7 +92,8 @@ public sealed class WindowAggregator
             0,
             _features.Count == 0 ? null : _features.ToDictionary(f => f.Key, f => f.Value.ToStats(), StringComparer.Ordinal),
             _errors.Count == 0 ? null : _errors.Select(e => new ErrorSample(e.Key, e.Value.Message, e.Value.Count)).ToList(),
-            _anomalies.Count == 0 ? null : _anomalies.OrderByDescending(a => a.Score).Take(10).ToList());
+            _anomalies.Count == 0 ? null : _anomalies.OrderByDescending(a => a.Score).Take(10).ToList(),
+            DataSource);
 
         // Uploaded bytes = the serialised window itself (the only thing that leaves the device for this window).
         var bytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(window, AgentJsonContext.Default.InferenceWindow).LongLength;

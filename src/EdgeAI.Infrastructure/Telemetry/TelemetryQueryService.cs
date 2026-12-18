@@ -28,18 +28,20 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
         FROM inference_telemetry t
         WHERE t.window_start >= {0} AND t.window_start < {1} AND ({2} IS NULL OR t.model_version_id = ANY ({2})) AND ({3} IS NULL OR t.device_id = {3})
           AND ({4} IS NULL OR t.device_id IN (SELECT id FROM devices WHERE organisation_id = {4}))
+          AND (NOT {5} OR t.data_source IN ('System', 'Mqtt'))
         """;
 
-    public async Task<DashboardDto> DashboardAsync(TimeSpan range, CancellationToken ct)
+    public async Task<DashboardDto> DashboardAsync(TimeSpan range, bool realOnly, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var (from, to, bucket) = new TelemetryRangeQuery { From = now - range, To = now }.Resolve(now);
         var offlineAfter = await config.GetIntAsync(SystemConfigKeys.PresenceOfflineAfterSeconds, 90, ct);
         var seenSince = now.AddSeconds(-offlineAfter);
 
-        var total = await db.Devices.CountAsync(ct);
-        var online = await db.Devices.CountAsync(d => d.LastSeenAt > seenSince, ct);
-        var byHealth = await db.Devices.GroupBy(d => d.Health).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
+        var devices = realOnly ? db.Devices.Where(d => !d.TestFaults && (d.DataSource == DeviceDataSource.System || d.DataSource == DeviceDataSource.Mqtt)) : db.Devices;
+        var total = await devices.CountAsync(ct);
+        var online = await devices.CountAsync(d => d.LastSeenAt > seenSince, ct);
+        var byHealth = await devices.GroupBy(d => d.Health).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
         var models = await db.Models.CountAsync(ct);
         var versions = await db.ModelVersions.CountAsync(v => v.Status == ModelVersionStatus.Released, ct);
         var campaigns = await db.DeploymentCampaigns.GroupBy(c => c.Status).Select(g => new { g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count, ct);
@@ -52,10 +54,18 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
             FROM devices d
             CROSS JOIN LATERAL (SELECT * FROM device_telemetry t WHERE t.device_id = d.id ORDER BY t.collected_at DESC LIMIT 1) s
             WHERE d.last_seen_at > {seenSince} AND ({organisation} IS NULL OR d.organisation_id = {organisation})
+              AND (NOT {realOnly} OR (NOT d.test_faults AND d.data_source IN ('System', 'Mqtt')))
             """).ToListAsync(ct);
+        var sources = (await db.Database.SqlQuery<SourceRow>($"""
+            SELECT coalesce(sum(t.inference_count) FILTER (WHERE t.data_source IN ('System', 'Mqtt')), 0)::bigint AS real,
+                   coalesce(sum(t.inference_count) FILTER (WHERE t.data_source = 'Simulated'), 0)::bigint AS simulated,
+                   coalesce(sum(t.inference_count) FILTER (WHERE t.data_source = 'Unknown'), 0)::bigint AS unlabelled
+            FROM inference_telemetry t
+            WHERE t.window_start >= {from} AND t.window_start < {to} AND ({organisation} IS NULL OR t.device_id IN (SELECT id FROM devices WHERE organisation_id = {organisation}))
+            """).ToListAsync(ct)).Single();
         var drift = await VisibleDrift(db).CountAsync(m => m.DriftLevel != DriftLevel.None, ct);
-        var summary = (await TotalsAsync(from, to, null, null, ct)).ToSummary();
-        var trend = await SeriesAsync(from, to, bucket, null, null, ct);
+        var summary = (await TotalsAsync(from, to, null, null, ct, realOnly)).ToSummary();
+        var trend = await SeriesAsync(from, to, bucket, null, null, ct, realOnly);
 
         var r = resources[0];
         var kpis = new DashboardKpisDto(
@@ -66,7 +76,8 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
             summary.LatencyAvgMs, summary.Inferences, summary.ErrorRate,
             new ResourceUtilizationDto(Math.Round(r.Cpu, 1), Math.Round(r.Memory, 1), Math.Round(r.Disk, 1), r.Devices));
         return new DashboardDto(from, to, now, kpis, summary.TransferSavings,
-            Enum.GetValues<DeviceHealth>().ToDictionary(h => h, h => byHealth.GetValueOrDefault(h)), drift, trend);
+            Enum.GetValues<DeviceHealth>().ToDictionary(h => h, h => byHealth.GetValueOrDefault(h)), drift, trend,
+            realOnly, new InferenceSourcesDto(sources.Real, sources.Simulated, sources.Unlabelled));
     }
 
     public async Task<DeviceTelemetryDto> DeviceAsync(Guid deviceId, TelemetryRangeQuery query, CancellationToken ct)
@@ -178,10 +189,10 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
         return (await db.Devices.Where(d => ids.Contains(d.Id)).Select(d => new { d.Id, d.DeviceCode, d.Name }).ToListAsync(ct)).ToDictionary(d => d.Id, d => (d.DeviceCode, d.Name));
     }
 
-    private async Task<GroupRow> TotalsAsync(DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId, CancellationToken ct) =>
-        (await GroupedAsync(GroupBy.None, from, to, versionIds, deviceId, ct)).SingleOrDefault() ?? new GroupRow();
+    private async Task<GroupRow> TotalsAsync(DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId, CancellationToken ct, bool realOnly = false) =>
+        (await GroupedAsync(GroupBy.None, from, to, versionIds, deviceId, ct, realOnly)).SingleOrDefault() ?? new GroupRow();
 
-    private Task<List<GroupRow>> GroupedAsync(GroupBy groupBy, DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId, CancellationToken ct)
+    private Task<List<GroupRow>> GroupedAsync(GroupBy groupBy, DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId, CancellationToken ct, bool realOnly = false)
     {
         var (key, member) = groupBy switch
         {
@@ -190,14 +201,14 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
             _ => ("'00000000-0000-0000-0000-000000000000'::uuid", "t.device_id"),
         };
         var sql = $"SELECT {key} AS id, count(DISTINCT {member})::int AS members, {Aggregates} {Filter} GROUP BY 1";
-        return db.Database.SqlQueryRaw<GroupRow>(sql, Parameters(from, to, versionIds, deviceId)).ToListAsync(ct);
+        return db.Database.SqlQueryRaw<GroupRow>(sql, Parameters(from, to, versionIds, deviceId, realOnly)).ToListAsync(ct);
     }
 
-    private async Task<IReadOnlyList<InferencePointDto>> SeriesAsync(DateTimeOffset from, DateTimeOffset to, int bucketSeconds, Guid[]? versionIds, Guid? deviceId, CancellationToken ct)
+    private async Task<IReadOnlyList<InferencePointDto>> SeriesAsync(DateTimeOffset from, DateTimeOffset to, int bucketSeconds, Guid[]? versionIds, Guid? deviceId, CancellationToken ct, bool realOnly = false)
     {
-        const string bucket = "date_bin(make_interval(secs => {5}), t.window_start, {0})";
+        const string bucket = "date_bin(make_interval(secs => {6}), t.window_start, {0})";
         var sql = $"SELECT {bucket} AS bucket_start, {Aggregates} {Filter} GROUP BY 1 ORDER BY 1";
-        var rows = await db.Database.SqlQueryRaw<SeriesRow>(sql, [.. Parameters(from, to, versionIds, deviceId), bucketSeconds]).ToListAsync(ct);
+        var rows = await db.Database.SqlQueryRaw<SeriesRow>(sql, [.. Parameters(from, to, versionIds, deviceId, realOnly), bucketSeconds]).ToListAsync(ct);
         return rows.Select(r =>
         {
             var s = r.ToSummary();
@@ -205,13 +216,14 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
         }).ToList();
     }
 
-    private object[] Parameters(DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId) =>
+    private object[] Parameters(DateTimeOffset from, DateTimeOffset to, Guid[]? versionIds, Guid? deviceId, bool realOnly) =>
     [
         new NpgsqlParameter("from", NpgsqlDbType.TimestampTz) { Value = from },
         new NpgsqlParameter("to", NpgsqlDbType.TimestampTz) { Value = to },
         new NpgsqlParameter("versions", NpgsqlDbType.Array | NpgsqlDbType.Uuid) { Value = versionIds ?? (object)DBNull.Value },
         new NpgsqlParameter("device", NpgsqlDbType.Uuid) { Value = deviceId ?? (object)DBNull.Value },
         Organisation(),
+        new NpgsqlParameter("real_only", NpgsqlDbType.Boolean) { Value = realOnly },
     ];
 
     private NpgsqlParameter Organisation() => new("organisation", NpgsqlDbType.Uuid) { Value = db.OrganisationId ?? (object)DBNull.Value };
@@ -248,6 +260,8 @@ public sealed class TelemetryQueryService(EdgeAiDbContext db, ISystemConfigReade
     {
         public DateTimeOffset BucketStart { get; set; }
     }
+
+    internal sealed record SourceRow(long Real, long Simulated, long Unlabelled);
 
     internal sealed record ResourceTotals(double Cpu, double Memory, double Disk, int Devices);
 

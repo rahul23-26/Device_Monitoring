@@ -13,6 +13,10 @@ public sealed class AgentOptions
     public string MqttHost { get; set; } = string.Empty;
     public int MqttPort { get; set; } = 8883;
     public bool MqttTls { get; set; } = true;
+    /// <summary>Sends telemetry over the broker session; HTTPS takes over whenever the platform does not answer there. False: telemetry over HTTPS only.</summary>
+    public bool MqttTelemetry { get; set; } = true;
+    /// <summary>How long an upload over the broker waits for the platform's confirmation before HTTPS is used.</summary>
+    public int MqttAnswerTimeoutSeconds { get; set; } = 15;
 
     /// <summary>Hardware/serial identifier; becomes the certificate CN and MQTT client id.</summary>
     public string DeviceCode { get; set; } = string.Empty;
@@ -31,8 +35,11 @@ public sealed class AgentOptions
     public string HttpRuntimeUrl { get; set; } = "http://127.0.0.1:8100";
     public int InferenceThreads { get; set; } = 2;
 
-    /// <summary>Overrides the platform's sensorSource for this device: "system" reads the real metrics of this machine, "simulated" the demo signal. Empty: the platform decides.</summary>
+    /// <summary>Overrides the platform's sensorSource for this device: "system" reads the real metrics of this machine, "mqtt" the sensors on SensorMqttHost, "simulated" generates a demo signal. Empty: the platform decides.</summary>
     public string SensorSource { get; set; } = string.Empty;
+    /// <summary>Broker the sensors of this site publish to, normally one on the gateway itself. Needed for the source "mqtt".</summary>
+    public string SensorMqttHost { get; set; } = string.Empty;
+    public int SensorMqttPort { get; set; } = 1883;
     /// <summary>Optional CSV file every sensor sample is appended to (training data for edgeai-modelforge train). Empty: no recording.</summary>
     public string SampleLogFile { get; set; } = string.Empty;
 

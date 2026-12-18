@@ -100,7 +100,7 @@ public sealed class BufferTests : IDisposable
         });
         var certStore = new CertificateStore(_kit.OptionsWrapper, NullLogger<CertificateStore>.Instance);
         using var api = new PlatformApiClient(_kit.OptionsWrapper, certStore, NullLogger<PlatformApiClient>.Instance, handler);
-        var uploader = new TelemetryUploader(api, buffer, new FaultInjection(), _kit.State, NullLogger<TelemetryUploader>.Instance);
+        var uploader = new TelemetryUploader(api, new NoBroker(), buffer, new FaultInjection(), _kit.State, NullLogger<TelemetryUploader>.Instance);
 
         Assert.False(await uploader.DrainOnceAsync(CancellationToken.None));
         Assert.Equal(450, buffer.Count());
@@ -133,7 +133,7 @@ public sealed class BufferTests : IDisposable
             return new HttpResponseMessage(HttpStatusCode.Accepted) { Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(ack, AgentJsonContext.Default.TelemetryAck)) };
         });
         using var api = new PlatformApiClient(_kit.OptionsWrapper, new CertificateStore(_kit.OptionsWrapper, NullLogger<CertificateStore>.Instance), NullLogger<PlatformApiClient>.Instance, handler);
-        var uploader = new TelemetryUploader(api, buffer, new FaultInjection(), _kit.State, NullLogger<TelemetryUploader>.Instance);
+        var uploader = new TelemetryUploader(api, new NoBroker(), buffer, new FaultInjection(), _kit.State, NullLogger<TelemetryUploader>.Instance);
 
         Assert.True(await uploader.DrainOnceAsync(CancellationToken.None));
         Assert.Equal(0, buffer.Count());

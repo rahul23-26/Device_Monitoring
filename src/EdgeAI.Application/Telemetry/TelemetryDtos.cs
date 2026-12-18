@@ -72,7 +72,12 @@ public sealed record DashboardDto(
     TransferSavingsDto TransferSavings,
     IReadOnlyDictionary<DeviceHealth, int> DevicesByHealth,
     int ActiveDriftAlerts,
-    IReadOnlyList<InferencePointDto> Trend);
+    IReadOnlyList<InferencePointDto> Trend,
+    bool RealOnly,
+    InferenceSourcesDto Sources);
+
+/// <summary>Requests in the period by origin, always for all devices. Unlabelled: stored before devices reported their source.</summary>
+public sealed record InferenceSourcesDto(long Real, long Simulated, long Unlabelled);
 
 public sealed record TransferSavingsDto(long RawBytes, long UploadedBytes, double ReductionPercent, double TargetPercent, bool MeetsTarget)
 {

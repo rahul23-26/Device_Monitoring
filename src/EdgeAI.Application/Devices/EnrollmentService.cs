@@ -35,6 +35,7 @@ public sealed class EnrollmentService(
     ISystemConfigReader config,
     IOptions<AgentEndpointOptions> endpoints,
     IAuditWriter audit,
+    Registry.ICapabilityService capabilities,
     TimeProvider clock) : IEnrollmentService
 {
     public async Task<RegisterDeviceResponse> RegisterAsync(RegisterDeviceRequest request, Uri requestBaseUrl, CancellationToken ct)
@@ -150,6 +151,9 @@ public sealed class EnrollmentService(
 
         await audit.WriteAsync(new AuditEntry("device.register", "Device", device.Id, AuditOutcome.Success,
             new { request.DeviceCode, token.DeviceClass.Code, TokenId = token.Id, CertificateSerial = issued.SerialNumber, issued.NotAfter }), ct);
+
+        // What the device says about its own hardware is its first set of discovered capabilities.
+        await capabilities.RecordDiscoveredAsync(device.Id, Registry.AgentFacts.FromHardware(request.Hardware, request.OsVersion), ct);
 
         var keys = await trustedKeys.ListAsync(ct);
         var ep = endpoints.Value;

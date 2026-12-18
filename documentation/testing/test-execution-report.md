@@ -76,6 +76,22 @@ GitHub Actions run [50041206170](https://github.com/rahul23-26/Device_Monitoring
 
 Open: the Helm step on the x64 runner. The chart installs on the arm64 runner, so the chart itself is not the cause; the step log must be read on the next run.
 
+## Real database and real device (18 Dec 2026)
+
+The runs above used generated data. On 18 Dec 2026 the platform was run on a PostgreSQL database built from the
+scripts in `database/`, with a real device that sends measured data over MQTT. The results are in
+[real-environment-test-report.md](real-environment-test-report.md). In short:
+
+| Check | Result |
+|-------|--------|
+| Automatic tests on the final code | 295 backend and 79 console tests passed, none failed, none skipped |
+| Real device, measured data only | 133 inference windows and 103 resource samples stored, none simulated |
+| Rollout to the real device | Two versions installed after signature and checksum were verified on the device |
+| Automatic rollback on the real device | Three of three; previous version active 0.03 s, 0.12 s and 0.24 s after the fault was found |
+| Console during a database outage | `DATABASE DISCONNECTED` after 12 to 13 s; no figures shown; data calls answer 503 |
+
+The figures of the table "Automatic tests" above are those of 17 Dec 2026.
+
 ## SQL files
 
 All migrations and seed files were searched for comparisons with a bare `NULL` and for `$1`-style placeholders: none found.
@@ -85,4 +101,6 @@ All migrations and seed files were searched for comparisons with a bare `NULL` a
 - Installation on the target server.
 - Vault, MinIO and the cosign tool; the GitLab pipeline.
 - TFLite on an agent in the fleet. The inference service that runs it has its own tests.
-- Real sensors. All data is generated.
+- Real sensors in the runs of 17 Dec 2026: all data there is generated. The run of 18 Dec 2026 used one real device
+  (a Windows PC that measures itself); PostgreSQL 18, Mosquitto, Docker Compose, a Linux gateway and a device on
+  another machine were not run. See the last section of the real-environment report.

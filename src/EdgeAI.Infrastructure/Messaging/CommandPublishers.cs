@@ -30,14 +30,6 @@ public sealed class MqttOptions
     public bool DangerousAcceptAnyServerCertificate { get; set; }
 }
 
-/// <summary>Topics use the device code: it is the common name of the device certificate, so the broker can limit each device to its own topics.</summary>
-public static class MqttTopics
-{
-    public static string Commands(string deviceCode) => $"edgeai/devices/{deviceCode}/commands";
-    public static string Status(string deviceCode) => $"edgeai/devices/{deviceCode}/status";
-    public static string Deployments(string deviceCode, Guid campaignId) => $"edgeai/devices/{deviceCode}/deployments/{campaignId}";
-}
-
 /// <summary>Record of one published command, kept by the in-memory publisher for diagnostics and tests.</summary>
 public sealed record PublishedCommand(Guid DeviceId, DeviceCommand Command, DateTimeOffset PublishedAt);
 
@@ -148,7 +140,7 @@ public sealed class MqttCommandPublisher(IOptions<MqttOptions> options, IDbConte
         var client = await GetClientAsync(ct);
         var payload = JsonSerializer.SerializeToUtf8Bytes(command, AgentJsonContext.Default.DeviceCommand);
         var message = new MqttApplicationMessageBuilder()
-            .WithTopic(MqttTopics.Commands(code))
+            .WithTopic(EdgeTopics.DeploymentCommand(code))
             .WithPayload(payload)
             .WithQualityOfServiceLevel(MqttQualityOfServiceLevel.AtLeastOnce)
             .WithRetainFlag(false)

@@ -1,4 +1,8 @@
 user edgeai-api
-topic write edgeai/devices/+/commands
-topic read edgeai/devices/+/status
-topic read edgeai/devices/+/deployments/#
+topic read edge/+/heartbeat
+topic read edge/+/telemetry
+topic read edge/+/inference
+topic read edge/+/status
+topic read edge/+/deployment/status
+topic write edge/+/deployment/command
+topic write edge/+/sync

@@ -54,7 +54,7 @@ public sealed class AgentService(
     public async Task HeartbeatAsync(Heartbeat heartbeat, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(heartbeat);
-        await presence.MarkSeenAsync(DeviceId, new PresenceUpdate(true, heartbeat.AgentVersion, heartbeat.CurrentVersionId, actor.IpAddress), ct);
+        await presence.MarkSeenAsync(DeviceId, new PresenceUpdate(true, heartbeat.AgentVersion, heartbeat.CurrentVersionId, actor.IpAddress, heartbeat), ct);
     }
 
     public Task PingAsync(CancellationToken ct) => presence.MarkSeenAsync(DeviceId, new PresenceUpdate(true, null, null, actor.IpAddress), ct);

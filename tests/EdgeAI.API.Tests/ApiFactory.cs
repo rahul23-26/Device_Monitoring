@@ -8,7 +8,7 @@ using Microsoft.Extensions.Configuration;
 namespace EdgeAI.API.Tests;
 
 /// <summary>Boots the real API against the shared test database with migrations, seeds and a bootstrap admin.</summary>
-public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100, int? mqttPort = null) : WebApplicationFactory<Program>
+public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100, int? mqttPort = null, string? connectionString = null) : WebApplicationFactory<Program>
 {
     public static readonly System.Text.Json.JsonSerializerOptions Json = EdgeAI.Application.Common.JsonDefaults.Options;
 
@@ -28,7 +28,7 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100, int? m
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:EdgeAi"] = db.ConnectionString,
+                ["ConnectionStrings:EdgeAi"] = connectionString ?? db.ConnectionString, // its own database for tests that take it away
                 ["Jwt:SigningKey"] = SigningKey,
                 ["Jwt:DevelopmentEphemeralKey"] = "false",
                 ["Database:MigrateOnStartup"] = "true",
@@ -64,7 +64,7 @@ public sealed class ApiFactory(TestDatabase db, int loginPerMinute = 100, int? m
     protected override Microsoft.Extensions.Hosting.IHost CreateHost(Microsoft.Extensions.Hosting.IHostBuilder builder)
     {
         var host = base.CreateHost(builder);
-        db.ScalarAsync<int>("update system_configurations set value = 'false' where key = 'approval.deployments_required' returning 1").GetAwaiter().GetResult();
+        db.ScalarAsync<int>("update system_configurations set value = 'false' where key = 'approval.deployments_required' returning 1", connectionString).GetAwaiter().GetResult();
         return host;
     }
 

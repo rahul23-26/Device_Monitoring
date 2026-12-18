@@ -1,4 +1,9 @@
-# %u is the device code from the certificate: a device reads its own commands and reports only about itself.
-pattern read edgeai/devices/%u/commands
-pattern write edgeai/devices/%u/status
-pattern write edgeai/devices/%u/deployments/#
+# %u is the device code from the client certificate (use_identity_as_username): a device reports only about
+# itself and reads only what is addressed to it. Everything else is refused by the broker.
+pattern write edge/%u/heartbeat
+pattern write edge/%u/telemetry
+pattern write edge/%u/inference
+pattern write edge/%u/status
+pattern write edge/%u/deployment/status
+pattern read edge/%u/deployment/command
+pattern read edge/%u/sync

@@ -2,14 +2,15 @@ using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Notifications;
 using EdgeAI.Application.SystemConfig;
 using EdgeAI.Domain.Enums;
+using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace EdgeAI.Application.Devices;
 
-/// <summary>A sighting of a device: HTTP heartbeat, MQTT presence (retained + last will) or any telemetry upload.</summary>
-public sealed record PresenceUpdate(bool Online, string? AgentVersion, Guid? CurrentVersionId, string? IpAddress);
+/// <summary>A sighting of a device: heartbeat, MQTT presence (retained + last will) or any telemetry upload. Heartbeat is set only for the first.</summary>
+public sealed record PresenceUpdate(bool Online, string? AgentVersion, Guid? CurrentVersionId, string? IpAddress, Heartbeat? Heartbeat = null);
 
 public interface IPresenceService
 {
@@ -19,7 +20,7 @@ public interface IPresenceService
     Task<int> SweepOfflineAsync(CancellationToken ct);
 }
 
-public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader config, INotificationPublisher notifications, TimeProvider clock, ILogger<PresenceService> logger) : IPresenceService
+public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader config, INotificationPublisher notifications, Registry.ICapabilityService capabilities, TimeProvider clock, ILogger<PresenceService> logger) : IPresenceService
 {
     public async Task MarkSeenAsync(Guid deviceId, PresenceUpdate update, CancellationToken ct)
     {
@@ -35,6 +36,13 @@ public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader con
         device.UpdatedAt = now;
         if (update.AgentVersion is not null) device.AgentVersion = update.AgentVersion;
         if (update.IpAddress is not null) device.IpAddress = update.IpAddress;
+        if (update.Heartbeat is { } heartbeat)
+        {
+            device.LastHeartbeatAt = now;
+            device.DataSource = DeviceMapping.ParseDataSource(heartbeat.SensorSource);
+            device.TestFaults = heartbeat.TestFaults;
+        }
+
         if (update.CurrentVersionId is { } versionId && device.CurrentModelVersionId != versionId)
         {
             // Trust the device about what it runs only if the version exists; anything else is reported by progress/telemetry.
@@ -56,6 +64,11 @@ public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader con
         }
 
         await db.SaveChangesAsync(ct);
+        if (update.Heartbeat?.Runtime is { } runtime)
+        {
+            // What the agent says about the runtime it carries is a discovered capability; it is written only when it changes.
+            await capabilities.RecordDiscoveredAsync(deviceId, Registry.AgentFacts.FromRuntime(runtime), ct);
+        }
     }
 
     public async Task<int> SweepOfflineAsync(CancellationToken ct)
@@ -63,8 +76,9 @@ public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader con
         var offlineAfter = await config.GetIntAsync(SystemConfigKeys.PresenceOfflineAfterSeconds, 90, ct);
         var cutoff = clock.GetUtcNow().AddSeconds(-offlineAfter);
         var now = clock.GetUtcNow();
+        // Only devices that report themselves are swept: a device read through an adapter is as alive as its connection, which its host records.
         var stale = await db.Devices.AsNoTracking()
-            .Where(d => (d.Status == DeviceStatus.Online || d.Status == DeviceStatus.Error) && (d.LastSeenAt == null || d.LastSeenAt < cutoff))
+            .Where(d => d.IntegrationMode == Domain.Entities.DeviceIntegrationMode.NativeEdgeAgent && (d.Status == DeviceStatus.Online || d.Status == DeviceStatus.Error) && (d.LastSeenAt == null || d.LastSeenAt < cutoff))
             .OrderBy(d => d.DeviceCode).Select(d => new { d.Id, d.DeviceCode }).ToListAsync(ct);
         if (stale.Count == 0)
         {

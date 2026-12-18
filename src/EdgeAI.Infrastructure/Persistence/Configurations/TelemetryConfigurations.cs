@@ -1,4 +1,5 @@
 using EdgeAI.Domain.Entities;
+using EdgeAI.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -16,6 +17,7 @@ internal sealed class InferenceTelemetryConfiguration : IEntityTypeConfiguration
         b.Property(x => x.InputStats).HasColumnType(ConfigurationExtensions.Jsonb);
         b.Property(x => x.ErrorSamples).HasColumnType(ConfigurationExtensions.Jsonb);
         b.Property(x => x.AnomalySamples).HasColumnType(ConfigurationExtensions.Jsonb);
+        b.Property(x => x.DataSource).AsText().HasDefaultValue(DeviceDataSource.Unknown);
         b.Property(x => x.ReceivedAt).HasDefaultValueSql(ConfigurationExtensions.Now);
         b.HasOne(x => x.Device).WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.ModelVersion).WithMany().HasForeignKey(x => x.ModelVersionId).OnDelete(DeleteBehavior.Cascade);
@@ -26,6 +28,11 @@ internal sealed class InferenceTelemetryConfiguration : IEntityTypeConfiguration
         b.HasIndex(x => x.WindowStart).HasMethod("brin").HasDatabaseName("brin_inference_telemetry_window_start");
         b.HasIndex(x => x.ReceivedAt).HasMethod("brin").HasDatabaseName("brin_inference_telemetry_received_at");
     }
+}
+
+internal sealed class DeviceLatestTelemetryConfiguration : IEntityTypeConfiguration<DeviceLatestTelemetry>
+{
+    public void Configure(EntityTypeBuilder<DeviceLatestTelemetry> b) => b.HasNoKey().ToView("device_latest_telemetry");
 }
 
 internal sealed class DeviceTelemetryConfiguration : IEntityTypeConfiguration<DeviceTelemetry>

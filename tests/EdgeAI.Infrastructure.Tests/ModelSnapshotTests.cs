@@ -13,7 +13,7 @@ public class ModelSnapshotTests
         EdgeAiDbContextOptions.Configure(options, "Host=localhost;Database=unused;Username=u;Password=p");
         using var context = new EdgeAiDbContext(options.Options);
 
-        Assert.False(context.Database.HasPendingModelChanges(), "Run `dotnet ef migrations add` and regenerate database/migrations/*.sql.");
+        Assert.False(context.Database.HasPendingModelChanges(), "Run `dotnet ef migrations add` and export database/08_migrations and run scripts/export-database-scripts.mjs.");
     }
 
     [Fact]
@@ -34,6 +34,9 @@ public class ModelSnapshotTests
             "notifications", "audit_logs", "system_configurations",
             "organisations", "approval_requests", "anomaly_reviews", "model_evaluations", "webhook_connectors", "webhook_deliveries", "documents",
             "assistant_requests",
+            "projects", "project_devices", "device_categories", "device_types", "manufacturers", "device_relationships", "gateways", "gateway_sync_history",
+            "device_capabilities", "device_protocols", "device_adapter_configurations", "device_connections", "device_readings", "device_health_history",
+            "device_errors", "adapter_errors", "model_metadata", "model_inputs", "model_outputs", "model_validation_results", "model_device_compatibility", "device_input_mappings",
         ];
         foreach (var name in expected)
         {
@@ -46,7 +49,7 @@ public class ModelSnapshotTests
     [Fact]
     public void Exported_sql_script_contains_every_table_and_no_dbeaver_null_trap()
     {
-        var script = File.ReadAllText(Path.Combine(TestDatabase.RepositoryRoot, "database", "migrations", "0001_initial_schema.sql"));
+        var script = File.ReadAllText(Path.Combine(TestDatabase.RepositoryRoot, "database", "08_migrations", "0001_initial_schema.sql"));
         Assert.Equal(29, System.Text.RegularExpressions.Regex.Count(script, @"CREATE TABLE")); // 28 + migrations history
         foreach (var file in Directory.GetFiles(Path.Combine(TestDatabase.RepositoryRoot, "database"), "*.sql", SearchOption.AllDirectories))
         {

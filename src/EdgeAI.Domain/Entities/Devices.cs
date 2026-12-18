@@ -30,7 +30,13 @@ public class Device : Entity
     public Guid? OrganisationId { get; set; }
     public DeviceStatus Status { get; set; } = DeviceStatus.Offline;
     public DeviceHealth Health { get; set; } = DeviceHealth.Unknown;
+    /// <summary>Any sign of life: heartbeat, upload, command request or broker session.</summary>
     public DateTimeOffset? LastSeenAt { get; set; }
+    public DateTimeOffset? LastHeartbeatAt { get; set; }
+    /// <summary>Reported by the agent with every heartbeat.</summary>
+    public DeviceDataSource DataSource { get; set; } = DeviceDataSource.Unknown;
+    /// <summary>A fault switch of the demonstration is changing this device's data.</summary>
+    public bool TestFaults { get; set; }
     public string? AgentVersion { get; set; }
     public string? OsVersion { get; set; }
     public string? IpAddress { get; set; }
@@ -42,6 +48,19 @@ public class Device : Entity
     public DateTimeOffset RegisteredAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
+    // Universal registry. Every field below is null until somebody or something supplies it.
+    public Guid? DeviceTypeId { get; set; }
+    public Guid? ManufacturerId { get; set; }
+    public string? ModelNumber { get; set; }
+    public string? SerialNumber { get; set; }
+    public string? FirmwareVersion { get; set; }
+    /// <summary>Devices enrolled by the agent run it; all others are registered with their mode.</summary>
+    public DeviceIntegrationMode IntegrationMode { get; set; } = DeviceIntegrationMode.NativeEdgeAgent;
+    /// <summary>Ethernet, Wi-Fi, cellular, serial, ... as entered.</summary>
+    public string? ConnectionType { get; set; }
+
+    public DeviceType? DeviceType { get; set; }
+    public Manufacturer? Manufacturer { get; set; }
     public DeviceClass DeviceClass { get; set; } = null!;
     public ModelVersion? CurrentModelVersion { get; set; }
     public ICollection<DeviceGroupMapping> GroupMappings { get; } = [];

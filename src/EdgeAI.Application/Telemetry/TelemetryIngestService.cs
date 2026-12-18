@@ -2,6 +2,7 @@ using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Common;
 using EdgeAI.Application.Devices;
 using EdgeAI.Application.SystemConfig;
+using EdgeAI.Domain.Enums;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using FluentValidation;
@@ -44,7 +45,10 @@ public sealed class TelemetryIngestService(
         var versionIds = windows.Select(w => w.ModelVersionId).Distinct().ToList();
         var known = (await db.ModelVersions.AsNoTracking().Where(v => versionIds.Contains(v.Id)).Select(v => v.Id).ToListAsync(ct)).ToHashSet();
 
-        var valid = windows.Where(w => known.Contains(w.ModelVersionId) && IsConsistent(w)).Select(w => Normalize(w, now)).ToList();
+        // In real operating mode generated data is refused for good: the agent drops it instead of sending it again.
+        var simulationAllowed = await config.GetBoolAsync(SystemConfigKeys.SimulationAllowed, true, ct);
+        var valid = windows.Where(w => known.Contains(w.ModelVersionId) && IsConsistent(w) && (simulationAllowed || DeviceMapping.ParseDataSource(w.DataSource) != DeviceDataSource.Simulated))
+            .Select(w => Normalize(w, now)).ToList();
         var rejected = windows.Select(w => w.BatchId).Except(valid.Select(w => w.BatchId)).ToList();
         var stored = valid.Count == 0 ? 0 : await store.InsertWindowsAsync(deviceId, valid, now, ct);
         await presence.MarkSeenAsync(deviceId, new PresenceUpdate(true, null, null, actor.IpAddress), ct);
@@ -137,6 +141,7 @@ public sealed class TelemetryIngestService(
             WindowEnd = end,
             ErrorSamples = w.ErrorSamples?.Take(MaxSamplesPerWindow).Select(e => e with { Code = Truncate(e.Code ?? "unknown", 64), Message = Truncate(e.Message ?? string.Empty, MaxMessageLength) }).ToList(),
             AnomalySamples = w.AnomalySamples?.Take(MaxSamplesPerWindow).ToList(),
+            DataSource = DeviceMapping.ParseDataSource(w.DataSource).ToString(), // stored text of the enum
         };
     }
 

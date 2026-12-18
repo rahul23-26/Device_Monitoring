@@ -42,6 +42,8 @@ internal sealed class DeviceConfiguration : IEntityTypeConfiguration<Device>
         b.Property(x => x.Location).HasMaxLength(256);
         b.Property(x => x.Status).AsText().HasDefaultValue(DeviceStatus.Offline);
         b.Property(x => x.Health).AsText().HasDefaultValue(DeviceHealth.Unknown);
+        b.Property(x => x.DataSource).AsText().HasDefaultValue(DeviceDataSource.Unknown);
+        b.Property(x => x.TestFaults).HasDefaultValue(false);
         b.Property(x => x.AgentVersion).HasMaxLength(32);
         b.Property(x => x.OsVersion).HasMaxLength(128);
         b.Property(x => x.IpAddress).HasMaxLength(64);

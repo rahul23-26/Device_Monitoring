@@ -19,6 +19,12 @@ public interface ICommandChannel
     bool IsConnected { get; }
 
     Task<bool> TryPublishProgressAsync(DeploymentProgress progress, CancellationToken ct);
+
+    /// <summary>Sends a page of telemetry and waits for the platform's answer. Null: not stored, or the answer is missing; use HTTPS.</summary>
+    Task<TelemetryAck?> TryUploadAsync(InferenceTelemetryBatch batch, CancellationToken ct) => Task.FromResult<TelemetryAck?>(null);
+
+    /// <inheritdoc cref="TryUploadAsync(InferenceTelemetryBatch, CancellationToken)"/>
+    Task<TelemetryAck?> TryUploadAsync(DeviceTelemetryBatch batch, CancellationToken ct) => Task.FromResult<TelemetryAck?>(null);
 }
 
 public sealed class ProgressReporter(ICommandChannel channel, PlatformApiClient api, SqliteBuffer buffer, FaultInjection faults, ILogger<ProgressReporter> logger) : IProgressReporter
