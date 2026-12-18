@@ -48,6 +48,14 @@ configuration, oldest first out) and are sent in order when the connection is ba
 Commands are also available over HTTPS (`GET /api/agent/commands`), which the agent asks while it has no broker
 session. Each command has a `commandId`; the agent remembers the ids it has executed and ignores a repetition.
 
+A pushed command reaches only a device that is connected when it is sent. On top of the push, the agent therefore
+**pulls its desired state**: at start and every `Agent:TargetPollSeconds` (default 60) it asks `GET /api/agent/target`
+which model it should run, and installs it when the answer is a deploy command (`204`: nothing to do). This is how a
+device catches up that was offline longer than its campaign's grace period and was marked `Skipped`: when it is back,
+the platform reopens its target and it installs the version the campaign released, unless that version has been
+revoked or deprecated since. A deployment that is already running is not started a second time, and a version that is
+already active only reports `Healthy` again.
+
 ## Who may connect, and to what
 
 | Side | Listener | Proof of identity | May publish | May subscribe |

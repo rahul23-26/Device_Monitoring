@@ -139,6 +139,10 @@ certificate as `EDGEAGENT_Agent__CaCertificateFile`), copy the folder to the lap
 the address the laptop uses (`EDGEAI_HOST`, or the IP address in its subject alternative names) and port 7443 must be open in the
 server's firewall (`netsh advfirewall firewall add rule name="EdgeAI platform" dir=in action=allow protocol=TCP localport=7443,8443`, as administrator).
 
+The simpler way is the console: Devices > Add device gives the package and a `start-agent.cmd` for the device. Run once, it adds itself
+to the user's Startup folder and runs the agent in the background under a supervisor that restarts it after a crash; from agent 0.2.0 the
+agent also sends the device's error log and repairs what it can. See [agent-background-and-self-healing.md](agent-background-and-self-healing.md).
+
 ### A model trained on the device's own data
 
 `dotnet EdgeAI.ModelForge.dll train <samples.csv> <out-dir> --name laptop-health --version 1.0.0` fits a linear auto-encoder (PCA, standardised

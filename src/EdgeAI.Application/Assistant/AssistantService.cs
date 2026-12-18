@@ -46,8 +46,8 @@ public sealed class AssistantService(
     public const string KindVersion = "version_review";
     public const string KindBriefing = "fleet_briefing";
     private static readonly TimeSpan CacheTtl = TimeSpan.FromMinutes(10);
-    /// <summary>At most two answers in flight: the model is slow and the API must keep serving devices.</summary>
-    private static readonly SemaphoreSlim Gate = new(2, 2);
+    /// <summary>At most two answers in flight, chat included: the model is slow and the API must keep serving devices.</summary>
+    internal static readonly SemaphoreSlim Gate = new(2, 2);
 
     private static readonly JsonElement AnswerSchema = JsonSerializer.SerializeToElement(new
     {

@@ -79,4 +79,8 @@ internal static class DeviceMapping
 
     public static readonly IReadOnlyList<TargetStatus> OpenTargetStatuses =
         [TargetStatus.Pending, TargetStatus.Notified, TargetStatus.Downloading, TargetStatus.Verifying, TargetStatus.Installing, TargetStatus.Installed];
+
+    /// <summary>Targets that were sent the deploy command and have not settled: the device should be installing the campaign's version.</summary>
+    public static readonly IReadOnlyList<TargetStatus> CommandedTargetStatuses =
+        [TargetStatus.Notified, TargetStatus.Downloading, TargetStatus.Verifying, TargetStatus.Installing, TargetStatus.Installed];
 }

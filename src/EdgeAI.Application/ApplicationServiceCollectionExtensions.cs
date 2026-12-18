@@ -66,6 +66,7 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IFeatureService, FeatureService>();
         services.AddScoped<IAssistantService, AssistantService>();
+        services.AddScoped<IAssistantChatService, AssistantChatService>();
         services.AddScoped<Registry.IRegistryService, Registry.RegistryService>();
         services.AddScoped<Registry.ICapabilityService, Registry.CapabilityService>();
         services.AddScoped<Registry.ICompatibilityService, Registry.CompatibilityService>();

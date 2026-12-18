@@ -62,6 +62,8 @@ public static class DeploymentEvents
     public const string TargetRetried = "target.retried";
     public const string TargetRollbackSent = "target.rollback_sent";
     public const string TargetProgress = "target.progress";
+    /// <summary>A device skipped while offline asked for its target after the campaign succeeded and is installing the version now.</summary>
+    public const string TargetCatchUp = "target.catch_up";
 }
 
 public sealed class RolloutOrchestrator(

@@ -100,10 +100,12 @@ Device identity comes only from the client certificate: chain to the device CA, 
 |--------|------|------|---------|
 | GET | `/api/agent/me` | mTLS:device | Identity echo, server time, assigned configuration, current expected model version |
 | POST | `/api/agent/heartbeat` | mTLS:device | The heartbeat when the device has no broker session; otherwise it is published on `edge/{code}/heartbeat`. Agent version, uptime, current version, buffered items, `sensorSource`, `testFaults` |
-| GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL (or `.../download/content` streamed by the API), only if the device has a target in an active campaign shipping that package; 403 otherwise |
+| GET | `/api/agent/target` | mTLS:device | Desired state, asked by the agent at start and every `Agent:TargetPollSeconds` (60): `200` with the `DeviceCommand` (type `Deploy`) that brings the device to the model it should run, `204` when there is nothing to do. The latest campaign that included the device decides: while it runs, a device already sent the command gets it again; after it has succeeded, a device skipped because it stayed offline past the grace period gets its target reopened (`Skipped` -> `Notified`, history `target.catch_up`) as long as the version is still `Released`. A device skipped for maintenance at the start, and campaigns that failed, rolled back or were cancelled, give `204` |
+| GET | `/api/agent/packages/{packageId}/download` | mTLS:device | Presigned URL (or `.../download/content` streamed by the API), only if the device has a target in an active campaign shipping that package, or a target reopened by `/api/agent/target`; 403 otherwise. `.../download/content` honours `Range` (`206 Partial Content`): the agent fetches 8 MiB pieces (`Agent:DownloadChunkBytes`) and continues after a broken connection from the bytes it has |
 | POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` (202). Monotonic: late/duplicate reports never move a target backwards; Healthy/RolledBack update the device's current version |
 | GET | `/api/agent/commands` | mTLS:device | Commands waiting for the calling device, `?wait=0..25` seconds (long poll). Used when the device has no MQTT session; a command that arrives both ways runs once |
 | GET | `/api/agent/ping` | mTLS:device | Connectivity probe for the buffer's reconnect logic |
+| POST | `/api/agent/errors` | mTLS:device | The device's error log (agent 0.2.0): `{ errors: [{ component, code, category, severity, message, detail, firstAt, lastAt, count, fixed, fix }] }`, at most 100, `204`; `422` above 100. Open reports join the open `DeviceError` of the same device, component and code (count, last time) or open one, with a `device.error` alert from severity Error; `fixed: true` closes it as Resolved by nobody, shown as "Fixed automatically" (`fixedAutomatically` in `GET /api/errors`). Text is cleaned (names `[a-z0-9._-]`, lengths, control characters, future times). See `deployment/agent-background-and-self-healing.md` |
 
 ## 6. Deployments (DOM-04)
 
@@ -194,6 +196,7 @@ Functions marked with a flag answer 404 while the flag is off.
 | POST | `/api/assistant/campaigns/{id}/explain` | deployments.read | Explains the campaign: canary verdicts, failed devices, rollback, next steps. `language=en|hi`. Flag `assistant` |
 | POST | `/api/assistant/models/{id}/versions/{vid}/review` | models.read | Judges whether the version is ready for release |
 | POST | `/api/assistant/briefing` | telemetry.read | The fleet of the last 24 hours: what needs attention first |
+| POST | `/api/assistant/chat` | signed in | The chat. Body `{ messages: [{ role: "user"\|"assistant", content }], language: "en"\|"hi", page: "/devices/{id}" }`; the last message is the question (at most 2000 characters, 40 messages). Answers `{ reply, suggestions[], model, inputTokens, outputTokens, costUsd, durationMs }`. The platform data in the prompt is limited to the caller's read permissions and organisation; the record of `page` is added when the caller may read it. 12 questions per person per minute (`RateLimiting:AssistantPerMinute`), else 429. Flag `assistant` |
 | GET | `/api/system/features` | signed in | Flags |
 | GET | `/api/system/jobs` | system.manage | Background jobs |
 

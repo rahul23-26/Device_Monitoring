@@ -82,6 +82,22 @@ records behind the page and answers with a verdict, a short summary, the finding
 confidence level. It answers in the language of the console. The answer is advice: check it against the figures on the page, then use
 the usual buttons. Each answer shows the model, the tokens and the cost; the AI usage report adds them up.
 
+### Chat with the AI assistant
+
+The round button with the sparkle at the bottom right of every page opens the chat. Type a question, for example "Which devices
+need attention?", "Why did the last deployment roll back?" or "How do I deploy a model to the fleet?", and press Enter
+(Shift+Enter starts a new line). On a device, deployment or model page, "this device", "this deployment" or "this model" means the
+record on that page, and the first suggested question is about it.
+
+- The assistant answers from the live platform data you may see with your role: a person without `devices.read` gets no device data,
+  and users of an organisation only that organisation's records. It can only read. To act, follow the links in the answer to the
+  page and use the usual buttons.
+- Up to three follow-up questions appear under an answer; click one to ask it. **New conversation** (the circular arrow) clears the
+  chat. The conversation stays while the browser tab is open and is removed at sign-out.
+- If an answer fails (no network, the AI service is busy), the message says why and **Try again** sends the question again.
+- Each answer shows the model, the tokens and the cost. A person can ask at most 12 questions a minute
+  (`RateLimiting__AssistantPerMinute`).
+
 ## Administration
 
 | Page | Use |

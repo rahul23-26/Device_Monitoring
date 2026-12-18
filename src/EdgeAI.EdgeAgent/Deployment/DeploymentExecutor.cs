@@ -25,6 +25,9 @@ public sealed class DeploymentExecutor(
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly AgentOptions _options = options.Value;
 
+    /// <summary>A deployment or rollback is running; a second one would only wait behind it.</summary>
+    public bool IsBusy => _gate.CurrentCount == 0;
+
     public async Task<DeploymentProgress> DeployAsync(DeployCommand command, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(command);

@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>EdgeAI.EdgeAgent</RootNamespace>
     <AssemblyName>edgeai-agent</AssemblyName>
+    <!-- 0.2.0: runs in the background under a supervisor, reports its problems and the Windows event log, repairs what it can. -->
+    <Version>0.2.0</Version>
     <UserSecretsId>edgeai-agent</UserSecretsId>
     <!-- Native AOT for linux-x64 / linux-arm64 (B-08). Publish: dotnet publish -r linux-x64 -c Release (see infrastructure/docker/edge-agent.Dockerfile). -->
     <PublishAot>true</PublishAot>
