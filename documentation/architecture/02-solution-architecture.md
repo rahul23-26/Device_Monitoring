@@ -382,6 +382,13 @@ with `Failed` reachable from any active state, `RolledBack` from any state after
 `Skipped` for devices that were offline when the wave started (they receive the command when they
 reconnect, bounded by the campaign's `offlineGraceMinutes`).
 
+Push and pull. Commands are pushed (MQTT, or the HTTPS long poll without a broker), and every agent also pulls its
+desired state: `GET /api/agent/target` at start and every `Agent:TargetPollSeconds`. A device that was still offline
+when the grace ran out is `Skipped`; once the campaign has succeeded and the device asks again, its target goes
+`Skipped -> Notified` (history `target.catch_up`) and it installs the released version like any other target, unless the
+version is no longer `Released`. Devices left out because they were in maintenance stay skipped. Packages are fetched in
+HTTP Range pieces of 8 MiB, so a broken connection costs only the piece in flight.
+
 ## 9. Scalability notes
 
 - API and workers are stateless; horizontal scaling behind Kong; rollout coordination uses Valkey
