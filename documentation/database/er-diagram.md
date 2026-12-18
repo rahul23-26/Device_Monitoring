@@ -160,6 +160,9 @@ erDiagram
         text status "Online..Error"
         text health "Healthy | Degraded | Unhealthy | Unknown"
         timestamptz last_seen_at
+        timestamptz last_heartbeat_at
+        text data_source "System | Mqtt | Simulated | Unknown"
+        bool test_faults
         text agent_version
         text os_version
         text ip_address
@@ -298,6 +301,7 @@ erDiagram
         jsonb input_stats
         jsonb error_samples
         jsonb anomaly_samples
+        text data_source "System | Mqtt | Simulated | Unknown"
         timestamptz received_at
     }
     device_telemetry {

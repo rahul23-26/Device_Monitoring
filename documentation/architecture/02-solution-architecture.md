@@ -127,8 +127,8 @@ no business rules outside Application/Domain; all cross-service contracts live i
 |------|----|----------|----------|---------|
 | Dashboard | API | HTTPS REST (JSON), SSE for live rollout/telemetry streams | JWT bearer, RBAC, rate limit | DTOs per API catalog |
 | Agent | API | HTTPS REST | mTLS client cert mapped to device; enrolment token for first registration | register, heartbeat fallback, package download, telemetry batches, sync |
-| API / Orchestrator | Agent | MQTT 5 (QoS 1), topic `edgeai/devices/{deviceCode}/commands` | mTLS; broker ACL restricts each device to its own topics | `DeployCommand`, `RollbackCommand`, `ConfigCommand`, `PingCommand` |
-| Agent | Orchestrator | MQTT 5 (QoS 1), `edgeai/devices/{deviceCode}/deployments/{campaignId}` and `.../status` (retained, LWT) | mTLS | `DeploymentProgress`, `Presence` |
+| API / Orchestrator | Agent | MQTT 5 (QoS 1), topic `edge/{deviceCode}/deployment/command`; answers to uploads on `edge/{deviceCode}/sync` | mTLS; broker ACL restricts each device to its own topics | `DeployCommand`, `RollbackCommand`, `ConfigCommand`, `PingCommand` |
+| Agent | Orchestrator | MQTT 5 (QoS 1), `edge/{deviceCode}/deployment/status`, `.../status` (retained, LWT), `.../heartbeat`, `.../telemetry`, `.../inference` (see `documentation/api/mqtt-topics.md`) | mTLS | `DeploymentProgress`, `Presence`, `Heartbeat`, telemetry batches |
 | Synthetic generator | Agent | MQTT `sensors/{deviceId}/stream` (QoS 0) | mTLS | sensor samples (JSON) |
 | API | Kafka | `telemetry.inference`, `telemetry.device`, `deployment.events` | SASL/SCRAM in full profile | ingestion records |
 | Workers | PostgreSQL | Npgsql, batched `COPY`/multi-row insert | TLS, least-privilege role | telemetry rows |

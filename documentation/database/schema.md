@@ -1,7 +1,8 @@
 # Database Schema (Phase 2 - column level)
 
 Generated from `database/08_migrations/0001_initial_schema.sql` (EF Core migration `InitialSchema`), which is the
-single source of truth. PostgreSQL 18 target; verified compatible with 17 (no 18-only syntax).
+single source of truth, and extended by hand for the later migrations (last: `0005_device_data_source.sql`).
+PostgreSQL 18 target; checked on 17.5 (no 18-only syntax). The same schema as separate scripts: `database/02_tables` to `06_views`.
 
 Conventions
 - `snake_case` identifiers, no quoting needed. Spec-name mapping is in `er-diagram.md` section 3.
@@ -258,6 +259,9 @@ Indexes: `(device_class_id)`
 | status | character varying(32) | no | 'Offline' |  |
 | health | character varying(32) | no | 'Unknown' |  |
 | last_seen_at | timestamp with time zone | yes |  |  |
+| last_heartbeat_at | timestamp with time zone | yes |  |  |
+| data_source | character varying(32) | no | 'Unknown' |  |
+| test_faults | boolean | no | false |  |
 | agent_version | character varying(32) | yes |  |  |
 | os_version | character varying(128) | yes |  |  |
 | ip_address | character varying(64) | yes |  |  |
@@ -268,6 +272,11 @@ Indexes: `(device_class_id)`
 | updated_at | timestamp with time zone | no | (now()) |  |
 
 Indexes: `(current_model_version_id)`, `(device_class_id)`, `UNIQUE (device_code)`, `(last_seen_at)`, `(location)`, `(status)`
+
+`last_seen_at` is any contact of the device; `last_heartbeat_at` only the heartbeat. `data_source` is what the device
+reported in its last heartbeat: `System` (the machine's own metrics), `Mqtt` (sensors), `Simulated` (generated) or
+`Unknown` (an agent that does not say, and every row from before migration 0005). `test_faults` is true while a
+demonstration fault switch is on; results of that time count as simulated.
 
 ### model_packages
 
@@ -455,7 +464,11 @@ Indexes: `BRIN (collected_at)`, `(device_id, collected_at DESC)`, `(model_versio
 | input_stats | jsonb | yes |  |  |
 | error_samples | jsonb | yes |  |  |
 | anomaly_samples | jsonb | yes |  |  |
+| data_source | character varying(32) | no | 'Unknown' |  |
 | received_at | timestamp with time zone | no | (now()) |  |
+
+`data_source` is the origin of the input of this window (`System`, `Mqtt`, `Simulated`, `Unknown`); a window computed
+while a fault switch was on is `Simulated`. The dashboard with `?source=real` counts `System` and `Mqtt` only.
 
 Indexes: `BRIN (window_start)`, `UNIQUE (device_id, batch_id)`, `(device_id, window_start DESC)`, `(model_version_id, window_start DESC)`
 
