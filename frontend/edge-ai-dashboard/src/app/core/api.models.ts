@@ -77,6 +77,29 @@ export interface AssistantAnswerDto {
   createdAt: string;
 }
 
+export interface AssistantChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AssistantChatRequest {
+  messages: AssistantChatMessage[];
+  language?: string | null;
+  page?: string | null;
+}
+
+export interface AssistantChatReplyDto {
+  id: string;
+  reply: string;
+  suggestions: string[];
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  durationMs: number;
+  createdAt: string;
+}
+
 export interface AssistantSpendDto {
   requests: number;
   inputTokens: number;
