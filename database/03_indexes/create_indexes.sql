@@ -3,6 +3,15 @@
 
 BEGIN;
 
+-- adapter_errors
+CREATE INDEX IF NOT EXISTS ix_adapter_errors_deployment_id ON adapter_errors USING btree (deployment_id);
+CREATE INDEX IF NOT EXISTS ix_adapter_errors_device_id_occurred_at ON adapter_errors USING btree (device_id, occurred_at);
+CREATE INDEX IF NOT EXISTS ix_adapter_errors_gateway_id ON adapter_errors USING btree (gateway_id);
+CREATE INDEX IF NOT EXISTS ix_adapter_errors_model_id ON adapter_errors USING btree (model_id);
+CREATE INDEX IF NOT EXISTS ix_adapter_errors_project_id ON adapter_errors USING btree (project_id);
+CREATE INDEX IF NOT EXISTS ix_adapter_errors_resolution ON adapter_errors USING btree (resolution);
+CREATE INDEX IF NOT EXISTS ix_adapter_errors_severity_occurred_at ON adapter_errors USING btree (severity, occurred_at);
+
 -- anomaly_reviews
 CREATE UNIQUE INDEX IF NOT EXISTS ix_anomaly_reviews_device_id_window_start ON anomaly_reviews USING btree (device_id, window_start);
 CREATE INDEX IF NOT EXISTS ix_anomaly_reviews_model_version_id ON anomaly_reviews USING btree (model_version_id);
@@ -50,6 +59,15 @@ CREATE INDEX IF NOT EXISTS ix_deployment_targets_campaign_id_wave ON deployment_
 CREATE INDEX IF NOT EXISTS ix_deployment_targets_device_id ON deployment_targets USING btree (device_id);
 CREATE INDEX IF NOT EXISTS ix_deployment_targets_previous_version_id ON deployment_targets USING btree (previous_version_id);
 
+-- device_adapter_configurations
+CREATE UNIQUE INDEX IF NOT EXISTS ix_device_adapter_configurations_device_id ON device_adapter_configurations USING btree (device_id);
+
+-- device_capabilities
+CREATE UNIQUE INDEX IF NOT EXISTS ix_device_capabilities_device_id_name ON device_capabilities USING btree (device_id, name);
+
+-- device_categories
+CREATE UNIQUE INDEX IF NOT EXISTS ix_device_categories_code ON device_categories USING btree (code);
+
 -- device_certificates
 CREATE INDEX IF NOT EXISTS ix_device_certificates_device_id_status ON device_certificates USING btree (device_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_device_certificates_serial_number ON device_certificates USING btree (serial_number);
@@ -57,6 +75,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_device_certificates_thumbprint_sha256 ON de
 
 -- device_classes
 CREATE UNIQUE INDEX IF NOT EXISTS ix_device_classes_code ON device_classes USING btree (code);
+
+-- device_connections
+CREATE UNIQUE INDEX IF NOT EXISTS ix_device_connections_device_id ON device_connections USING btree (device_id);
+CREATE INDEX IF NOT EXISTS ix_device_connections_gateway_device_id ON device_connections USING btree (gateway_device_id);
 
 -- device_enrollment_tokens
 CREATE INDEX IF NOT EXISTS ix_device_enrollment_tokens_created_by ON device_enrollment_tokens USING btree (created_by);
@@ -67,6 +89,15 @@ CREATE INDEX IF NOT EXISTS ix_device_enrollment_tokens_organisation_id ON device
 CREATE UNIQUE INDEX IF NOT EXISTS ix_device_enrollment_tokens_token_hash ON device_enrollment_tokens USING btree (token_hash);
 CREATE INDEX IF NOT EXISTS ix_device_enrollment_tokens_used_by_device_id ON device_enrollment_tokens USING btree (used_by_device_id);
 
+-- device_errors
+CREATE INDEX IF NOT EXISTS ix_device_errors_deployment_id ON device_errors USING btree (deployment_id);
+CREATE INDEX IF NOT EXISTS ix_device_errors_device_id_occurred_at ON device_errors USING btree (device_id, occurred_at);
+CREATE INDEX IF NOT EXISTS ix_device_errors_gateway_id ON device_errors USING btree (gateway_id);
+CREATE INDEX IF NOT EXISTS ix_device_errors_model_id ON device_errors USING btree (model_id);
+CREATE INDEX IF NOT EXISTS ix_device_errors_project_id ON device_errors USING btree (project_id);
+CREATE INDEX IF NOT EXISTS ix_device_errors_resolution ON device_errors USING btree (resolution);
+CREATE INDEX IF NOT EXISTS ix_device_errors_severity_occurred_at ON device_errors USING btree (severity, occurred_at);
+
 -- device_group_mapping
 CREATE INDEX IF NOT EXISTS ix_device_group_mapping_group_id ON device_group_mapping USING btree (group_id);
 
@@ -74,8 +105,22 @@ CREATE INDEX IF NOT EXISTS ix_device_group_mapping_group_id ON device_group_mapp
 CREATE UNIQUE INDEX IF NOT EXISTS ix_device_groups_name ON device_groups USING btree (name);
 CREATE INDEX IF NOT EXISTS ix_device_groups_organisation_id ON device_groups USING btree (organisation_id);
 
+-- device_health_history
+CREATE INDEX IF NOT EXISTS ix_device_health_history_device_id_recorded_at ON device_health_history USING btree (device_id, recorded_at);
+
 -- device_model_compatibility
 CREATE INDEX IF NOT EXISTS ix_device_model_compatibility_device_class_id ON device_model_compatibility USING btree (device_class_id);
+
+-- device_readings
+CREATE INDEX IF NOT EXISTS ix_device_readings_gateway_id ON device_readings USING btree (gateway_id);
+CREATE INDEX IF NOT EXISTS ix_device_readings_project_id ON device_readings USING btree (project_id);
+CREATE INDEX IF NOT EXISTS ix_device_readings_source_device_id_metric_name_timestamp ON device_readings USING btree (source_device_id, metric_name, "timestamp");
+CREATE INDEX IF NOT EXISTS ix_device_readings_timestamp ON device_readings USING btree ("timestamp");
+
+-- device_relationships
+CREATE UNIQUE INDEX IF NOT EXISTS ix_device_relationships_child_device_id_parent_device_id_type ON device_relationships USING btree (child_device_id, parent_device_id, type);
+CREATE INDEX IF NOT EXISTS ix_device_relationships_parent_device_id ON device_relationships USING btree (parent_device_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_device_relationships_one_gateway ON device_relationships USING btree (child_device_id) WHERE ((type)::text = 'Gateway'::text);
 
 -- device_telemetry
 CREATE INDEX IF NOT EXISTS brin_device_telemetry_collected_at ON device_telemetry USING brin (collected_at);
@@ -83,12 +128,19 @@ CREATE INDEX IF NOT EXISTS brin_device_telemetry_received_at ON device_telemetry
 CREATE UNIQUE INDEX IF NOT EXISTS ix_device_telemetry_device_id_collected_at ON device_telemetry USING btree (device_id, collected_at DESC);
 CREATE INDEX IF NOT EXISTS ix_device_telemetry_model_version_id ON device_telemetry USING btree (model_version_id);
 
+-- device_types
+CREATE INDEX IF NOT EXISTS ix_device_types_category_id ON device_types USING btree (category_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_device_types_code ON device_types USING btree (code);
+
 -- devices
 CREATE INDEX IF NOT EXISTS ix_devices_current_model_version_id ON devices USING btree (current_model_version_id);
 CREATE INDEX IF NOT EXISTS ix_devices_device_class_id ON devices USING btree (device_class_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_devices_device_code ON devices USING btree (device_code);
+CREATE INDEX IF NOT EXISTS ix_devices_device_type_id ON devices USING btree (device_type_id);
+CREATE INDEX IF NOT EXISTS ix_devices_integration_mode ON devices USING btree (integration_mode);
 CREATE INDEX IF NOT EXISTS ix_devices_last_seen_at ON devices USING btree (last_seen_at);
 CREATE INDEX IF NOT EXISTS ix_devices_location ON devices USING btree (location);
+CREATE INDEX IF NOT EXISTS ix_devices_manufacturer_id ON devices USING btree (manufacturer_id);
 CREATE INDEX IF NOT EXISTS ix_devices_organisation_id ON devices USING btree (organisation_id);
 CREATE INDEX IF NOT EXISTS ix_devices_status ON devices USING btree (status);
 
@@ -96,12 +148,23 @@ CREATE INDEX IF NOT EXISTS ix_devices_status ON devices USING btree (status);
 CREATE INDEX IF NOT EXISTS ix_documents_entity_type_entity_id ON documents USING btree (entity_type, entity_id);
 CREATE INDEX IF NOT EXISTS ix_documents_uploaded_by ON documents USING btree (uploaded_by);
 
+-- gateway_sync_history
+CREATE INDEX IF NOT EXISTS ix_gateway_sync_history_gateway_device_id_started_at ON gateway_sync_history USING btree (gateway_device_id, started_at);
+
 -- inference_telemetry
 CREATE INDEX IF NOT EXISTS brin_inference_telemetry_received_at ON inference_telemetry USING brin (received_at);
 CREATE INDEX IF NOT EXISTS brin_inference_telemetry_window_start ON inference_telemetry USING brin (window_start);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_inference_telemetry_device_id_batch_id ON inference_telemetry USING btree (device_id, batch_id);
 CREATE INDEX IF NOT EXISTS ix_inference_telemetry_device_id_window_start ON inference_telemetry USING btree (device_id, window_start DESC);
 CREATE INDEX IF NOT EXISTS ix_inference_telemetry_model_version_id_window_start ON inference_telemetry USING btree (model_version_id, window_start DESC);
+
+-- manufacturers
+CREATE UNIQUE INDEX IF NOT EXISTS ix_manufacturers_name ON manufacturers USING btree (name);
+
+-- model_device_compatibility
+CREATE INDEX IF NOT EXISTS ix_model_device_compatibility_device_id ON model_device_compatibility USING btree (device_id);
+CREATE INDEX IF NOT EXISTS ix_model_device_compatibility_execution_device_id ON model_device_compatibility USING btree (execution_device_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_model_device_compatibility_model_version_id_device_id ON model_device_compatibility USING btree (model_version_id, device_id);
 
 -- model_drift_metrics
 CREATE INDEX IF NOT EXISTS brin_model_drift_metrics_window_start ON model_drift_metrics USING brin (window_start);
@@ -113,6 +176,12 @@ CREATE INDEX IF NOT EXISTS ix_model_drift_metrics_model_version_id_feature_name_
 CREATE INDEX IF NOT EXISTS ix_model_evaluations_created_by ON model_evaluations USING btree (created_by);
 CREATE INDEX IF NOT EXISTS ix_model_evaluations_model_version_id_created_at ON model_evaluations USING btree (model_version_id, created_at DESC);
 
+-- model_inputs
+CREATE UNIQUE INDEX IF NOT EXISTS ix_model_inputs_model_version_id_ordinal ON model_inputs USING btree (model_version_id, ordinal);
+
+-- model_outputs
+CREATE UNIQUE INDEX IF NOT EXISTS ix_model_outputs_model_version_id_ordinal ON model_outputs USING btree (model_version_id, ordinal);
+
 -- model_packages
 CREATE INDEX IF NOT EXISTS ix_model_packages_created_by ON model_packages USING btree (created_by);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_model_packages_current_per_version ON model_packages USING btree (model_version_id) WHERE is_current;
@@ -121,6 +190,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_model_packages_current_per_version ON model
 CREATE INDEX IF NOT EXISTS ix_model_signatures_package_id_signed_at ON model_signatures USING btree (package_id, signed_at);
 CREATE INDEX IF NOT EXISTS ix_model_signatures_signed_by ON model_signatures USING btree (signed_by);
 CREATE INDEX IF NOT EXISTS ix_model_signatures_verified_by ON model_signatures USING btree (verified_by);
+
+-- model_validation_results
+CREATE INDEX IF NOT EXISTS ix_model_validation_results_model_version_id ON model_validation_results USING btree (model_version_id);
 
 -- model_versions
 CREATE INDEX IF NOT EXISTS ix_model_versions_checksum_sha256 ON model_versions USING btree (checksum_sha256);
@@ -143,6 +215,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS ix_organisations_code ON organisations USING b
 
 -- permissions
 CREATE UNIQUE INDEX IF NOT EXISTS ix_permissions_code ON permissions USING btree (code);
+
+-- project_devices
+CREATE INDEX IF NOT EXISTS ix_project_devices_device_id ON project_devices USING btree (device_id);
+
+-- projects
+CREATE UNIQUE INDEX IF NOT EXISTS ix_projects_code ON projects USING btree (code);
+CREATE INDEX IF NOT EXISTS ix_projects_organisation_id ON projects USING btree (organisation_id);
 
 -- refresh_tokens
 CREATE UNIQUE INDEX IF NOT EXISTS ix_refresh_tokens_token_hash ON refresh_tokens USING btree (token_hash);

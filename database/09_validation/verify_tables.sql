@@ -6,6 +6,7 @@ DECLARE missing text;
 BEGIN
     SELECT string_agg(e.name, ', ' ORDER BY e.name) INTO missing
     FROM (VALUES
+        ('adapter_errors'),
         ('anomaly_reviews'),
         ('approval_requests'),
         ('assistant_requests'),
@@ -14,25 +15,45 @@ BEGIN
         ('deployment_campaigns'),
         ('deployment_history'),
         ('deployment_targets'),
+        ('device_adapter_configurations'),
+        ('device_capabilities'),
+        ('device_categories'),
         ('device_certificates'),
         ('device_classes'),
+        ('device_connections'),
         ('device_enrollment_tokens'),
+        ('device_errors'),
         ('device_group_mapping'),
         ('device_groups'),
+        ('device_health_history'),
         ('device_model_compatibility'),
+        ('device_protocols'),
+        ('device_readings'),
+        ('device_relationships'),
         ('device_telemetry'),
+        ('device_types'),
         ('devices'),
         ('documents'),
+        ('gateway_sync_history'),
+        ('gateways'),
         ('inference_telemetry'),
+        ('manufacturers'),
+        ('model_device_compatibility'),
         ('model_drift_metrics'),
         ('model_evaluations'),
+        ('model_inputs'),
+        ('model_metadata'),
+        ('model_outputs'),
         ('model_packages'),
         ('model_signatures'),
+        ('model_validation_results'),
         ('model_versions'),
         ('models'),
         ('notifications'),
         ('organisations'),
         ('permissions'),
+        ('project_devices'),
+        ('projects'),
         ('refresh_tokens'),
         ('role_permissions'),
         ('roles'),
@@ -48,5 +69,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing tables and views: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 37 tables and views exist';
+    RAISE NOTICE 'OK: all 58 tables and views exist';
 END $$;

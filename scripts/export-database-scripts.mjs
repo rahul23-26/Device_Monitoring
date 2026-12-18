@@ -44,6 +44,15 @@ const FILES = [
   ['020_system_configurations', 'Settings that can be changed while the platform runs. References to secrets only, never secrets.', ['system_configurations']],
   ['021_documents', 'Files attached to models, devices and rollouts; the content is in object storage.', ['documents']],
   ['022_assistant_requests', 'Use and cost of the AI assistant.', ['assistant_requests']],
+  ['023_projects', 'Customer projects and the devices in them. A device can be in several projects, each with its own site and place.', ['projects', 'project_devices']],
+  ['024_device_taxonomy', 'Device categories, types and manufacturers. Configurable data, not fixed in the application.', ['device_categories', 'device_types', 'manufacturers']],
+  ['025_device_relationships', 'Which device is read by which gateway, and which device is part of another.', ['device_relationships', 'gateways', 'gateway_sync_history']],
+  ['026_device_capabilities', 'Known facts about a device with their origin and time, and the protocols it speaks.', ['device_capabilities', 'device_protocols']],
+  ['027_device_integration', 'How a device without the agent is read (adapter and settings, never secrets) and the state of that connection.', ['device_adapter_configurations', 'device_connections']],
+  ['028_device_readings', 'Canonical telemetry envelope: one row per metric value of any device, and the health history built from it.', ['device_readings', 'device_health_history']],
+  ['029_errors', 'Errors of devices, runtimes and adapters in one common form, with the original text of the device.', ['device_errors', 'adapter_errors']],
+  ['030_model_inspection', 'What the ONNX file of a model version contains, and the result of its validation.', ['model_metadata', 'model_inputs', 'model_outputs', 'model_validation_results']],
+  ['031_model_device_compatibility', 'Result of the compatibility check of a model version for one device, with every reason.', ['model_device_compatibility']],
 ];
 
 const columns = query(`

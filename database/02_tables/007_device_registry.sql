@@ -36,6 +36,13 @@ CREATE TABLE IF NOT EXISTS devices (
     data_source              character varying(32)    NOT NULL DEFAULT 'Unknown'::character varying,
     last_heartbeat_at        timestamp with time zone NULL,
     test_faults              boolean                  NOT NULL DEFAULT false,
+    connection_type          character varying(48)    NULL,
+    device_type_id           uuid                     NULL,
+    firmware_version         character varying(64)    NULL,
+    integration_mode         character varying(32)    NOT NULL DEFAULT 'NativeEdgeAgent'::character varying,
+    manufacturer_id          uuid                     NULL,
+    model_number             character varying(128)   NULL,
+    serial_number            character varying(128)   NULL,
     CONSTRAINT pk_devices PRIMARY KEY (id)
 );
 COMMENT ON TABLE devices IS 'Spec: DeviceRegistry';
