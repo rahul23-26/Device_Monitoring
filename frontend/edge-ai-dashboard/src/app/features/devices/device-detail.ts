@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
-import { ApiClient } from '../../core/api-client';
+import { ApiClient, Page } from '../../core/api-client';
 import { AgentConfiguration, DeviceDeploymentDto, DeviceDetailDto, DeviceTelemetryDto, SimulationSwitches } from '../../core/api.models';
+import { PlatformErrorDto } from '../../core/registry.models';
 import { AuthService } from '../../core/auth.service';
 import { shortClass } from '../../core/device-classes.service';
 import { Features } from '../../core/features.service';
@@ -179,6 +180,25 @@ export const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike
               <section class="card remove"><div><h2>{{ 'Remove This Device' | tr }}</h2><p class="muted">{{ 'It disappears from the fleet and loses its access. This cannot be undone.' | tr }}</p></div><button type="button" class="btn danger-quiet" (click)="decommission(d)"><app-icon name="trash" [size]="15" />{{ 'Remove Device' | tr }}</button></section>
             }
           }
+          @case ('errors') {
+            <section class="card">
+              <div class="card-head"><h2>{{ 'Error Log' | tr }} <app-hint text="Problems the agent on this device reports: its own failures, errors Windows records, a full disk, overload. What it repaired by itself is marked as fixed automatically." /></h2><a class="btn small" routerLink="/errors" [queryParams]="{ deviceId: d.id }">{{ 'Open in Error Center' | tr }}</a></div>
+              @if (errors.data(); as page) {
+                @if (page.items.length) {
+                  <div class="table-wrap"><table>
+                    <thead><tr><th>{{ 'Severity' | tr }}</th><th>{{ 'What happened' | tr }}</th><th class="num">{{ 'Times' | tr }}</th><th>{{ 'Last time' | tr }}</th><th>{{ 'State' | tr }}</th></tr></thead>
+                    <tbody>@for (e of page.items; track e.id) {<tr>
+                      <td><app-badge [value]="severityState[e.severity] ?? 'Deprecated'" [text]="e.severity" /></td>
+                      <td class="what"><strong>{{ e.message }}</strong><small class="mono">{{ e.errorCode }}</small>@if (e.originalError && e.originalError !== e.message) {<details><summary>{{ 'Details' | tr }}</summary><pre class="log">{{ e.originalError }}</pre></details>}</td>
+                      <td class="num">{{ e.occurrences }}</td>
+                      <td class="nowrap">{{ e.lastOccurredAt | as: 'ago' }}</td>
+                      <td><app-badge [value]="resolutionState[e.resolution] ?? 'Deprecated'" [text]="e.fixedAutomatically ? 'Fixed automatically' : e.resolution" /></td>
+                    </tr>}</tbody>
+                  </table></div>
+                } @else {<app-empty icon="check-circle" heading="No problems reported" text="Problems the agent finds on this device, and what it repaired by itself, appear here." />}
+              } @else {<app-state [loader]="errors" [lines]="3" />}
+            </section>
+          }
           @case ('files') {<app-documents entityType="Device" [entityId]="d.id" [manage]="auth.can('devices.manage')" />}
         }
       </div>
@@ -247,6 +267,9 @@ export const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike
     .remove h2 { margin: 0 0 2px; }
     .remove p { margin: 0; }
     .sim { align-items: end; padding-top: 8px; }
+    td.what { min-width: 260px; max-width: 560px; }
+    td.what small { display: block; }
+    pre.log { white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto; margin: 6px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -273,8 +296,14 @@ export class DeviceDetail {
     { value: 'deployments', label: 'Deployment History' },
     { value: 'connection', label: 'Connection' },
     { value: 'technical', label: 'Technical Details' },
+    ...(this.auth.can('telemetry.read') ? [{ value: 'errors', label: 'Error Log', count: this.openErrors() || undefined }] : []),
     ...(this.features.on('documents') ? [{ value: 'files', label: 'Documents' }] : []),
   ]);
+  /** What the agent reported about this device, newest first: open problems and what it repaired by itself. */
+  readonly errors = new Loader(() => this.api.get<Page<PlatformErrorDto>>('errors', { deviceId: this.id(), kind: 'device', pageSize: 50 })).every(30);
+  readonly openErrors = computed(() => (this.errors.data()?.items ?? []).filter((e) => e.resolution === 'Open').length);
+  readonly severityState: Partial<Record<string, string>> = { Critical: 'Critical', Error: 'Error', Warning: 'Warning', Info: 'Notified' };
+  readonly resolutionState: Partial<Record<string, string>> = { Open: 'Open', Acknowledged: 'Notified', Resolved: 'Success' };
   readonly device = new Loader(() => this.api.get<DeviceDetailDto>(`devices/${this.id()}`)).every(10);
   readonly telemetry = new Loader(() => this.api.get<DeviceTelemetryDto>(`telemetry/devices/${this.id()}`, since(this.range()))).every(15);
   readonly deployments = new Loader(() => this.api.get<DeviceDeploymentDto[]>(`devices/${this.id()}/deployments`)).every(15);
@@ -318,6 +347,7 @@ export class DeviceDetail {
         this.deployments.load();
         if (this.auth.can('telemetry.read')) {
           this.telemetry.load();
+          this.errors.load();
         }
       });
     });

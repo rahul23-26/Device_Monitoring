@@ -63,7 +63,7 @@ const PERIODS = [{ value: '24', label: 'Last 24 hours' }, { value: '168', label:
                             <dt>{{ 'Source' | tr }}</dt><dd>{{ (e.kind === 'adapter' ? 'Adapter that reads the device' : 'The device or its agent') | tr }}</dd>
                             @if (e.deploymentId) {<dt>{{ 'Deployment' | tr }}</dt><dd><a [routerLink]="['/deployments', e.deploymentId]">{{ 'Open the deployment' | tr }}</a></dd>}
                             @if (e.modelId) {<dt>{{ 'Model' | tr }}</dt><dd><a [routerLink]="['/models', e.modelId]">{{ 'Open the model' | tr }}</a></dd>}
-                            @if (e.resolvedAt) {<dt>{{ 'Resolved' | tr }}</dt><dd>{{ e.resolvedAt | as: 'date' }}</dd>}
+                            @if (e.resolvedAt) {<dt>{{ 'Resolved' | tr }}</dt><dd>{{ e.resolvedAt | as: 'date' }}@if (e.fixedAutomatically) { · {{ 'by the agent on the device' | tr }}}</dd>}
                           </dl>
                         </details>
                       </td>
@@ -71,7 +71,7 @@ const PERIODS = [{ value: '24', label: 'Last 24 hours' }, { value: '168', label:
                       <td>{{ word(e.category) | tr }}</td>
                       <td class="num">{{ e.occurrences }}</td>
                       <td class="nowrap">{{ e.lastOccurredAt | as: 'ago' }}</td>
-                      <td><app-badge [value]="resolution[e.resolution] ?? 'Deprecated'" [text]="e.resolution" /></td>
+                      <td><app-badge [value]="resolution[e.resolution] ?? 'Deprecated'" [text]="e.fixedAutomatically ? 'Fixed automatically' : e.resolution" /></td>
                       <td>@if (canManage) {<div class="actions">
                         @if (e.resolution === 'Open') {<button type="button" class="btn small" (click)="set(e, 'Acknowledged')">{{ 'Acknowledge' | tr }}</button>}
                         @if (e.resolution !== 'Resolved') {<button type="button" class="btn small" (click)="set(e, 'Resolved')">{{ 'Resolve' | tr }}</button>}

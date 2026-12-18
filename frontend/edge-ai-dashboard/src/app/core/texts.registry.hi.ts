@@ -441,4 +441,19 @@ export const REGISTRY_HINDI: Record<string, string> = {
   'Added a device to a project': 'डिवाइस को प्रोजेक्ट में जोड़ा',
   'Removed a device from a project': 'डिवाइस को प्रोजेक्ट से हटाया',
   'Changed the state of an error': 'त्रुटि की स्थिति बदली',
+  // the agent in the background, its error log and its own repairs
+  'Run the start file once on the device:': 'डिवाइस पर स्टार्ट फ़ाइल एक बार चलाएँ:',
+  'From then on the agent runs in the background, starts by itself whenever the device is switched on and somebody signs in, and stops when the device shuts down. Its window may be closed.':
+    'इसके बाद एजेंट बैकग्राउंड में चलता है, डिवाइस चालू होने और किसी के साइन इन करने पर अपने आप शुरू होता है, और डिवाइस बंद होने पर रुक जाता है। इसकी विंडो बंद की जा सकती है।',
+  'The log of the agent in its folder data/logs shows the reason; start-agent.cmd /status shows its last lines. If it cannot connect, the firewall of the platform must allow connections to':
+    'एजेंट के फ़ोल्डर data/logs का लॉग कारण दिखाता है; start-agent.cmd /status उसकी अंतिम पंक्तियाँ दिखाता है। यदि वह जुड़ नहीं पाता, तो प्लेटफ़ॉर्म के फ़ायरवॉल को इस पते पर कनेक्शन की अनुमति देनी होगी:',
+  'Fixed automatically': 'अपने आप ठीक हुआ',
+  'by the agent on the device': 'डिवाइस पर एजेंट द्वारा',
+  'Error Log': 'त्रुटि लॉग',
+  'Problems the agent on this device reports: its own failures, errors Windows records, a full disk, overload. What it repaired by itself is marked as fixed automatically.':
+    'इस डिवाइस का एजेंट जो समस्याएँ बताता है: उसकी अपनी विफलताएँ, Windows में दर्ज त्रुटियाँ, भरी हुई डिस्क, अधिक भार। जो उसने स्वयं ठीक किया, वह "अपने आप ठीक हुआ" के रूप में चिह्नित है।',
+  'Open in Error Center': 'त्रुटि केंद्र में खोलें',
+  'What happened': 'क्या हुआ',
+  'No problems reported': 'कोई समस्या नहीं बताई गई',
+  'Problems the agent finds on this device, and what it repaired by itself, appear here.': 'इस डिवाइस पर एजेंट को मिली समस्याएँ, और जो उसने स्वयं ठीक किया, यहाँ दिखाई देती हैं।',
 };
