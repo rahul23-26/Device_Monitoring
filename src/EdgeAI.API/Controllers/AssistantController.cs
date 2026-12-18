@@ -3,6 +3,7 @@ using EdgeAI.Application.Assistant;
 using EdgeAI.Shared.Constants;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace EdgeAI.API.Controllers;
 
@@ -13,8 +14,19 @@ namespace EdgeAI.API.Controllers;
 [ApiController]
 [Route("api/assistant")]
 [Authorize(AuthenticationSchemes = AuthSchemes.UserJwt)]
-public sealed class AssistantController(IAssistantService assistant) : ControllerBase
+public sealed class AssistantController(IAssistantService assistant, IAssistantChatService chat) : ControllerBase
 {
+    /// <summary>
+    /// The chat: answers the last question of the conversation from the platform data the signed-in person may read. The
+    /// browser keeps the conversation; the page is the console address the person is looking at. No permission beyond
+    /// sign-in is needed, because each part of the data is included only with the permission its page needs.
+    /// </summary>
+    [HttpPost("chat")]
+    [RequireFeature(SystemConfigKeys.FeatureAssistant)]
+    [EnableRateLimiting(RateLimitPolicies.Assistant)]
+    public async Task<ActionResult<AssistantChatReplyDto>> Chat([FromBody] AssistantChatRequest request, CancellationToken ct) =>
+        Ok(await chat.ChatAsync(request, ct));
+
     /// <summary>Whether the assistant is switched on and has a key; the console shows its buttons only then.</summary>
     [HttpGet("status")]
     public async Task<ActionResult<AssistantStatusDto>> Status(CancellationToken ct) => Ok(await assistant.StatusAsync(ct));

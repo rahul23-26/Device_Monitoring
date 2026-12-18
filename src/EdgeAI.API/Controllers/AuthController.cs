@@ -60,4 +60,6 @@ public static class RateLimitPolicies
     public const string Refresh = "refresh";
     public const string Global = "global";
     public const string Enrollment = "enrollment";
+    /// <summary>Questions to the AI assistant's chat, per signed-in person: every answer is paid for.</summary>
+    public const string Assistant = "assistant";
 }
