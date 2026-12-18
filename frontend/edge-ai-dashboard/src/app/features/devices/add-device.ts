@@ -16,7 +16,7 @@ import { PageHeader, State } from '../../shared/ui';
 import { Stepper } from '../../shared/widgets';
 import { Decisions } from '../deployments/decisions';
 import { releasedVersions } from '../deployments/released-versions';
-import { AgentDownloads, Onboarding, SensorSource, System, isDeviceAddress, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
+import { AgentDownloads, Onboarding, SensorSource, System, isDeviceAddress, packageLink, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
 
 const STEPS = ['Describe the Device', 'Start the Agent', 'Deploy the First Model'];
 const POLL_MS = 5000;
@@ -193,10 +193,7 @@ export class AddDevice {
   });
   readonly folder = computed(() => (this.system() === 'windows' ? 'C:\\edgeai-agent' : '/opt/edgeai-agent'));
   /** The console answers at the same host as the platform, on its own port. */
-  readonly packageUrl = computed(() => {
-    const name = this.downloads()[this.system()];
-    return name ? new URL(`/downloads/${encodeURIComponent(name)}`, `https://${new URL(this.platformUrl().trim()).hostname}${location.port ? `:${location.port}` : ''}`).href : null;
-  });
+  readonly packageUrl = computed(() => packageLink(this.downloads()[this.system()], this.platformUrl(), location.port));
   readonly device = signal<DeviceSummaryDto | null>(null);
   readonly campaign = signal<CampaignDto | null>(null);
   readonly typeName = computed(() => shortClass(this.classes.data()?.find((c) => c.id === this.classId())?.name ?? '–'));

@@ -38,6 +38,21 @@ export function platformAddress(at: { protocol: string; hostname: string; port: 
   return `${at.protocol}//${at.hostname}${port ? `:${port}` : ''}`;
 }
 
+/** Where a device downloads the agent package. agents.json names a file next to the console or gives a full https address, for example on the device port when the console runs elsewhere. */
+export function packageLink(name: string | undefined, platformUrl: string, consolePort: string): string | null {
+  if (!name) {
+    return null;
+  }
+  if (/^https:\/\//.test(name)) {
+    return name;
+  }
+  try {
+    return new URL(`/downloads/${encodeURIComponent(name)}`, `https://${new URL(platformUrl.trim()).hostname}${consolePort ? `:${consolePort}` : ''}`).href;
+  } catch {
+    return null;
+  }
+}
+
 export function isDeviceAddress(url: string): boolean {
   return /^https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(url) && !LOCAL.test(url.slice('https://'.length));
 }

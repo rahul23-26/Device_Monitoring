@@ -1,3 +1,4 @@
 {
-  "/api": { "target": "https://localhost:7443", "secure": false, "changeOrigin": true }
+  "/api": { "target": "https://localhost:7443", "secure": false, "changeOrigin": true },
+  "/downloads": { "target": "https://localhost:7443", "secure": false, "changeOrigin": true }
 }

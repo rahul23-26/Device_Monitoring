@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { AuthResponse, CampaignDto, ModelVersionDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { AddDevice } from './add-device';
-import { Onboarding, StartFileOptions, isDeviceAddress, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
+import { Onboarding, StartFileOptions, isDeviceAddress, packageLink, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
 
 const version = (width: number) => ({ id: 'v1', modelName: 'pump', version: '1.0.0', status: 'Released', inputs: [{ name: 'input', dtype: 'float32', shape: [-1, width] }], targetDeviceClasses: [{ id: 'x64', code: 'GATEWAY_X64' }] }) as unknown as ModelVersionDto;
 const options: StartFileOptions = { system: 'windows', platformUrl: 'https://10.0.0.1:7443', code: 'DEV-1', name: 'Press', classCode: 'GATEWAY_X64', token: 'eat_abc', sensorSource: 'system' };
@@ -17,6 +17,13 @@ describe('onboarding', () => {
     expect(platformAddress({ protocol: 'https:', hostname: 'localhost', port: '8443' })).toBe('');
     expect(isDeviceAddress('https://10.0.0.1:7443')).toBe(true);
     expect(['https://localhost:7443', 'https://127.0.0.1:7443', 'http://10.0.0.1', 'https://10.0.0.1/x', ''].some(isDeviceAddress)).toBe(false);
+  });
+
+  it('links the agent package where a device can reach it', () => {
+    expect(packageLink('agent.zip', 'https://10.0.0.1:7443', '8443')).toBe('https://10.0.0.1:8443/downloads/agent.zip');
+    expect(packageLink('https://10.0.0.1:7443/downloads/agent.zip', 'https://10.0.0.1:7443', '4200')).toBe('https://10.0.0.1:7443/downloads/agent.zip');
+    expect(packageLink(undefined, 'https://10.0.0.1:7443', '4200')).toBeNull();
+    expect(packageLink('agent.zip', '', '4200')).toBeNull();
   });
 
   it('suggests a valid device code for an address', () => expect(suggestedCode('172.20.1.40')).toBe('DEV-172-20-1-40'));
