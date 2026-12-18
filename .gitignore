@@ -1,0 +1,49 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+artifacts/
+publish/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+*.tsbuildinfo
+npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+ai-services/anomaly-detection/models/
+
+# Secrets - never commit
+*.pem
+*.key
+*.pfx
+*.p12
+*.secret-id
+*.env
+.env*
+!.env.example
+telerik-license.txt
+infrastructure/docker/vault/data/
+infrastructure/docker/**/certs/
+**/vault-generated/
+
+# Local data
+*.db
+*.db-wal
+*.db-shm
+infrastructure/docker/data/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
