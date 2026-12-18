@@ -197,6 +197,44 @@ Functions marked with a flag answer 404 while the flag is off.
 | GET | `/api/system/features` | signed in | Flags |
 | GET | `/api/system/jobs` | system.manage | Background jobs |
 
+## 9b. Universal device registry, integration, compatibility, errors
+
+Devices of every kind: with the agent (`NATIVE_EDGE_AGENT`), read over an industrial protocol (`PROTOCOL_CONNECTED_DEVICE`), or through their own interface (`EXTERNAL_ADAPTER_DEVICE`).
+A field that nobody supplied is `null`, never an empty or guessed value. Adapter settings never contain a secret; see the [adapter SDK](../integration/adapter-sdk.md).
+
+| Method | Path | Access | Purpose |
+|--------|------|--------|---------|
+| GET | `/api/registry/categories` | devices.read | Categories with their device types and the number of devices of each type |
+| POST, PUT | `/api/registry/categories`, `/{id}` | system.manage | Adds or changes a category. Categories are rows, not code |
+| POST, PUT | `/api/registry/device-types`, `/{id}` | system.manage | Adds or changes a device type with the integration mode its devices usually have |
+| GET | `/api/registry/manufacturers` | devices.read | Manufacturers |
+| POST, PUT | `/api/registry/manufacturers`, `/{id}` | system.manage | Adds or changes a manufacturer |
+| GET | `/api/projects` | devices.read | Projects of the organisation of the caller |
+| POST, PUT | `/api/projects`, `/{id}` | devices.manage | Adds or changes a project. A user of an organisation creates projects of that organisation only |
+| POST, DELETE | `/api/projects/{id}/devices`, `/{id}/devices/{deviceId}` | devices.manage | Puts a device in a project with site and location, or takes it out. A device can be in several projects |
+| GET | `/api/registry/devices` | devices.read | Every device, paged; `projectId`, `categoryId`, `deviceTypeId`, `integrationMode`, `gatewayId`, `search`, `sort` |
+| GET | `/api/registry/devices/{id}` | devices.read | Device with projects, gateway and parent, devices behind it, capabilities with origin and time, protocols, connection |
+| POST | `/api/registry/devices` | devices.manage | Registers a device **without** the agent (the agent registers itself). It starts offline, health unknown, `local_ai_execution=false` |
+| PUT | `/api/registry/devices/{id}/profile` | devices.manage | Type, manufacturer, model and serial number, firmware, connection type, protocols |
+| POST, DELETE | `/api/registry/devices/{id}/relationships`, `/{relationshipId}` | devices.manage | Links the device to a gateway (`Gateway`) or a parent (`PartOf`). Only an agent device can be a gateway; one gateway per device; no circles |
+| PUT, DELETE | `/api/registry/devices/{id}/capabilities`, `/{name}` | devices.manage | Enters a capability with its origin: `Administrator`, `Manufacturer` or `Unverified`. `Discovered` is written by discovery only |
+| POST | `/api/registry/devices/{id}/discover` | devices.manage | Asks the device through its adapter who it is and which values it delivers; records them as discovered |
+| GET, PUT, DELETE | `/api/registry/devices/{id}/adapter` | devices.read / devices.manage | The connection of the device: adapter, settings, poll interval, on/off, keep original messages. GET answers 204 when there is none |
+| POST | `/api/registry/devices/{id}/adapter/test` | devices.manage | One read with the given or the stored settings, at most 12 seconds. Stores nothing |
+| GET, PUT, DELETE | `/api/registry/devices/{id}/mappings`, `/{mappingId}` | devices.read / devices.manage | Which metric fills which place of a model input, with scale, offset, unit, limits and the oldest value allowed; checked against the inputs read from the model file |
+| GET | `/api/registry/devices/{id}/health` | telemetry.read | Health as the kind of device allows: agent metrics, or connection and readings; for a gateway the devices behind it. `notAvailable` names what this kind of device cannot report |
+| GET | `/api/registry/devices/{id}/readings/latest`, `/readings` | telemetry.read | Readings in the canonical form; `metric`, `from`, `to`, `limit` (500). A failed read has quality `Bad` and no value |
+| GET | `/api/integration/adapters` | devices.read | Included adapters, protocols without an adapter, and the **names** of the secrets the platform was given |
+| POST | `/api/integration/validate` | devices.manage | Checks adapter settings without contacting a device; lists every problem with its field |
+| GET | `/api/models/{id}/versions/{vid}/inspection` | models.read | What was read from the ONNX file: opsets, operators, inputs, outputs, external files, checks |
+| POST | `/api/models/{id}/versions/{vid}/inspect` | models.manage | Reads the file again |
+| GET | `/api/compatibility` | models.read | Stored results; `versionId`, `deviceId` |
+| POST | `/api/compatibility/{vid}/devices/{deviceId}` | models.read | Checks one device: `DIRECT_EXECUTION_SUPPORTED`, `GATEWAY_EXECUTION_REQUIRED`, `COMPATIBLE_WITH_WARNING`, `INCOMPATIBLE` or `COMPATIBILITY_UNKNOWN`, with every check and its reason, and the device that would run the model |
+| POST | `/api/compatibility/{vid}` | models.read | The same for `deviceIds` (at most 200), a `groupId` or a `projectId` |
+| GET | `/api/errors` | telemetry.read | Errors of devices and adapters in one form; `projectId`, `categoryId`, `deviceId`, `gatewayId`, `modelId`, `severity`, `errorCategory`, `resolution`, `kind`, `from`, `to`, `search` |
+| GET | `/api/errors/summary` | telemetry.read | Open errors by severity, acknowledged ones; `projectId` |
+| PUT | `/api/errors/{kind}/{id}/resolution` | devices.manage | `Open`, `Acknowledged` or `Resolved` |
+
 ## 10. Permission catalog
 
 `users.read`, `users.manage`, `roles.manage`, `models.read`, `models.manage`, `models.sign`,
