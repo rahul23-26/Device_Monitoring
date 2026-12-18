@@ -144,8 +144,27 @@ public sealed class PlatformApiClient : IDisposable
         return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.TelemetryAck, ct))!;
     }
 
-    /// <summary>Streams a package download (absolute presigned URL or an API-relative path) to a file.</summary>
-    public async Task DownloadToFileAsync(string url, string destination, IProgress<long>? progress, CancellationToken ct)
+    /// <summary>The command that brings this device to the model the platform expects it to run (GET /api/agent/target); null when it runs it already.</summary>
+    public async Task<DeviceCommand?> GetTargetAsync(CancellationToken ct)
+    {
+        using var response = await Client.GetAsync("/api/agent/target", ct);
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
+        await EnsureSuccessAsync(response, ct);
+        return await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.DeviceCommand, ct);
+    }
+
+    /// <summary>
+    /// Downloads a package (absolute presigned URL or an API-relative path) into <paramref name="destination"/> in pieces of
+    /// <paramref name="chunkBytes"/>, with HTTP Range requests. Bytes already in the file are kept: after a broken connection the
+    /// next call continues where the file ends instead of starting again. A server that ignores Range answers 200 with the whole
+    /// file, which then replaces the partial one. Without a known size (<paramref name="expectedSize"/> 0) one plain request
+    /// fetches the file.
+    /// </summary>
+    public async Task DownloadToFileAsync(string url, string destination, long expectedSize, long chunkBytes, IProgress<long>? progress, CancellationToken ct)
     {
         var absolute = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : new Uri(BaseUrl + "/" + url.TrimStart('/'));
         // The platform's own download endpoint needs the device certificate even when the platform announces itself under another
@@ -153,19 +172,79 @@ public sealed class PlatformApiClient : IDisposable
         var platform = absolute.Host.Equals(new Uri(BaseUrl).Host, StringComparison.OrdinalIgnoreCase)
                        || absolute.AbsolutePath.StartsWith("/api/agent/", StringComparison.OrdinalIgnoreCase);
         var client = platform ? Client : Anonymous;
-        using var response = await client.GetAsync(absolute, HttpCompletionOption.ResponseHeadersRead, ct);
-        await EnsureSuccessAsync(response, ct);
+        await using var output = new FileStream(destination, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+        var offset = output.Length;
+        if (expectedSize <= 0 || offset > expectedSize)
+        {
+            output.SetLength(0);
+            offset = 0;
+        }
+
+        output.Position = offset;
+        progress?.Report(offset);
+        while (expectedSize <= 0 || offset < expectedSize)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, absolute);
+            if (expectedSize > 0)
+            {
+                var last = chunkBytes > 0 ? Math.Min(expectedSize, offset + chunkBytes) - 1 : expectedSize - 1;
+                request.Headers.Range = new RangeHeaderValue(offset, last);
+            }
+
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
+            {
+                // The file on the server is shorter than the bytes kept here: they cannot belong to it.
+                output.SetLength(0);
+                throw new IOException($"The server cannot send bytes from {offset} on; the partial download was discarded.");
+            }
+
+            await EnsureSuccessAsync(response, ct);
+            if (response.StatusCode != HttpStatusCode.PartialContent)
+            {
+                // The whole file: no size was known, or the server ignores Range.
+                output.SetLength(0);
+                output.Position = 0;
+                await CopyAsync(response, output, 0, progress, ct);
+                return;
+            }
+
+            var range = response.Content.Headers.ContentRange;
+            if (range?.From != offset)
+            {
+                throw new IOException($"Asked for bytes from {offset} on, the server sent '{range}'.");
+            }
+
+            if (range.Length is { } total && total != expectedSize)
+            {
+                output.SetLength(0);
+                throw new IOException($"The package on the server has {total} bytes, the command announced {expectedSize}; the partial download was discarded.");
+            }
+
+            var start = offset;
+            offset = await CopyAsync(response, output, offset, progress, ct);
+            await output.FlushAsync(ct);
+            if (offset == start)
+            {
+                throw new IOException($"The server sent no bytes from {offset} on.");
+            }
+        }
+    }
+
+    /// <summary>Appends the response body at <paramref name="offset"/>. What arrived before a broken connection stays in the file.</summary>
+    private static async Task<long> CopyAsync(HttpResponseMessage response, FileStream output, long offset, IProgress<long>? progress, CancellationToken ct)
+    {
         await using var input = await response.Content.ReadAsStreamAsync(ct);
-        await using var output = new FileStream(destination, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
         var buffer = new byte[81920];
-        long total = 0;
         int read;
         while ((read = await input.ReadAsync(buffer, ct)) > 0)
         {
             await output.WriteAsync(buffer.AsMemory(0, read), ct);
-            total += read;
-            progress?.Report(total);
+            offset += read;
+            progress?.Report(offset);
         }
+
+        return offset;
     }
 
     private HttpClient Client

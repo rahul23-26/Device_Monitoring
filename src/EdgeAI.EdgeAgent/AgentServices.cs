@@ -81,6 +81,7 @@ public static class AgentServices
         services.AddSingleton<DeploymentExecutor>();
         services.AddSingleton<CommandDispatcher>();
         services.AddSingleton<HttpCommandPoller>();
+        services.AddSingleton<TargetPoller>();
         services.AddSingleton<InferencePipeline>();
         services.AddSingleton<TelemetryUploader>();
         services.AddHostedService<AgentWorker>();

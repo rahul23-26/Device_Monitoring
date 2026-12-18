@@ -6,7 +6,10 @@ using Microsoft.Extensions.Options;
 
 namespace EdgeAI.EdgeAgent.Deployment;
 
-/// <summary>Downloads a package to the downloads directory with exponential backoff and checks size and SHA-256 before handing it on.</summary>
+/// <summary>
+/// Downloads a package to the downloads directory in HTTP Range pieces, continues after a broken connection from the bytes
+/// already received, retries with exponential backoff and checks size and SHA-256 before handing it on.
+/// </summary>
 public sealed class PackageDownloader(IOptions<AgentOptions> options, PlatformApiClient api, ILogger<PackageDownloader> logger)
 {
     private readonly AgentOptions _options = options.Value;
@@ -23,14 +26,19 @@ public sealed class PackageDownloader(IOptions<AgentOptions> options, PlatformAp
             return destination;
         }
 
+        // The partial file stays between attempts (and between deployments of the same package): every attempt continues
+        // where the previous one stopped, in pieces of Agent:DownloadChunkBytes.
+        var temp = destination + ".part";
         var attempt = 0;
+        var attempts = 0;
         while (true)
         {
             attempt++;
+            attempts++;
+            var before = Length(temp);
             try
             {
-                var temp = destination + ".part";
-                await api.DownloadToFileAsync(url, temp, null, ct);
+                await api.DownloadToFileAsync(url, temp, expectedSize, _options.DownloadChunkBytes, null, ct);
                 if (!await MatchesAsync(temp, expectedSha256, expectedSize, ct))
                 {
                     File.Delete(temp);
@@ -38,25 +46,34 @@ public sealed class PackageDownloader(IOptions<AgentOptions> options, PlatformAp
                 }
 
                 File.Move(temp, destination, overwrite: true);
-                logger.LogInformation("Downloaded package {PackageId} ({Size} bytes) in {Attempts} attempt(s)", packageId, expectedSize, attempt);
+                logger.LogInformation("Downloaded package {PackageId} ({Size} bytes) in {Attempts} attempt(s)", packageId, expectedSize, attempts);
                 return destination;
             }
             catch (DeploymentException) when (attempt >= _options.DownloadRetryCount)
             {
                 throw;
             }
-            catch (Exception ex) when (attempt < _options.DownloadRetryCount && !ct.IsCancellationRequested && IsRetryable(ex))
+            catch (Exception ex) when (!ct.IsCancellationRequested && IsRetryable(ex) && (attempt < _options.DownloadRetryCount || Length(temp) > before))
             {
-                var delay = TimeSpan.FromSeconds(Math.Min(60, Math.Pow(2, attempt)));
-                logger.LogWarning("Download attempt {Attempt} for {PackageId} failed ({Error}); retrying in {Delay}", attempt, packageId, ex.Message, delay);
+                var kept = Length(temp);
+                if (kept > before)
+                {
+                    // Bytes arrived before the connection broke: they are kept, and an attempt that made progress does not use up a retry.
+                    attempt = 0;
+                }
+
+                var delay = TimeSpan.FromSeconds(Math.Min(60, Math.Pow(2, Math.Max(1, attempt))));
+                logger.LogWarning("Download attempt {Attempt} for {PackageId} stopped at {Kept} of {Size} bytes ({Error}); continuing in {Delay}", attempts, packageId, kept, expectedSize, ex.Message, delay);
                 await Task.Delay(delay, ct);
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or PlatformApiException or TaskCanceledException && !ct.IsCancellationRequested)
             {
-                throw new DeploymentException("download_failed", $"Download failed after {attempt} attempt(s): {ex.Message}", ex);
+                throw new DeploymentException("download_failed", $"Download failed after {attempts} attempt(s): {ex.Message}", ex);
             }
         }
     }
+
+    private static long Length(string path) => File.Exists(path) ? new FileInfo(path).Length : 0;
 
     private static bool IsRetryable(Exception ex) => ex switch
     {

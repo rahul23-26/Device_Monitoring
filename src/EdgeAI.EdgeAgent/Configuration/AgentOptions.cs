@@ -48,8 +48,13 @@ public sealed class AgentOptions
     /// <summary>Dev only: accept any server certificate.</summary>
     public bool DangerousAcceptAnyServerCertificate { get; set; }
 
+    /// <summary>Attempts of a download that make no progress; an attempt that adds bytes to the partial file does not use one up.</summary>
     public int DownloadRetryCount { get; set; } = 5;
     public int DownloadTimeoutSeconds { get; set; } = 600;
+    /// <summary>Size of one HTTP Range request of a package download (8 MiB). Each piece ends well before a proxy's response-time limit.</summary>
+    public long DownloadChunkBytes { get; set; } = 8L * 1024 * 1024;
+    /// <summary>How often the agent asks the platform which model it should run (GET /api/agent/target); at least 10 s.</summary>
+    public int TargetPollSeconds { get; set; } = 60;
     /// <summary>Renew the device certificate when fewer than this many days remain (platform default certificates.renew_before_days = 14).</summary>
     public int CertificateRenewBeforeDays { get; set; } = 14;
 

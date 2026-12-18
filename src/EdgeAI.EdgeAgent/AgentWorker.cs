@@ -14,13 +14,14 @@ using Microsoft.Extensions.Options;
 
 namespace EdgeAI.EdgeAgent;
 
-/// <summary>Orchestrates the agent: enrol, restore the active model, then run MQTT, inference, uploads, resource sampling and heartbeats concurrently.</summary>
+/// <summary>Orchestrates the agent: enrol, restore the active model, then run MQTT, the target poll, inference, uploads, resource sampling and heartbeats concurrently.</summary>
 public sealed class AgentWorker(
     IOptions<AgentOptions> options,
     EnrollmentService enrollment,
     DeploymentExecutor executor,
     MqttConnection mqtt,
     HttpCommandPoller poller,
+    TargetPoller targetPoller,
     CommandDispatcher dispatcher,
     InferencePipeline pipeline,
     TelemetryUploader uploader,
@@ -55,6 +56,7 @@ public sealed class AgentWorker(
         {
             Guard("mqtt", mqtt.RunAsync((payload, ct) => dispatcher.HandleAsync(payload, ct), stoppingToken)),
             Guard("commands", poller.RunAsync(stoppingToken)),
+            Guard("target", targetPoller.RunAsync(stoppingToken)),
             Guard("inference", pipeline.RunAsync(stoppingToken)),
             Guard("uploader", uploader.RunAsync(stoppingToken)),
             Guard("sampler", SampleLoopAsync(stoppingToken)),
