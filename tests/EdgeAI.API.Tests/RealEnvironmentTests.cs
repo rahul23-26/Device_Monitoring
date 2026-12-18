@@ -189,7 +189,7 @@ public sealed class RealEnvironmentTests(TestDatabase db)
         // Devices of other tests would decide the mode; they are taken offline first.
         await db.ScalarAsync<int>("update devices set status = 'Offline', last_seen_at = null; select 1");
         var empty = await EnvironmentAsync(admin);
-        Assert.Equal((EnvironmentMode.NoDevices, true, 0), (empty.Mode, empty.SimulationAllowed, empty.Devices!.Online));
+        Assert.Equal((EnvironmentMode.NoDevices, (bool?)true, 0), (empty.Mode, empty.SimulationAllowed, empty.Devices!.Online));
         Assert.True(empty.Database is { Connected: true, LatencyMs: >= 0 } && empty.Database.Server!.StartsWith("PostgreSQL 1", StringComparison.Ordinal), empty.Database.ToString());
         Assert.Equal(await db.ScalarAsync<string>("select current_database()"), empty.Database.Name);
 
@@ -235,6 +235,7 @@ public sealed class RealEnvironmentTests(TestDatabase db)
         {
             var down = await EnvironmentAsync(admin);
             Assert.Equal((EnvironmentMode.Unknown, false, null, null), (down.Mode, down.Database.Connected, down.Database.Name, down.Devices));
+            Assert.Null(down.SimulationAllowed);
 
             foreach (var path in new[] { "/api/devices", "/api/telemetry/dashboard", "/api/models", "/api/deployments" })
             {

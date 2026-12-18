@@ -22,11 +22,6 @@ namespace EdgeAI.DevBroker;
 /// </summary>
 internal static class Program
 {
-    private const string Role = "role";
-    private const string Device = "device";
-    private const string Platform = "platform";
-    private const string Code = "code";
-
     private static async Task<int> Main(string[] args)
     {
         string Option(string name, string? fallback = null)
@@ -36,67 +31,113 @@ internal static class Program
             return !string.IsNullOrWhiteSpace(value) ? value : fallback ?? throw new ArgumentException($"--{name} is required.");
         }
 
-        X509Certificate2 ca, server;
-        byte[] password;
-        int devicePort, platformPort;
-        string platformUser;
-        IPAddress bind;
+        BrokerSettings settings;
         try
         {
-            ca = X509CertificateLoader.LoadCertificate(PemBytes(await File.ReadAllTextAsync(Option("ca"))));
-            server = LoadServerCertificate(Option("cert"), Option("key"));
-            password = Encoding.UTF8.GetBytes((await File.ReadAllTextAsync(Option("platform-password-file"))).Trim());
-            devicePort = int.Parse(Option("device-port", "8883"), System.Globalization.CultureInfo.InvariantCulture);
-            platformPort = int.Parse(Option("platform-port", "1883"), System.Globalization.CultureInfo.InvariantCulture);
-            platformUser = Option("platform-user", "edgeai-api");
-            bind = IPAddress.Parse(Option("bind", "0.0.0.0"));
-            if (password.Length < 16)
-            {
-                throw new ArgumentException("The platform password must have at least 16 characters.");
-            }
+            settings = new BrokerSettings(
+                X509CertificateLoader.LoadCertificate(Encoding.ASCII.GetBytes(await File.ReadAllTextAsync(Option("ca")))),
+                Broker.ForTls(X509Certificate2.CreateFromPemFile(Option("cert"), Option("key"))),
+                (await File.ReadAllTextAsync(Option("platform-password-file"))).Trim(),
+                int.Parse(Option("device-port", "8883"), System.Globalization.CultureInfo.InvariantCulture),
+                int.Parse(Option("platform-port", "1883"), System.Globalization.CultureInfo.InvariantCulture),
+                Option("platform-user", "edgeai-api"),
+                IPAddress.Parse(Option("bind", "0.0.0.0")));
+            Broker.Check(settings);
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or CryptographicException or FormatException)
         {
-            Console.Error.WriteLine(ex.Message);
+            await Console.Error.WriteLineAsync(ex.Message);
             return 2;
         }
 
+        using var stop = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) =>
+        {
+            e.Cancel = true;
+            stop.Cancel();
+        };
+        using var broker = await Broker.StartAsync(settings, message => Console.WriteLine($"{DateTimeOffset.Now:HH:mm:ss} {message}"));
+        try
+        {
+            await Task.Delay(Timeout.Infinite, stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            // Ctrl+C
+        }
+
+        await broker.StopAsync();
+        return 0;
+    }
+}
+
+/// <param name="Ca">The device CA of the platform: only its certificates open the device listener.</param>
+/// <param name="Server">The broker's own certificate, with its key.</param>
+/// <param name="PlatformPassword">At least 16 characters.</param>
+/// <param name="Bind">Address of the device listener. The platform listener is always this machine only.</param>
+internal sealed record BrokerSettings(X509Certificate2 Ca, X509Certificate2 Server, string PlatformPassword, int DevicePort, int PlatformPort, string PlatformUser, IPAddress Bind);
+
+internal static class Broker
+{
+    public const int MinimumPasswordLength = 16;
+    private const string Role = "role";
+    private const string Device = "device";
+    private const string Platform = "platform";
+    private const string Code = "code";
+
+    public static void Check(BrokerSettings settings)
+    {
+        if (settings.PlatformPassword.Length < MinimumPasswordLength)
+        {
+            throw new ArgumentException($"The platform password must have at least {MinimumPasswordLength} characters.");
+        }
+
+        if (!settings.Server.HasPrivateKey)
+        {
+            throw new ArgumentException("The broker certificate has no private key.");
+        }
+    }
+
+    /// <summary>Starts both listeners. The caller stops and disposes the broker.</summary>
+    public static async Task<MqttServer> StartAsync(BrokerSettings settings, Action<string> log)
+    {
+        Check(settings);
+        var password = SHA256.HashData(Encoding.UTF8.GetBytes(settings.PlatformPassword));
         var options = new MqttServerOptionsBuilder()
-            .WithDefaultEndpoint().WithDefaultEndpointPort(platformPort).WithDefaultEndpointBoundIPAddress(IPAddress.Loopback).WithDefaultEndpointBoundIPV6Address(IPAddress.None)
-            .WithEncryptedEndpoint().WithEncryptedEndpointPort(devicePort).WithEncryptedEndpointBoundIPAddress(bind).WithEncryptedEndpointBoundIPV6Address(IPAddress.None)
-            .WithEncryptionCertificate(server).WithEncryptionSslProtocol(SslProtocols.Tls12 | SslProtocols.Tls13)
+            .WithDefaultEndpoint().WithDefaultEndpointPort(settings.PlatformPort).WithDefaultEndpointBoundIPAddress(IPAddress.Loopback).WithDefaultEndpointBoundIPV6Address(IPAddress.None)
+            .WithEncryptedEndpoint().WithEncryptedEndpointPort(settings.DevicePort).WithEncryptedEndpointBoundIPAddress(settings.Bind).WithEncryptedEndpointBoundIPV6Address(IPAddress.None)
+            .WithEncryptionCertificate(settings.Server).WithEncryptionSslProtocol(SslProtocols.Tls12 | SslProtocols.Tls13)
             // The handshake asks for a certificate; whether it is one of ours is decided below, where the answer can be logged.
             .WithClientCertificate((_, _, _, _) => true)
             .Build();
-        using var broker = new MqttServerFactory().CreateMqttServer(options);
+        var broker = new MqttServerFactory().CreateMqttServer(options);
 
         broker.ValidatingConnectionAsync += e =>
         {
             if (e.IsSecureConnection)
             {
-                var code = DeviceCode(e.ClientCertificate, ca);
+                var code = DeviceCode(e.ClientCertificate, settings.Ca);
                 if (code is null)
                 {
                     e.ReasonCode = MqttConnectReasonCode.NotAuthorized;
-                    Log($"refused {e.RemoteEndPoint}: no valid certificate of the device CA");
+                    log($"refused {e.RemoteEndPoint}: no valid certificate of the device CA");
                     return Task.CompletedTask;
                 }
 
                 (e.SessionItems[Role], e.SessionItems[Code]) = (Device, code);
-                Log($"device {code} connected from {e.RemoteEndPoint}");
+                log($"device {code} connected from {e.RemoteEndPoint}");
                 return Task.CompletedTask;
             }
 
-            var given = e.RawPassword ?? [];
-            if (e.UserName != platformUser || !CryptographicOperations.FixedTimeEquals(SHA256.HashData(given), SHA256.HashData(password)))
+            if (e.UserName != settings.PlatformUser || !CryptographicOperations.FixedTimeEquals(SHA256.HashData(e.RawPassword ?? []), password))
             {
                 e.ReasonCode = MqttConnectReasonCode.BadUserNameOrPassword;
-                Log($"refused {e.RemoteEndPoint}: wrong user name or password");
+                log($"refused {e.RemoteEndPoint}: wrong user name or password");
                 return Task.CompletedTask;
             }
 
             e.SessionItems[Role] = Platform;
-            Log($"platform connected as {e.ClientId}");
+            log($"platform connected as {e.ClientId}");
             return Task.CompletedTask;
         };
 
@@ -110,7 +151,7 @@ internal static class Program
             {
                 e.ProcessPublish = false;
                 e.Response.ReasonCode = MqttPubAckReasonCode.NotAuthorized;
-                Log($"refused publish of {Who(e.SessionItems)} on {topic}");
+                log($"refused publish of {Who(e.SessionItems)} on {topic}");
             }
 
             return Task.CompletedTask;
@@ -126,7 +167,7 @@ internal static class Program
             {
                 e.ProcessSubscription = false;
                 e.Response.ReasonCode = MqttSubscribeReasonCode.NotAuthorized;
-                Log($"refused subscription of {Who(e.SessionItems)} to {filter}");
+                log($"refused subscription of {Who(e.SessionItems)} to {filter}");
             }
 
             return Task.CompletedTask;
@@ -134,33 +175,20 @@ internal static class Program
 
         broker.ClientDisconnectedAsync += e =>
         {
-            Log($"{e.ClientId} disconnected ({e.DisconnectType})");
+            log($"{e.ClientId} disconnected ({e.DisconnectType})");
             return Task.CompletedTask;
         };
 
-        using var stop = new CancellationTokenSource();
-        Console.CancelKeyPress += (_, e) =>
-        {
-            e.Cancel = true;
-            stop.Cancel();
-        };
         await broker.StartAsync();
-        Log($"devices: mqtts://{bind}:{devicePort} (certificate of '{ca.GetNameInfo(X509NameType.SimpleName, false)}' required); platform: mqtt://127.0.0.1:{platformPort} (user {platformUser})");
-        try
-        {
-            await Task.Delay(Timeout.Infinite, stop.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            // Ctrl+C
-        }
-
-        await broker.StopAsync();
-        return 0;
+        log($"devices: mqtts://{settings.Bind}:{settings.DevicePort} (certificate of '{settings.Ca.GetNameInfo(X509NameType.SimpleName, false)}' required); platform: mqtt://127.0.0.1:{settings.PlatformPort} (user {settings.PlatformUser})");
+        return broker;
     }
 
-    /// <summary>The common name of a certificate that the device CA issued and that is valid now; null otherwise.</summary>
-    internal static string? DeviceCode(X509Certificate2? certificate, X509Certificate2 ca)
+    /// <summary>
+    /// The common name of a certificate that the device CA issued and that is valid now; null otherwise.
+    /// A name with a topic separator or a wildcard is never a device code: it would widen the topics of that session.
+    /// </summary>
+    public static string? DeviceCode(X509Certificate2? certificate, X509Certificate2 ca)
     {
         if (certificate is null)
         {
@@ -172,20 +200,18 @@ internal static class Program
         chain.ChainPolicy.CustomTrustStore.Add(ca);
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // the platform ignores devices whose certificate it revoked
         var code = certificate.GetNameInfo(X509NameType.SimpleName, false);
-        return chain.Build(certificate) && !string.IsNullOrWhiteSpace(code) ? code : null;
+        return chain.Build(certificate) && !string.IsNullOrWhiteSpace(code) && code.IndexOfAny(['/', '+', '#']) < 0 ? code : null;
     }
 
-    private static X509Certificate2 LoadServerCertificate(string certificateFile, string keyFile)
+    /// <summary>Windows cannot use a key that exists only in memory for TLS; the PKCS#12 round trip stores it in a way it can.</summary>
+    public static X509Certificate2 ForTls(X509Certificate2 withKey)
     {
-        using var pem = X509Certificate2.CreateFromPemFile(certificateFile, keyFile);
-        // Windows cannot use a key that exists only in memory for a TLS server; the PKCS#12 round trip stores it in a way it can.
-        return X509CertificateLoader.LoadPkcs12(pem.Export(X509ContentType.Pkcs12), null);
+        using (withKey)
+        {
+            return X509CertificateLoader.LoadPkcs12(withKey.Export(X509ContentType.Pkcs12), null);
+        }
     }
-
-    private static byte[] PemBytes(string pem) => Encoding.ASCII.GetBytes(pem);
 
     private static string Who(System.Collections.IDictionary session) =>
         (string?)session[Role] == Device ? "device " + session[Code] : (string?)session[Role] ?? "unknown";
-
-    private static void Log(string message) => Console.WriteLine($"{DateTimeOffset.Now:HH:mm:ss} {message}");
 }

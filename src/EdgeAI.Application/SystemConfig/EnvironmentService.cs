@@ -26,7 +26,8 @@ public sealed record BrokerStateDto(bool Enabled, bool Connected, DateTimeOffset
 
 public sealed record DeviceConnectionsDto(int Total, int Online, int RealOnline, int SimulatedOnline, int UnknownOnline, DateTimeOffset? LastHeartbeatAt);
 
-public sealed record EnvironmentDto(EnvironmentMode Mode, bool SimulationAllowed, DatabaseStateDto Database, BrokerStateDto Broker, DeviceConnectionsDto? Devices, DateTimeOffset ServerTime);
+/// <param name="SimulationAllowed">Null while the database is not reachable: the setting cannot be read then, and "not allowed" would be a guess.</param>
+public sealed record EnvironmentDto(EnvironmentMode Mode, bool? SimulationAllowed, DatabaseStateDto Database, BrokerStateDto Broker, DeviceConnectionsDto? Devices, DateTimeOffset ServerTime);
 
 /// <summary>Opens a connection now, without the retries of normal queries, so that an outage is reported within seconds.</summary>
 public interface IDatabaseProbe
@@ -54,7 +55,7 @@ public sealed class EnvironmentService(IEdgeAiDbContext db, IDatabaseProbe datab
         var state = await database.ProbeAsync(ct);
         if (!state.Connected)
         {
-            return new EnvironmentDto(EnvironmentMode.Unknown, false, state, broker.Current, null, now);
+            return new EnvironmentDto(EnvironmentMode.Unknown, null, state, broker.Current, null, now);
         }
 
         var seenSince = now.AddSeconds(-await config.GetIntAsync(SystemConfigKeys.PresenceOfflineAfterSeconds, 90, ct));
