@@ -2,11 +2,13 @@
 #
 #   infrastructure/docker/setup.sh <host name or IP address>     once: secrets, certificates, .env (nothing is committed)
 #   docker compose up -d --build --wait                          database (PostgreSQL 18), broker (Mosquitto), API, console, gateway
+#                                                                first start: the demo snapshot fills the database (EDGEAI_DEMO_DATA=none: empty)
 #   docker compose --profile demo up -d --build                  optional: ten SIMULATED gateways (shown as "Simulated" in the console)
 #   docker compose --profile monitoring up -d                    optional: Prometheus and Grafana, reachable on the server only
 #
 # The services are defined once, in infrastructure/docker/compose.yml; this file only includes it, so that both start
 # the same thing. Needs Docker Compose 2.20 or newer (the "include" element).
 # For a machine without Docker see documentation/deployment/local-real-environment.md.
+name: edgeai # same project as infrastructure/docker/compose.yml, whatever the folder of the clone is called
 include:
   - path: infrastructure/docker/compose.yml
