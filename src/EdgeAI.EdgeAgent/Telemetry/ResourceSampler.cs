@@ -141,7 +141,7 @@ public sealed class ResourceSampler(IOptions<AgentOptions> options, AgentState s
     {
         if (!File.Exists("/proc/net/dev"))
         {
-            return (0, 0);
+            return ReadInterfaceBytes();
         }
 
         long rx = 0, tx = 0;
@@ -159,6 +159,32 @@ public sealed class ResourceSampler(IOptions<AgentOptions> options, AgentState s
                 rx += long.Parse(cols[0], CultureInfo.InvariantCulture);
                 tx += long.Parse(cols[8], CultureInfo.InvariantCulture);
             }
+        }
+
+        return (rx, tx);
+    }
+
+    /// <summary>Windows and other systems without /proc: bytes since start of every interface that is up, loopback excluded.</summary>
+    private static (long Rx, long Tx) ReadInterfaceBytes()
+    {
+        long rx = 0, tx = 0;
+        try
+        {
+            foreach (var nic in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+            {
+                if (nic.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback || nic.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up)
+                {
+                    continue;
+                }
+
+                var stats = nic.GetIPStatistics();
+                rx += stats.BytesReceived;
+                tx += stats.BytesSent;
+            }
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException)
+        {
+            return (0, 0);
         }
 
         return (rx, tx);

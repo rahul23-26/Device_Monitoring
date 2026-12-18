@@ -24,6 +24,12 @@ public sealed class DeviceAuthOptions
     /// inbound requests, otherwise any client could impersonate a device.
     /// </summary>
     public string? ForwardedCertificateHeader { get; set; }
+
+    /// <summary>
+    /// Addresses of gateways allowed to set <see cref="ForwardedCertificateHeader"/>. The same machine is always allowed;
+    /// from any other address the header is ignored, so a port reachable on the network cannot be used to pose as a device.
+    /// </summary>
+    public string[]? TrustedProxies { get; set; }
 }
 
 public static class DevicePolicies
@@ -143,9 +149,20 @@ public sealed class ForwardedClientCertificateMiddleware(RequestDelegate next, I
 {
     private readonly string? _header = string.IsNullOrWhiteSpace(options.Value.ForwardedCertificateHeader) ? null : options.Value.ForwardedCertificateHeader.Trim();
 
+    private readonly HashSet<System.Net.IPAddress> _trustedProxies = (options.Value.TrustedProxies ?? [])
+        .Select(p => System.Net.IPAddress.TryParse(p, out var ip) ? ip : null)
+        .OfType<System.Net.IPAddress>()
+        .Select(ip => ip.IsIPv4MappedToIPv6 ? ip.MapToIPv4() : ip)
+        .ToHashSet();
+
     public async Task InvokeAsync(HttpContext context)
     {
-        if (_header is not null && context.Connection.ClientCertificate is null && context.Request.Headers.TryGetValue(_header, out var values))
+        if (_header is not null && context.Request.Headers.ContainsKey(_header) && !FromTrustedProxy(context.Connection.RemoteIpAddress))
+        {
+            // A certificate is public: anyone who has seen one could send it in this header. Only a gateway may set it.
+            logger.LogWarning("Ignoring forwarded client certificate header from untrusted address {Address}", context.Connection.RemoteIpAddress);
+        }
+        else if (_header is not null && context.Connection.ClientCertificate is null && context.Request.Headers.TryGetValue(_header, out var values))
         {
             var raw = values.ToString();
             if (!string.IsNullOrWhiteSpace(raw))
@@ -162,6 +179,17 @@ public sealed class ForwardedClientCertificateMiddleware(RequestDelegate next, I
         }
 
         await next(context);
+    }
+
+    /// <summary>The same machine (a local gateway, or the in-process test server, which has no address) or a configured gateway.</summary>
+    private bool FromTrustedProxy(System.Net.IPAddress? remote)
+    {
+        if (remote is null || System.Net.IPAddress.IsLoopback(remote))
+        {
+            return true;
+        }
+
+        return _trustedProxies.Contains(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote);
     }
 
     public static X509Certificate2 Parse(string raw)
