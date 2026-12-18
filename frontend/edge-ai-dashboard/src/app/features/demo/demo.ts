@@ -4,6 +4,7 @@ import { forkJoin, of, switchMap } from 'rxjs';
 import { ApiClient, Page } from '../../core/api-client';
 import { CampaignDto, DeviceDetailDto, DeviceSummaryDto, ModelVersionDto, SimulationSwitches } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
+import { EnvironmentState } from '../../layout/environment';
 import { Loader } from '../../core/loader';
 import { Feedback } from '../../shared/dialogs';
 import { LIST_UI, Tabs } from '../../shared/ui';
@@ -61,6 +62,16 @@ export function activeKinds(s: SimulationSwitches | null | undefined): Kind[] {
       <button type="button" class="btn" [class.primary]="active().length" [disabled]="busy() || !active().length" (click)="reset()"><app-icon name="undo" [size]="16" />{{ 'Return Everything to Normal' | tr }}</button>
     </app-page-header>
     <div class="stack">
+      @if (environment.data(); as e) {
+        @if (e.simulationAllowed === false) {
+          <section class="banner critical" role="status">
+            <span class="banner-icon"><app-icon name="flask" [size]="20" /></span>
+            <div><h2>{{ 'Simulation is switched off on this platform' | tr }}</h2><p>{{ 'The platform runs in real operating mode. It refuses to start a situation and does not accept generated data. An administrator can change this in Settings (simulation.allowed).' | tr }}</p></div>
+          </section>
+        } @else if (e.simulationAllowed && !active().length) {
+          <p class="support">{{ 'Situations started here are test faults, not real events. A device with a situation running is marked on every page, and its results count as simulated.' | tr }}</p>
+        }
+      }
       @if (active().length) {
         <section class="banner warning" role="status">
           <span class="banner-icon"><app-icon name="flask" [size]="20" /></span>
@@ -146,6 +157,7 @@ export function activeKinds(s: SimulationSwitches | null | undefined): Kind[] {
 })
 export class Demo {
   readonly auth = inject(AuthService);
+  readonly environment = inject(EnvironmentState);
   private readonly api = inject(ApiClient);
   private readonly feedback = inject(Feedback);
   readonly scenarios = SCENARIOS;

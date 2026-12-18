@@ -91,6 +91,7 @@ export class Breadcrumbs {
     i { width: 8px; height: 8px; border-radius: 50%; background: var(--fill-good); color: var(--fill-good); animation: pulse 2.4s infinite; }
     i.warning { background: var(--fill-warning); color: var(--fill-warning); }
     i.critical { background: var(--fill-critical); color: var(--fill-critical); }
+    i.neutral { background: var(--fill-neutral); color: var(--fill-neutral); animation: none; }
     .btn { min-height: 32px; padding: 0 12px 0 10px; }
     @media (max-width: 1180px) { .state-btn .text { display: none; } .state-btn { padding: 0 11px; } }
     @media (max-width: 640px) { .btn .text { display: none; } .btn { padding: 0 8px; } .panel, .panel.wide { position: fixed; top: 62px; left: 12px; right: 12px; min-width: 0; max-width: none; } }

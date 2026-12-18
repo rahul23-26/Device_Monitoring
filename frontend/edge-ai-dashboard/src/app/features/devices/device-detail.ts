@@ -14,10 +14,12 @@ import { LineChart } from '../../shared/charts';
 import { Dialog, Feedback } from '../../shared/dialogs';
 import { Documents } from '../../shared/documents';
 import { Icon } from '../../shared/icons';
+import { Source, sourceView } from '../../shared/source';
 import { LinkState, RANGES, asCount, asMs, asPercent, connectivity, finished, latency, problems, since, times, volume } from '../../shared/telemetry';
 import { Hint, Tip } from '../../shared/tip';
 import { Badge, Empty, Kpi, Meter, Option, PageHeader, State, Tabs } from '../../shared/ui';
 import { Crumbs } from '../../layout/crumbs.service';
+import { EnvironmentState } from '../../layout/environment';
 import { DeployModel } from './deploy-model';
 
 const HARDWARE: Record<string, string> = { cpuCount: 'Processor cores', cpuArch: 'Architecture', architecture: 'Architecture', cpuModel: 'Processor', memoryMb: 'Memory (MB)', memoryTotalMb: 'Memory (MB)', diskMb: 'Disk (MB)', diskTotalMb: 'Disk (MB)', osDescription: 'System' };
@@ -27,11 +29,11 @@ export const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike
 
 @Component({
   selector: 'app-device-detail',
-  imports: [PageHeader, State, Empty, Badge, Kpi, Meter, Tabs, LineChart, Dialog, Documents, DeployModel, Icon, Tip, Hint, FormsModule, RouterLink, AsPipe, TranslatePipe],
+  imports: [PageHeader, State, Empty, Badge, Kpi, Meter, Tabs, LineChart, Dialog, Documents, DeployModel, Source, Icon, Tip, Hint, FormsModule, RouterLink, AsPipe, TranslatePipe],
   template: `
     @if (device.data(); as d) {
       <app-page-header [heading]="d.name" [text]="typeOf(d) + (d.location ? ' · ' + d.location : '')">
-        <app-badge beside [value]="d.status" /><app-badge beside [value]="d.health" />
+        <app-badge beside [value]="d.status" /><app-badge beside [value]="d.health" /><app-source beside [source]="d.dataSource" [faults]="d.testFaults ?? false" />
         @if (auth.can('devices.manage')) {
           @if (auth.can('deployments.manage')) {<button type="button" class="btn primary" (click)="deploying.set(true)"><app-icon name="rocket" [size]="15" />{{ 'Deploy Model' | tr }}</button>}
           <button type="button" class="btn" (click)="rename(d)"><app-icon name="pencil" [size]="15" />{{ 'Edit' | tr }}</button>
@@ -114,6 +116,38 @@ export const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike
               } @else {<app-state [loader]="deployments" [lines]="3" />}
             </section>
           }
+          @case ('connection') {
+            <div class="grid">
+              <section class="card">
+                <div class="card-head"><h2>{{ 'Device Connection' | tr }}</h2><app-badge [value]="connected(d) ? 'Online' : 'Offline'" [text]="connected(d) ? 'Device Connected' : 'Not Connected'" /></div>
+                <dl class="facts">
+                  <dt>{{ 'Device code' | tr }}</dt><dd class="mono">{{ d.deviceCode }}</dd>
+                  <dt>{{ 'Last heartbeat' | tr }} <app-hint text="Sent by the agent at a fixed interval. It also says where the device's data comes from." /></dt><dd>@if (d.lastHeartbeatAt) {{{ d.lastHeartbeatAt | as: 'ago' }} · {{ d.lastHeartbeatAt | as: 'date' }}} @else {{{ 'None received yet' | tr }}}</dd>
+                  <dt>{{ 'Last contact' | tr }} <app-hint text="Any message of the device: heartbeat, results, or a question for commands." /></dt><dd>@if (d.lastSeenAt) {{{ d.lastSeenAt | as: 'ago' }} · {{ d.lastSeenAt | as: 'date' }}} @else {{{ 'Never' | tr }}}</dd>
+                  <dt>{{ 'Heartbeat interval' | tr }}</dt><dd>{{ d.configuration.heartbeatIntervalSeconds }} s</dd>
+                  <dt>{{ 'IP Address' | tr }}</dt><dd class="mono">{{ d.ipAddress || '–' }}</dd>
+                  <dt>{{ 'Agent version' | tr }}</dt><dd class="mono">{{ d.agentVersion || '–' }}</dd>
+                  <dt>{{ 'Identity' | tr }}</dt><dd>@if (d.certificate; as c) {{{ 'Certificate' | tr }} <app-badge [value]="c.status" /> {{ 'valid until' | tr }} {{ c.notAfter | as: 'date' }}} @else {{{ 'No certificate' | tr }}}</dd>
+                </dl>
+              </section>
+              <section class="card">
+                <div class="card-head"><h2>{{ 'Data Source' | tr }}</h2><app-source [source]="d.dataSource" [faults]="d.testFaults ?? false" /></div>
+                <p class="muted">{{ sourceOf(d).tip | tr }}</p>
+                <dl class="facts">
+                  <dt>{{ 'Reported by the device' | tr }}</dt><dd>{{ sourceName(d.dataSource) | tr }}</dd>
+                  <dt>{{ 'Configured source' | tr }}</dt><dd>{{ sourceName(d.configuration.sensorSource) | tr }}</dd>
+                  <dt>{{ 'Fault switches' | tr }}</dt><dd>{{ (d.testFaults ? 'On: results count as simulated' : 'Off') | tr }}</dd>
+                </dl>
+                @if (environment.data(); as e) {
+                  <h3 class="sub">{{ 'Platform Side' | tr }}</h3>
+                  <dl class="facts">
+                    <dt>{{ 'Database' | tr }}</dt><dd>{{ (e.database.connected ? 'Connected' : 'Not reachable') | tr }}@if (e.database.connected) { · {{ e.database.server }}}</dd>
+                    <dt>{{ 'Message Broker (MQTT)' | tr }}</dt><dd>{{ (!e.broker.enabled ? 'Not used. Devices report over HTTPS.' : e.broker.connected ? 'Connected' : 'Not connected. Devices report over HTTPS meanwhile.') | tr }}</dd>
+                  </dl>
+                }
+              </section>
+            </div>
+          }
           @case ('technical') {
             <div class="grid">
               <section class="card">
@@ -192,6 +226,7 @@ export const NO_SIMULATION: SimulationSwitches = { disconnected: false, cpuSpike
   `,
   styles: `
     .banner { margin-bottom: 18px; }
+    h3.sub { margin: 18px 0 10px; font-size: 13px; color: var(--muted); font-weight: 600; }
     .update { display: flex; align-items: center; gap: 12px; padding: 13px 18px; }
     .update app-icon { color: var(--indigo); }
     .links { display: flex; gap: 2px; height: 34px; }
@@ -225,11 +260,18 @@ export class DeviceDetail {
   readonly id = input.required<string>();
   readonly ranges = RANGES;
   readonly range = signal('1h');
+  readonly environment = inject(EnvironmentState);
+  /** Connected: the platform hears from the device. A device in the Error state is connected, it reports the error itself. */
+  readonly connected = (d: DeviceDetailDto) => d.status === 'Online' || d.status === 'Error';
+  readonly sourceOf = (d: DeviceDetailDto) => sourceView(d.dataSource, d.testFaults ?? false);
+  readonly sourceName = (source?: string | null): string =>
+    ({ system: 'Real: metrics of the device itself', mqtt: 'Real: sensors connected to the device', simulated: 'Simulated: generated on the device' })[(source ?? '').toLowerCase()] ?? 'Not reported yet';
   readonly tab = signal('overview');
   readonly tabs = computed<Option[]>(() => [
     { value: 'overview', label: 'Overview' },
     ...(this.auth.can('telemetry.read') ? [{ value: 'telemetry', label: 'Performance' }] : []),
     { value: 'deployments', label: 'Deployment History' },
+    { value: 'connection', label: 'Connection' },
     { value: 'technical', label: 'Technical Details' },
     ...(this.features.on('documents') ? [{ value: 'files', label: 'Documents' }] : []),
   ]);

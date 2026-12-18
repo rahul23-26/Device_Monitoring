@@ -12,12 +12,13 @@ import { SystemHealth } from '../core/system-health.service';
 import { Icon } from '../shared/icons';
 import { Tip } from '../shared/tip';
 import { Crumbs } from './crumbs.service';
+import { EnvironmentIndicator, EnvironmentState } from './environment';
 import { NAVIGATION, NavItem, initials, locate } from './navigation';
 import { AlertsMenu, Breadcrumbs, CreateMenu, GlobalSearch, HealthMenu, UserMenu } from './topbar';
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, TranslatePipe, Icon, Tip, Breadcrumbs, GlobalSearch, HealthMenu, CreateMenu, AlertsMenu, UserMenu],
+  imports: [RouterOutlet, RouterLink, TranslatePipe, Icon, Tip, Breadcrumbs, GlobalSearch, EnvironmentIndicator, HealthMenu, CreateMenu, AlertsMenu, UserMenu],
   template: `
     <a class="skip" href="#content" (click)="$event.preventDefault(); content.focus()">{{ 'Skip to content' | tr }}</a>
     <aside [class.open]="menu()" [class.collapsed]="collapsed()">
@@ -54,6 +55,7 @@ import { AlertsMenu, Breadcrumbs, CreateMenu, GlobalSearch, HealthMenu, UserMenu
         <app-breadcrumbs />
         <span class="space"></span>
         <app-global-search />
+        <app-environment />
         <app-health-menu />
         <app-create-menu />
         <app-alerts-menu [count]="unread.data() ?? 0" (changed)="unread.load()" />
@@ -97,7 +99,12 @@ export class Shell {
     this.features.load();
     const health = inject(SystemHealth);
     health.start();
-    inject(DestroyRef).onDestroy(() => health.stop());
+    const environment = inject(EnvironmentState);
+    environment.start();
+    inject(DestroyRef).onDestroy(() => {
+      health.stop();
+      environment.stop();
+    });
     if (this.auth.can('deployments.read')) {
       this.approvals.load().every(30);
     }

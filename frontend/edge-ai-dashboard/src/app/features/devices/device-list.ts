@@ -6,11 +6,13 @@ import { DeviceGroupDto, DeviceSummaryDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { DeviceClasses, shortClass } from '../../core/device-classes.service';
 import { ListLoader, Loader } from '../../core/loader';
+import { Source } from '../../shared/source';
+import { Tip } from '../../shared/tip';
 import { Kpi, LIST_UI } from '../../shared/ui';
 
 @Component({
   selector: 'app-device-list',
-  imports: [LIST_UI, Kpi, RouterLink],
+  imports: [LIST_UI, Kpi, Source, Tip, RouterLink],
   template: `
     <app-page-header heading="Device Fleet" text="Every edge device, whether it is connected, and which AI model it runs.">
       @if (auth.can('devices.manage')) {
@@ -32,22 +34,28 @@ import { Kpi, LIST_UI } from '../../shared/ui';
           <app-filter [list]="list" name="health" label="Health" [options]="['Healthy', 'Degraded', 'Unhealthy', 'Unknown']" />
           <app-filter [list]="list" name="classId" label="Device Type" [options]="classOptions()" />
           <app-filter [list]="list" name="groupId" label="Group" [options]="groupOptions()" />
+          <app-filter [list]="list" name="dataSource" label="Data" [options]="sources" />
         </app-toolbar>
         @if (list.data()) {
           @if (list.total() > 0) {
             <div class="table-wrap">
               <table>
                 <thead><tr>
-                  <th appSort="name" [list]="list">{{ 'Device' | tr }}</th><th appSort="status" [list]="list">{{ 'Status' | tr }}</th><th appSort="health" [list]="list">{{ 'Health' | tr }}</th><th>{{ 'Device Type' | tr }}</th><th>{{ 'Installed Model' | tr }}</th><th appSort="location" [list]="list">{{ 'Location' | tr }}</th><th appSort="lastSeenAt" [list]="list">{{ 'Last Seen' | tr }}</th>
+                  <th appSort="name" [list]="list">{{ 'Device' | tr }}</th><th appSort="status" [list]="list">{{ 'Status' | tr }}</th><th appSort="health" [list]="list">{{ 'Health' | tr }}</th><th>{{ 'Data' | tr }}</th><th>{{ 'Device Type' | tr }}</th><th>{{ 'Installed Model' | tr }}</th><th class="num">{{ 'CPU' | tr }}</th><th class="num">{{ 'Memory' | tr }}</th><th class="num">{{ 'Disk' | tr }}</th><th appSort="location" [list]="list">{{ 'Location' | tr }}</th><th>{{ 'Last Heartbeat' | tr }}</th><th appSort="lastSeenAt" [list]="list">{{ 'Last Seen' | tr }}</th>
                 </tr></thead>
                 <tbody>
                   @for (d of list.items(); track d.id) {
                     <tr class="go" (click)="open($event, d)">
-                      <td><a [routerLink]="['/devices', d.id]">{{ d.name }}</a><small class="mono">{{ d.deviceCode }}</small></td>
+                      <td><a [routerLink]="['/devices', d.id]">{{ d.name }}</a><small class="mono">{{ d.deviceCode }}@if (d.ipAddress) {<span [appTip]="'IP Address' | tr"> · {{ d.ipAddress }}</span>}</small></td>
                       <td><app-badge [value]="d.status" /></td><td><app-badge [value]="d.health" /></td>
+                      <td><app-source [source]="d.dataSource" [faults]="d.testFaults ?? false" /></td>
                       <td>{{ classes.name(d.deviceClassCode) }}</td>
-                      <td>@if (d.currentModelVersion) {<span class="ver">{{ d.currentModelVersion }}</span>} @else {<span class="muted">{{ 'None yet' | tr }}</span>}</td>
+                      <td>@if (d.currentModelVersion) {{{ d.currentModelName }} <span class="ver">{{ d.currentModelVersion }}</span>} @else {<span class="muted">{{ 'None yet' | tr }}</span>}</td>
+                      @if (d.usage; as u) {
+                        <td class="num" [class.stale]="d.status === 'Offline'" [class.high]="u.cpuPercent >= 90">{{ u.cpuPercent.toFixed(0) }}%</td><td class="num" [class.stale]="d.status === 'Offline'" [class.high]="u.memoryPercent >= 90">{{ u.memoryPercent.toFixed(0) }}%</td><td class="num" [class.stale]="d.status === 'Offline'" [class.high]="u.diskPercent >= 90">{{ u.diskPercent.toFixed(0) }}%</td>
+                      } @else {<td class="num muted">–</td><td class="num muted">–</td><td class="num muted">–</td>}
                       <td>{{ d.location || groupNames(d) || '–' }}@if (d.location) {<small>{{ groupNames(d) }}</small>}</td>
+                      <td class="nowrap">{{ d.lastHeartbeatAt | as: 'ago' }}</td>
                       <td class="nowrap">{{ d.lastSeenAt | as: 'ago' }}</td>
                     </tr>
                   }
@@ -68,9 +76,14 @@ import { Kpi, LIST_UI } from '../../shared/ui';
       </section>
     </div>
   `,
+  styles: `
+    td.stale { color: var(--muted); }
+    td.high:not(.stale) { color: var(--critical); font-weight: 600; }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DeviceList {
+  readonly sources = [{ value: 'System', label: 'Real (device metrics)' }, { value: 'Mqtt', label: 'Real (sensors)' }, { value: 'Simulated', label: 'Simulated' }, { value: 'Unknown', label: 'Unknown' }];
   readonly auth = inject(AuthService);
   readonly classes = inject(DeviceClasses).load();
   private readonly api = inject(ApiClient);

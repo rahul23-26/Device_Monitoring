@@ -10,6 +10,7 @@ import { compact, relative } from '../../core/format';
 import { LiveService } from '../../core/live.service';
 import { Loader } from '../../core/loader';
 import { SystemHealth } from '../../core/system-health.service';
+import { EnvironmentState } from '../../layout/environment';
 import { SEVERITY_ICONS, pageOf } from '../../layout/topbar';
 import { LineChart } from '../../shared/charts';
 import { RANGES, asCount, asMs, asPercent, finished, latency, problems, times, volume } from '../../shared/telemetry';
@@ -59,6 +60,13 @@ function cellOf(d: DeviceSummaryDto): Cell {
             @if (pending() > 0) {<a routerLink="/approvals" class="info"><app-icon name="check-square" [size]="17" /><span><strong>{{ 'Waiting for approval' | tr }}</strong> {{ pending() }} {{ (pending() === 1 ? 'deployment' : 'deployments') | tr }}</span><b>{{ 'Open Approvals' | tr }}<app-icon name="arrow-right" [size]="15" /></b></a>}
           </div>
         }
+        @if (d.sources; as s) {
+          @if (measured() || s.simulated > 0 || s.unlabelled > 0) {
+            <div class="notices">
+              <a href="" class="warning" (click)="$event.preventDefault(); toggleMeasured()"><app-icon name="flask" [size]="17" /><span><strong>{{ (measured() ? 'Showing measured data only' : 'These figures include simulated data') | tr }}</strong> {{ s.real | as: 'count' }} {{ 'real' | tr }} · {{ s.simulated | as: 'count' }} {{ 'simulated' | tr }} · {{ s.unlabelled | as: 'count' }} {{ 'of unknown origin' | tr }}</span><b>{{ (measured() ? 'Show All Data' : 'Show Measured Data Only') | tr }}<app-icon name="arrow-right" [size]="15" /></b></a>
+            </div>
+          }
+        }
         <div class="kpis">
           <app-kpi label="Total Devices" icon="cpu" [value]="d.kpis.totalDevices" link="/devices" [note]="d.kpis.offlineDevices ? d.kpis.offlineDevices + ' offline' : 'All reachable'" [tone]="d.kpis.offlineDevices ? 'warning' : 'good'" />
           <app-kpi label="Online Devices" icon="wifi" [value]="d.kpis.onlineDevices" link="/devices" [params]="{ status: 'Online' }" [note]="d.kpis.totalDevices ? ((d.kpis.onlineDevices / d.kpis.totalDevices) * 100).toFixed(0) + '% of the fleet' : 'No devices yet'" />
@@ -70,11 +78,15 @@ function cellOf(d: DeviceSummaryDto): Cell {
         <div class="split even">
           <section class="card">
             @if (d.trend.length) {
-              <app-line-chart [heading]="'Inference Activity'" [hint]="charts[view()].hint" [times]="times()" [series]="series()" [format]="format()" empties="Waiting for inference activity. Start a simulation to see live metrics." />
+              <app-line-chart [heading]="'Inference Activity'" [hint]="charts[view()].hint" [times]="times()" [series]="series()" [format]="format()" [empties]="simulation() ? 'Waiting for inference activity. Start a simulation to see live metrics.' : 'No inference results yet. Results appear here as soon as a connected device runs a model.'" />
               <div class="under"><app-tabs [options]="views" [(selected)]="view" /><span class="support">{{ d.kpis.totalInferenceRequests | as: 'count' }} {{ 'predictions in this period' | tr }}</span></div>
             } @else {
               <h2>{{ 'Inference Activity' | tr }}</h2>
-              <app-empty icon="activity" heading="Waiting for inference activity" text="Start a simulation to see live metrics.">@if (auth.can('devices.manage')) {<a class="btn" routerLink="/demo">{{ 'Open Demo Control Center' | tr }}</a>}</app-empty>
+              @if (simulation()) {
+                <app-empty icon="activity" heading="Waiting for inference activity" text="Start a simulation to see live metrics.">@if (auth.can('devices.manage')) {<a class="btn" routerLink="/demo">{{ 'Open Demo Control Center' | tr }}</a>}</app-empty>
+              } @else {
+                <app-empty icon="activity" heading="No inference results yet" text="Results appear here as soon as a connected device runs a model." />
+              }
             }
           </section>
           <section class="card fill">
@@ -202,6 +214,12 @@ export class Dashboard {
   readonly auth = inject(AuthService);
   readonly features = inject(Features);
   readonly health = inject(SystemHealth);
+  private readonly environment = inject(EnvironmentState);
+  /** Whether to suggest a simulation: not where it is switched off, and not while real devices are the only ones connected. */
+  readonly simulation = computed(() => {
+    const e = this.environment.data();
+    return !e || (e.simulationAllowed === true && e.mode !== 'Real');
+  });
   private readonly api = inject(ApiClient);
   private readonly live = inject(LiveService);
   private readonly destroyRef = inject(DestroyRef);
@@ -215,7 +233,9 @@ export class Dashboard {
   readonly limit = ATTENTION_LIMIT;
   readonly icons = SEVERITY_ICONS;
   readonly tones: Record<string, string> = { Info: 'info', Warning: 'warning', Critical: 'critical' };
-  readonly dashboard = new Loader(() => this.api.get<DashboardDto>('telemetry/dashboard', { range: this.range() }));
+  /** Only data of devices with a real source. */
+  readonly measured = signal(false);
+  readonly dashboard = new Loader(() => this.api.get<DashboardDto>('telemetry/dashboard', this.query()));
   readonly deployments = new Loader(() => this.api.get<Page<CampaignDto>>('deployments', { pageSize: 20, sort: 'startedAt:desc' }));
   readonly activity = new Loader(() => this.api.get<Page<NotificationDto>>('notifications', { pageSize: 5 }));
   readonly approvals = new Loader(() => this.api.get<Page<unknown>>('approvals', { status: 'Pending', pageSize: 1 }));
@@ -281,15 +301,24 @@ export class Dashboard {
     }
   }
 
+  toggleMeasured(): void {
+    this.measured.update((m) => !m);
+    this.restart();
+  }
+
+  private query(): Record<string, string> {
+    return this.measured() ? { range: this.range(), source: 'real' } : { range: this.range() };
+  }
+
   restart(): void {
     this.dashboard.load();
     this.stream?.unsubscribe();
     this.stream = this.live
-      .events<DashboardDto>('telemetry/stream', ['dashboard'], { range: this.range() })
+      .events<DashboardDto>('telemetry/stream', ['dashboard'], this.query())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((e) => {
         this.dashboard.data.set(e.data);
-        this.health.use(e.data);
+        if (!this.measured()) this.health.use(e.data); // the health indicator judges the whole fleet
       });
   }
 }

@@ -64,6 +64,9 @@ export function errorMessage(error: unknown): string {
   if (problem?.detail) {
     return problem.detail;
   }
+  if (error.status === 503 && (problem as { code?: string } | null)?.code === 'database_unavailable') {
+    return 'The database is not reachable. Nothing was read or changed. Try again in a moment.';
+  }
   switch (error.status) {
     case 403:
       return 'You do not have permission to do this.';
