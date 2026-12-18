@@ -18,6 +18,7 @@ import { Hint } from '../../shared/tip';
 import { Badge, Empty, PageHeader, State } from '../../shared/ui';
 import { Pipeline, Stage } from '../../shared/widgets';
 import { Crumbs } from '../../layout/crumbs.service';
+import { ModelInspection } from '../registry/model-inspection';
 import { Evaluations } from './evaluations';
 import { taskOf } from './model-list';
 import { proofs } from './proofs';
@@ -37,7 +38,7 @@ const NEXT: Record<ModelVersionStatus, [string, string]> = {
 
 @Component({
   selector: 'app-model-detail',
-  imports: [PageHeader, State, Empty, Badge, Dialog, Pipeline, Icon, Hint, RouterLink, JsonPipe, AsPipe, TranslatePipe, Evaluations, Documents],
+  imports: [PageHeader, State, Empty, Badge, Dialog, Pipeline, Icon, Hint, RouterLink, JsonPipe, AsPipe, TranslatePipe, Evaluations, Documents, ModelInspection],
   template: `
     @if (model.data(); as m) {
       <app-page-header [heading]="m.name" [text]="m.description ?? ''">
@@ -100,6 +101,7 @@ const NEXT: Record<ModelVersionStatus, [string, string]> = {
                   } @else {<app-state [loader]="compatibility" [lines]="3" />}
                 </section>
               </div>
+              <app-model-inspection [modelId]="id()" [versionId]="v.id" />
               <section class="card">
                 <details>
                   <summary>{{ 'Technical details' | tr }}</summary>
