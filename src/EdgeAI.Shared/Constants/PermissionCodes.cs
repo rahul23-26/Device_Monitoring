@@ -39,12 +39,6 @@ public static class RoleNames
     public const string Viewer = "Viewer";
 }
 
-public static class DeviceClassCodes
-{
-    public const string GatewayX64 = "GATEWAY_X64";
-    public const string GatewayArm64 = "GATEWAY_ARM64";
-}
-
 /// <summary>Claim types used in platform-issued JWTs.</summary>
 public static class ClaimNames
 {
