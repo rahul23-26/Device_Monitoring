@@ -144,6 +144,13 @@ public sealed class PlatformApiClient : IDisposable
         return (await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.TelemetryAck, ct))!;
     }
 
+    /// <summary>Problems of this device for the platform's Error Center (POST /api/agent/errors).</summary>
+    public async Task ReportErrorsAsync(AgentErrorBatch batch, CancellationToken ct)
+    {
+        using var response = await Client.PostAsJsonAsync("/api/agent/errors", batch, AgentJsonContext.Default.AgentErrorBatch, ct);
+        await EnsureSuccessAsync(response, ct);
+    }
+
     /// <summary>The command that brings this device to the model the platform expects it to run (GET /api/agent/target); null when it runs it already.</summary>
     public async Task<DeviceCommand?> GetTargetAsync(CancellationToken ct)
     {

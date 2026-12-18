@@ -55,6 +55,20 @@ public sealed class AgentOptions
     public long DownloadChunkBytes { get; set; } = 8L * 1024 * 1024;
     /// <summary>How often the agent asks the platform which model it should run (GET /api/agent/target); at least 10 s.</summary>
     public int TargetPollSeconds { get; set; } = 60;
+    /// <summary>Windows: send the errors of the event logs System and Application to the platform's Error Center.</summary>
+    public bool ReportWindowsEventLog { get; set; } = true;
+    /// <summary>
+    /// Repairs the agent makes on its own: free its own disk space when the disk is almost full, step back when the device is
+    /// overloaded, set aside a damaged buffer. Each repair is reported to the platform.
+    /// </summary>
+    public bool SelfHealing { get; set; } = true;
+    /// <summary>The disk counts as almost full below this share of free space (and below <see cref="DiskLowMb"/>).</summary>
+    public double DiskLowPercent { get; set; } = 5;
+    public long DiskLowMb { get; set; } = 1024;
+    /// <summary>The device counts as overloaded when CPU or memory stays at or above this for <see cref="OverloadMinutes"/> (the platform marks 95% as unhealthy).</summary>
+    public double OverloadPercent { get; set; } = 95;
+    public double OverloadMinutes { get; set; } = 2;
+
     /// <summary>Renew the device certificate when fewer than this many days remain (platform default certificates.renew_before_days = 14).</summary>
     public int CertificateRenewBeforeDays { get; set; } = 14;
 
@@ -62,4 +76,5 @@ public sealed class AgentOptions
     public string ModelsDirectory => Path.Combine(DataDirectory, "models");
     public string DownloadsDirectory => Path.Combine(DataDirectory, "downloads");
     public string BufferFile => Path.Combine(DataDirectory, "buffer.db");
+    public string LogDirectory => Path.Combine(DataDirectory, "logs");
 }

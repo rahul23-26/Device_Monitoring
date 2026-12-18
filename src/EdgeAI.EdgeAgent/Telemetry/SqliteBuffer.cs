@@ -14,13 +14,20 @@ public enum BufferKind
 
 public sealed record BufferedItem(long RowId, BufferKind Kind, Guid ItemId, byte[] Payload, DateTimeOffset CreatedAt, int Attempts);
 
+/// <summary>A damaged buffer file the agent set aside at start, and why.</summary>
+public sealed record BufferRecovery(string SetAsidePath, string Reason);
+
 /// <summary>
 /// Durable local queue (SQLite, WAL) for telemetry that could not be uploaded. Survives restarts; bounded by
 /// payload size: when the limit is exceeded the oldest droppable rows go first (device samples before inference
-/// windows); deployment progress reports are never dropped.
+/// windows); deployment progress reports are never dropped. A file that is damaged (a power cut at the wrong moment,
+/// a bad sector) is moved aside at start and a new one is made: the agent keeps working instead of failing on every write.
 /// </summary>
 public sealed class SqliteBuffer : IDisposable
 {
+    /// <summary>Name part of a damaged file that was set aside: buffer.db.damaged-yyyyMMddHHmmss.</summary>
+    public const string DamagedMarker = ".damaged-";
+
     private readonly object _lock = new();
     private readonly SqliteConnection _connection;
     private int _maxMb;
@@ -31,21 +38,73 @@ public sealed class SqliteBuffer : IDisposable
     {
         _maxMb = Math.Max(1, maxMb);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        try
+        {
+            _connection = Open(path);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is SqliteCorrupt or SqliteNotADatabase)
+        {
+            Recovery = new BufferRecovery(SetAside(path), ex.Message);
+            _connection = Open(path);
+        }
+    }
+
+    /// <summary>Set when the file found at start was damaged and replaced by a new one.</summary>
+    public BufferRecovery? Recovery { get; }
+
+    private const int SqliteCorrupt = 11;
+    private const int SqliteNotADatabase = 26;
+
+    private static SqliteConnection Open(string path)
+    {
         var connectionString = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate, Cache = SqliteCacheMode.Private, Pooling = false }.ToString();
-        _connection = new SqliteConnection(connectionString);
-        _connection.Open();
-        Execute("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
-        Execute("""
-            CREATE TABLE IF NOT EXISTS queue (
-                rowid INTEGER PRIMARY KEY AUTOINCREMENT,
-                kind INTEGER NOT NULL,
-                item_id TEXT NOT NULL UNIQUE,
-                payload BLOB NOT NULL,
-                created_at TEXT NOT NULL,
-                attempts INTEGER NOT NULL DEFAULT 0
-            );
-            CREATE INDEX IF NOT EXISTS ix_queue_kind ON queue(kind, rowid);
-            """);
+        var connection = new SqliteConnection(connectionString);
+        try
+        {
+            connection.Open();
+            Execute(connection, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;");
+            Execute(connection, """
+                CREATE TABLE IF NOT EXISTS queue (
+                    rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+                    kind INTEGER NOT NULL,
+                    item_id TEXT NOT NULL UNIQUE,
+                    payload BLOB NOT NULL,
+                    created_at TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE INDEX IF NOT EXISTS ix_queue_kind ON queue(kind, rowid);
+                """);
+            using var check = connection.CreateCommand();
+            check.CommandText = "PRAGMA quick_check";
+            var verdict = Convert.ToString(check.ExecuteScalar(), CultureInfo.InvariantCulture);
+            if (!string.Equals(verdict, "ok", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new SqliteException($"The buffer file is damaged: {verdict}", SqliteCorrupt);
+            }
+
+            return connection;
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Moves the damaged file and its journal next to it under a new name; returns the new name.</summary>
+    private static string SetAside(string path)
+    {
+        var aside = path + DamagedMarker + DateTime.UtcNow.ToString("yyyyMMddHHmmss", CultureInfo.InvariantCulture);
+        File.Move(path, aside);
+        foreach (var suffix in new[] { "-wal", "-shm" })
+        {
+            if (File.Exists(path + suffix))
+            {
+                File.Move(path + suffix, aside + suffix);
+            }
+        }
+
+        return aside;
     }
 
     public int MaxMb
@@ -191,11 +250,20 @@ public sealed class SqliteBuffer : IDisposable
         return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
-    private void Execute(string sql)
+    private static void Execute(SqliteConnection connection, string sql)
     {
-        using var cmd = _connection.CreateCommand();
+        using var cmd = connection.CreateCommand();
         cmd.CommandText = sql;
         cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>Gives back the space of deleted rows to the disk (when the disk is almost full).</summary>
+    public void Compact()
+    {
+        lock (_lock)
+        {
+            Execute(_connection, "PRAGMA wal_checkpoint(TRUNCATE); VACUUM;");
+        }
     }
 
     public void Dispose() => _connection.Dispose();
