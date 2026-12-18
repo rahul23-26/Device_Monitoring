@@ -29,6 +29,20 @@ public sealed class AuthApiTests(TestDatabase db) : IDisposable
     }
 
     [DatabaseFact]
+    public async Task Admin_without_password_in_a_copied_database_gets_the_bootstrap_password_at_start()
+    {
+        await ApiFactory.LoginAsync(_factory.CreateClient()); // the administrator exists
+
+        // What infrastructure/docker/demo-data.sh does after loading the demo snapshot.
+        await db.ScalarAsync<int>("update users set password_hash = '' where username = 'admin' returning 1");
+
+        using var restarted = new ApiFactory(db);
+        var auth = await ApiFactory.LoginAsync(restarted.CreateClient());
+        Assert.Equal(ApiFactory.AdminUser, auth.User.Username);
+        Assert.StartsWith("$argon2id$", await db.ScalarAsync<string>("select password_hash from users where username = 'admin'"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
     public async Task Wrong_password_is_401_with_generic_message()
     {
         var client = _factory.CreateClient();

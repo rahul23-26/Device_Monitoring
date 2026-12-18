@@ -81,6 +81,7 @@ public static class DatabaseInitializer
     {
         if (await db.Users.AnyAsync(ct))
         {
+            await SetBlankAdminPasswordAsync(sp, db, bootstrap, logger, ct);
             return;
         }
 
@@ -112,5 +113,32 @@ public static class DatabaseInitializer
         db.Users.Add(admin);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("Bootstrap administrator '{Username}' created.", admin.Username);
+    }
+
+    /// <summary>
+    /// A database copied from another installation (the demo snapshot in infrastructure/docker/demo-data) carries that
+    /// installation's administrator. Its loader empties the administrator's password hash, and this sets it from
+    /// Bootstrap:AdminPassword, so every installation signs in with its own secret. A password that is set is never changed.
+    /// </summary>
+    private static async Task SetBlankAdminPasswordAsync(IServiceProvider sp, EdgeAiDbContext db, BootstrapOptions bootstrap, ILogger logger, CancellationToken ct)
+    {
+        var admin = await db.Users.SingleOrDefaultAsync(u => u.Username == bootstrap.AdminUsername && u.PasswordHash == string.Empty, ct);
+        if (admin is null)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(bootstrap.AdminPassword))
+        {
+            logger.LogWarning("Administrator '{Username}' has no password and Bootstrap:AdminPassword is not set; nobody can sign in as this user.", admin.Username);
+            return;
+        }
+
+        admin.PasswordHash = sp.GetRequiredService<IPasswordHasher>().Hash(bootstrap.AdminPassword);
+        admin.FailedLoginCount = 0;
+        admin.LockedUntil = null;
+        admin.UpdatedAt = sp.GetRequiredService<TimeProvider>().GetUtcNow();
+        await db.SaveChangesAsync(ct);
+        logger.LogWarning("Administrator '{Username}' had no password (copied database); it was set from Bootstrap:AdminPassword.", admin.Username);
     }
 }
