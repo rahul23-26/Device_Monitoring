@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>EdgeAI.Integration</RootNamespace>
+    <Description>Device integration layer and adapter SDK: the contract every adapter implements, the telemetry envelope, the common error model, the mapping to model inputs, and the adapters that ship with the platform. No dependency on the platform's database or API.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <NoWarn>$(NoWarn);CA1031;CA2007</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="EdgeAI.Integration.Tests" />
+  </ItemGroup>
+</Project>

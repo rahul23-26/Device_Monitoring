@@ -48,6 +48,28 @@ public interface IEdgeAiDbContext
     DbSet<WebhookDelivery> WebhookDeliveries { get; }
     DbSet<Document> Documents { get; }
     DbSet<AssistantRequest> AssistantRequests { get; }
+    DbSet<Project> Projects { get; }
+    DbSet<ProjectDevice> ProjectDevices { get; }
+    DbSet<DeviceCategory> DeviceCategories { get; }
+    DbSet<DeviceType> DeviceTypes { get; }
+    DbSet<Manufacturer> Manufacturers { get; }
+    DbSet<DeviceRelationship> DeviceRelationships { get; }
+    DbSet<DeviceCapability> DeviceCapabilities { get; }
+    DbSet<DeviceProtocol> DeviceProtocols { get; }
+    DbSet<DeviceAdapterConfiguration> DeviceAdapterConfigurations { get; }
+    DbSet<DeviceConnection> DeviceConnections { get; }
+    DbSet<Gateway> Gateways { get; }
+    DbSet<GatewaySyncRecord> GatewaySyncHistory { get; }
+    DbSet<DeviceReading> DeviceReadings { get; }
+    DbSet<DeviceHealthRecord> DeviceHealthHistory { get; }
+    DbSet<DeviceError> DeviceErrors { get; }
+    DbSet<AdapterError> AdapterErrors { get; }
+    DbSet<ModelMetadata> ModelMetadata { get; }
+    DbSet<ModelInput> ModelInputs { get; }
+    DbSet<ModelOutput> ModelOutputs { get; }
+    DbSet<ModelValidationResult> ModelValidationResults { get; }
+    DbSet<ModelDeviceCompatibilityResult> ModelDeviceCompatibilityResults { get; }
+    DbSet<DeviceInputMapping> DeviceInputMappings { get; }
 
     DatabaseFacade Database { get; }
     /// <summary>Detaches every tracked entity so the next query reads current rows (after a concurrency conflict or before a re-evaluation).</summary>

@@ -11,6 +11,8 @@ a column or data.
 | `0003_common_modules.sql` | `20261217104156_CommonModules` | 7 tables: organisations, approval requests, anomaly reviews, model evaluations, webhook connectors and deliveries, documents; `organisation_id` on users, devices, groups, models, rollouts |
 | `0004_assistant_requests.sql` | `20261217132846_AssistantRequests` | Table `assistant_requests`: use and cost of the AI assistant |
 | `0005_device_data_source.sql` | `20261217160134_DeviceDataSource` | `devices.data_source`, `devices.last_heartbeat_at`, `devices.test_faults`, `inference_telemetry.data_source` (existing rows: `Unknown`, they are never counted as real); view `device_latest_telemetry` |
+| `0006_universal_device_registry.sql` | `20261218052731_UniversalDeviceRegistry` | 21 tables: projects and their devices, device categories, types and manufacturers, relationships (gateway, part of), capabilities with origin and time, protocols, adapter configurations and connections, gateways and their synchronisation, readings in the canonical envelope, health history, device and adapter errors, ONNX metadata with inputs, outputs and validation results, model-to-device compatibility; registry columns on `devices` (type, manufacturer, model number, serial number, firmware, integration mode, connection type). Existing devices keep their rows and get the mode `NativeEdgeAgent` |
+| `0007_device_input_mappings.sql` | `20261218055330_DeviceInputMappings` | Table `device_input_mappings`: which metric of a device fills which element of a model input, with scaling, unit and limits |
 
 `baseline/mark_migrations_applied.sql` belongs to a new database built from the numbered folders (`02_tables` to
 `06_views`): it records all of the above as applied.
@@ -19,7 +21,7 @@ a column or data.
 
 | Check | Where | Last result |
 |-------|-------|-------------|
-| Migrations apply to an empty database, nothing pending, 36 tables and 1 view | `SchemaIntegrityTests` | passed, PostgreSQL 17.5, 2026-12-17 |
+| Migrations apply to an empty database, nothing pending, 58 tables and 1 view | `SchemaIntegrityTests` | passed, PostgreSQL 17.5, 2026-12-18 |
 | Every script runs twice without error or change | `SchemaIntegrityTests`, `StructuredScriptsTests` | passed |
 | Numbered folders give the same columns, defaults, constraints, indexes, views and comments as the migrations | `StructuredScriptsTests` | passed |
 | Validation scripts pass on a complete schema and name a missing view, index and foreign key | `StructuredScriptsTests` | passed |

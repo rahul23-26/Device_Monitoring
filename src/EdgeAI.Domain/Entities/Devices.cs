@@ -48,6 +48,19 @@ public class Device : Entity
     public DateTimeOffset RegisteredAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
+    // Universal registry. Every field below is null until somebody or something supplies it.
+    public Guid? DeviceTypeId { get; set; }
+    public Guid? ManufacturerId { get; set; }
+    public string? ModelNumber { get; set; }
+    public string? SerialNumber { get; set; }
+    public string? FirmwareVersion { get; set; }
+    /// <summary>Devices enrolled by the agent run it; all others are registered with their mode.</summary>
+    public DeviceIntegrationMode IntegrationMode { get; set; } = DeviceIntegrationMode.NativeEdgeAgent;
+    /// <summary>Ethernet, Wi-Fi, cellular, serial, ... as entered.</summary>
+    public string? ConnectionType { get; set; }
+
+    public DeviceType? DeviceType { get; set; }
+    public Manufacturer? Manufacturer { get; set; }
     public DeviceClass DeviceClass { get; set; } = null!;
     public ModelVersion? CurrentModelVersion { get; set; }
     public ICollection<DeviceGroupMapping> GroupMappings { get; } = [];

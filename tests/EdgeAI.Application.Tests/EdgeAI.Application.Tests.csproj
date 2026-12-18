@@ -16,5 +16,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\EdgeAI.Application\EdgeAI.Application.csproj" />
     <ProjectReference Include="..\EdgeAI.TestSupport\EdgeAI.TestSupport.csproj" />
+    <ProjectReference Include="..\..\tools\EdgeAI.ModelForge\EdgeAI.ModelForge.csproj" />
   </ItemGroup>
 </Project>

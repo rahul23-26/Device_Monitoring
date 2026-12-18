@@ -58,6 +58,30 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
     public DbSet<Document> Documents => Set<Document>();
     public DbSet<AssistantRequest> AssistantRequests => Set<AssistantRequest>();
 
+    // Universal device registry, integration layer, model inspection
+    public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectDevice> ProjectDevices => Set<ProjectDevice>();
+    public DbSet<DeviceCategory> DeviceCategories => Set<DeviceCategory>();
+    public DbSet<DeviceType> DeviceTypes => Set<DeviceType>();
+    public DbSet<Manufacturer> Manufacturers => Set<Manufacturer>();
+    public DbSet<DeviceRelationship> DeviceRelationships => Set<DeviceRelationship>();
+    public DbSet<DeviceCapability> DeviceCapabilities => Set<DeviceCapability>();
+    public DbSet<DeviceProtocol> DeviceProtocols => Set<DeviceProtocol>();
+    public DbSet<DeviceAdapterConfiguration> DeviceAdapterConfigurations => Set<DeviceAdapterConfiguration>();
+    public DbSet<DeviceConnection> DeviceConnections => Set<DeviceConnection>();
+    public DbSet<Gateway> Gateways => Set<Gateway>();
+    public DbSet<GatewaySyncRecord> GatewaySyncHistory => Set<GatewaySyncRecord>();
+    public DbSet<DeviceReading> DeviceReadings => Set<DeviceReading>();
+    public DbSet<DeviceHealthRecord> DeviceHealthHistory => Set<DeviceHealthRecord>();
+    public DbSet<DeviceError> DeviceErrors => Set<DeviceError>();
+    public DbSet<AdapterError> AdapterErrors => Set<AdapterError>();
+    public DbSet<ModelMetadata> ModelMetadata => Set<ModelMetadata>();
+    public DbSet<ModelInput> ModelInputs => Set<ModelInput>();
+    public DbSet<ModelOutput> ModelOutputs => Set<ModelOutput>();
+    public DbSet<ModelValidationResult> ModelValidationResults => Set<ModelValidationResult>();
+    public DbSet<ModelDeviceCompatibilityResult> ModelDeviceCompatibilityResults => Set<ModelDeviceCompatibilityResult>();
+    public DbSet<DeviceInputMapping> DeviceInputMappings => Set<DeviceInputMapping>();
+
     /// <summary>
     /// Organisation of the signed-in user; null for platform users, devices and workers, who see everything.
     /// Contexts are pooled, so this is set each time one is handed out (see AddInfrastructure).
@@ -122,5 +146,26 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
         modelBuilder.Entity<AnomalyReview>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
         modelBuilder.Entity<DeploymentTarget>().HasQueryFilter(x => OrganisationId == null || x.Campaign.OrganisationId == OrganisationId);
         modelBuilder.Entity<RollbackRecord>().HasQueryFilter(x => OrganisationId == null || x.Campaign.OrganisationId == OrganisationId);
+
+        // Registry: a project belongs to an organisation; everything about a device follows the device.
+        modelBuilder.Entity<Project>(b =>
+        {
+            b.HasOne<Organisation>().WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+        });
+        modelBuilder.Entity<ProjectDevice>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceRelationship>().HasQueryFilter(x => OrganisationId == null || x.Child.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceCapability>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceProtocol>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceAdapterConfiguration>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceConnection>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<Gateway>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<GatewaySyncRecord>().HasQueryFilter(x => OrganisationId == null || x.Gateway.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceReading>().HasQueryFilter(x => OrganisationId == null || x.SourceDevice.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceHealthRecord>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceError>().HasQueryFilter(x => OrganisationId == null || (x.Device != null && x.Device.OrganisationId == OrganisationId));
+        modelBuilder.Entity<AdapterError>().HasQueryFilter(x => OrganisationId == null || (x.Device != null && x.Device.OrganisationId == OrganisationId));
+        modelBuilder.Entity<ModelDeviceCompatibilityResult>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceInputMapping>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
     }
 }

@@ -35,7 +35,7 @@ public interface IModelService
     Task<CompatibilityDto> GetCompatibilityAsync(Guid modelId, Guid versionId, CancellationToken ct);
 }
 
-public sealed class ModelService(IEdgeAiDbContext db, IObjectStorage storage, ISystemConfigReader config, IAuditWriter audit, ICurrentActor actor, TimeProvider clock) : IModelService
+public sealed class ModelService(IEdgeAiDbContext db, IObjectStorage storage, ISystemConfigReader config, IAuditWriter audit, ICurrentActor actor, IModelInspectionService inspection, TimeProvider clock) : IModelService
 {
     private static readonly IReadOnlyDictionary<string, System.Linq.Expressions.Expression<Func<Model, object>>> Sortable =
         new Dictionary<string, System.Linq.Expressions.Expression<Func<Model, object>>>(StringComparer.OrdinalIgnoreCase)
@@ -213,6 +213,8 @@ public sealed class ModelService(IEdgeAiDbContext db, IObjectStorage storage, IS
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry("model.version.upload", "ModelVersion", version.Id, AuditOutcome.Success,
             new { modelId, request.Version, Format = declared, file.Length, Sha256 = checksum, Classes = classes.Select(c => c.Code) }), ct);
+        // The file is read once more for what it really contains: operator sets, inputs, outputs, and whether the form above matches it.
+        await inspection.EnsureInspectedAsync(version.Id, ct);
         return await GetVersionAsync(modelId, version.Id, ct);
     }
 

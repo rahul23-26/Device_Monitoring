@@ -4,6 +4,36 @@
 BEGIN;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_adapter_errors_deployment_campaigns_deployment_id' AND conrelid = 'adapter_errors'::regclass) THEN
+        ALTER TABLE adapter_errors ADD CONSTRAINT fk_adapter_errors_deployment_campaigns_deployment_id FOREIGN KEY (deployment_id) REFERENCES deployment_campaigns(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_adapter_errors_devices_device_id' AND conrelid = 'adapter_errors'::regclass) THEN
+        ALTER TABLE adapter_errors ADD CONSTRAINT fk_adapter_errors_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_adapter_errors_devices_gateway_id' AND conrelid = 'adapter_errors'::regclass) THEN
+        ALTER TABLE adapter_errors ADD CONSTRAINT fk_adapter_errors_devices_gateway_id FOREIGN KEY (gateway_id) REFERENCES devices(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_adapter_errors_models_model_id' AND conrelid = 'adapter_errors'::regclass) THEN
+        ALTER TABLE adapter_errors ADD CONSTRAINT fk_adapter_errors_models_model_id FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_adapter_errors_projects_project_id' AND conrelid = 'adapter_errors'::regclass) THEN
+        ALTER TABLE adapter_errors ADD CONSTRAINT fk_adapter_errors_projects_project_id FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_anomaly_reviews_devices_device_id' AND conrelid = 'anomaly_reviews'::regclass) THEN
         ALTER TABLE anomaly_reviews ADD CONSTRAINT fk_anomaly_reviews_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
     END IF;
@@ -136,8 +166,38 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'ck_device_adapter_configurations_poll' AND conrelid = 'device_adapter_configurations'::regclass) THEN
+        ALTER TABLE device_adapter_configurations ADD CONSTRAINT ck_device_adapter_configurations_poll CHECK (((poll_interval_seconds >= 1) AND (poll_interval_seconds <= 86400)));
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_adapter_configurations_devices_device_id' AND conrelid = 'device_adapter_configurations'::regclass) THEN
+        ALTER TABLE device_adapter_configurations ADD CONSTRAINT fk_device_adapter_configurations_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_capabilities_devices_device_id' AND conrelid = 'device_capabilities'::regclass) THEN
+        ALTER TABLE device_capabilities ADD CONSTRAINT fk_device_capabilities_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_certificates_devices_device_id' AND conrelid = 'device_certificates'::regclass) THEN
         ALTER TABLE device_certificates ADD CONSTRAINT fk_device_certificates_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_connections_devices_device_id' AND conrelid = 'device_connections'::regclass) THEN
+        ALTER TABLE device_connections ADD CONSTRAINT fk_device_connections_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_connections_devices_gateway_device_id' AND conrelid = 'device_connections'::regclass) THEN
+        ALTER TABLE device_connections ADD CONSTRAINT fk_device_connections_devices_gateway_device_id FOREIGN KEY (gateway_device_id) REFERENCES devices(id) ON DELETE SET NULL;
     END IF;
 END $$;
 
@@ -172,6 +232,36 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_errors_deployment_campaigns_deployment_id' AND conrelid = 'device_errors'::regclass) THEN
+        ALTER TABLE device_errors ADD CONSTRAINT fk_device_errors_deployment_campaigns_deployment_id FOREIGN KEY (deployment_id) REFERENCES deployment_campaigns(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_errors_devices_device_id' AND conrelid = 'device_errors'::regclass) THEN
+        ALTER TABLE device_errors ADD CONSTRAINT fk_device_errors_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_errors_devices_gateway_id' AND conrelid = 'device_errors'::regclass) THEN
+        ALTER TABLE device_errors ADD CONSTRAINT fk_device_errors_devices_gateway_id FOREIGN KEY (gateway_id) REFERENCES devices(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_errors_models_model_id' AND conrelid = 'device_errors'::regclass) THEN
+        ALTER TABLE device_errors ADD CONSTRAINT fk_device_errors_models_model_id FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_errors_projects_project_id' AND conrelid = 'device_errors'::regclass) THEN
+        ALTER TABLE device_errors ADD CONSTRAINT fk_device_errors_projects_project_id FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_group_mapping_device_groups_group_id' AND conrelid = 'device_group_mapping'::regclass) THEN
         ALTER TABLE device_group_mapping ADD CONSTRAINT fk_device_group_mapping_device_groups_group_id FOREIGN KEY (group_id) REFERENCES device_groups(id) ON DELETE CASCADE;
     END IF;
@@ -190,6 +280,30 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_health_history_devices_device_id' AND conrelid = 'device_health_history'::regclass) THEN
+        ALTER TABLE device_health_history ADD CONSTRAINT fk_device_health_history_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'ck_device_input_mappings_max_age' AND conrelid = 'device_input_mappings'::regclass) THEN
+        ALTER TABLE device_input_mappings ADD CONSTRAINT ck_device_input_mappings_max_age CHECK (((max_age_seconds >= 1) AND (max_age_seconds <= 86400)));
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_input_mappings_devices_device_id' AND conrelid = 'device_input_mappings'::regclass) THEN
+        ALTER TABLE device_input_mappings ADD CONSTRAINT fk_device_input_mappings_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_input_mappings_models_model_id' AND conrelid = 'device_input_mappings'::regclass) THEN
+        ALTER TABLE device_input_mappings ADD CONSTRAINT fk_device_input_mappings_models_model_id FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_model_compatibility_device_classes_device_class_id' AND conrelid = 'device_model_compatibility'::regclass) THEN
         ALTER TABLE device_model_compatibility ADD CONSTRAINT fk_device_model_compatibility_device_classes_device_class_id FOREIGN KEY (device_class_id) REFERENCES device_classes(id) ON DELETE RESTRICT;
     END IF;
@@ -198,6 +312,54 @@ END $$;
 DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_model_compatibility_model_versions_model_version_id' AND conrelid = 'device_model_compatibility'::regclass) THEN
         ALTER TABLE device_model_compatibility ADD CONSTRAINT fk_device_model_compatibility_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_protocols_devices_device_id' AND conrelid = 'device_protocols'::regclass) THEN
+        ALTER TABLE device_protocols ADD CONSTRAINT fk_device_protocols_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'ck_device_readings_gateway_is_not_source' AND conrelid = 'device_readings'::regclass) THEN
+        ALTER TABLE device_readings ADD CONSTRAINT ck_device_readings_gateway_is_not_source CHECK ((gateway_id IS DISTINCT FROM source_device_id));
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_readings_devices_gateway_id' AND conrelid = 'device_readings'::regclass) THEN
+        ALTER TABLE device_readings ADD CONSTRAINT fk_device_readings_devices_gateway_id FOREIGN KEY (gateway_id) REFERENCES devices(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_readings_devices_source_device_id' AND conrelid = 'device_readings'::regclass) THEN
+        ALTER TABLE device_readings ADD CONSTRAINT fk_device_readings_devices_source_device_id FOREIGN KEY (source_device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_readings_projects_project_id' AND conrelid = 'device_readings'::regclass) THEN
+        ALTER TABLE device_readings ADD CONSTRAINT fk_device_readings_projects_project_id FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'ck_device_relationships_not_itself' AND conrelid = 'device_relationships'::regclass) THEN
+        ALTER TABLE device_relationships ADD CONSTRAINT ck_device_relationships_not_itself CHECK ((parent_device_id <> child_device_id));
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_relationships_devices_child_device_id' AND conrelid = 'device_relationships'::regclass) THEN
+        ALTER TABLE device_relationships ADD CONSTRAINT fk_device_relationships_devices_child_device_id FOREIGN KEY (child_device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_relationships_devices_parent_device_id' AND conrelid = 'device_relationships'::regclass) THEN
+        ALTER TABLE device_relationships ADD CONSTRAINT fk_device_relationships_devices_parent_device_id FOREIGN KEY (parent_device_id) REFERENCES devices(id) ON DELETE CASCADE;
     END IF;
 END $$;
 
@@ -214,8 +376,26 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_types_device_categories_category_id' AND conrelid = 'device_types'::regclass) THEN
+        ALTER TABLE device_types ADD CONSTRAINT fk_device_types_device_categories_category_id FOREIGN KEY (category_id) REFERENCES device_categories(id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_devices_device_classes_device_class_id' AND conrelid = 'devices'::regclass) THEN
         ALTER TABLE devices ADD CONSTRAINT fk_devices_device_classes_device_class_id FOREIGN KEY (device_class_id) REFERENCES device_classes(id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_devices_device_types_device_type_id' AND conrelid = 'devices'::regclass) THEN
+        ALTER TABLE devices ADD CONSTRAINT fk_devices_device_types_device_type_id FOREIGN KEY (device_type_id) REFERENCES device_types(id) ON DELETE RESTRICT;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_devices_manufacturers_manufacturer_id' AND conrelid = 'devices'::regclass) THEN
+        ALTER TABLE devices ADD CONSTRAINT fk_devices_manufacturers_manufacturer_id FOREIGN KEY (manufacturer_id) REFERENCES manufacturers(id) ON DELETE RESTRICT;
     END IF;
 END $$;
 
@@ -238,6 +418,18 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_gateway_sync_history_devices_gateway_device_id' AND conrelid = 'gateway_sync_history'::regclass) THEN
+        ALTER TABLE gateway_sync_history ADD CONSTRAINT fk_gateway_sync_history_devices_gateway_device_id FOREIGN KEY (gateway_device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_gateways_devices_device_id' AND conrelid = 'gateways'::regclass) THEN
+        ALTER TABLE gateways ADD CONSTRAINT fk_gateways_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_inference_telemetry_devices_device_id' AND conrelid = 'inference_telemetry'::regclass) THEN
         ALTER TABLE inference_telemetry ADD CONSTRAINT fk_inference_telemetry_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
     END IF;
@@ -246,6 +438,24 @@ END $$;
 DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_inference_telemetry_model_versions_model_version_id' AND conrelid = 'inference_telemetry'::regclass) THEN
         ALTER TABLE inference_telemetry ADD CONSTRAINT fk_inference_telemetry_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_device_compatibility_devices_device_id' AND conrelid = 'model_device_compatibility'::regclass) THEN
+        ALTER TABLE model_device_compatibility ADD CONSTRAINT fk_model_device_compatibility_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_device_compatibility_devices_execution_device_id' AND conrelid = 'model_device_compatibility'::regclass) THEN
+        ALTER TABLE model_device_compatibility ADD CONSTRAINT fk_model_device_compatibility_devices_execution_device_id FOREIGN KEY (execution_device_id) REFERENCES devices(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_device_compatibility_model_versions_model_version_id' AND conrelid = 'model_device_compatibility'::regclass) THEN
+        ALTER TABLE model_device_compatibility ADD CONSTRAINT fk_model_device_compatibility_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE CASCADE;
     END IF;
 END $$;
 
@@ -270,6 +480,24 @@ END $$;
 DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_evaluations_users_created_by' AND conrelid = 'model_evaluations'::regclass) THEN
         ALTER TABLE model_evaluations ADD CONSTRAINT fk_model_evaluations_users_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_inputs_model_versions_model_version_id' AND conrelid = 'model_inputs'::regclass) THEN
+        ALTER TABLE model_inputs ADD CONSTRAINT fk_model_inputs_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_metadata_model_versions_model_version_id' AND conrelid = 'model_metadata'::regclass) THEN
+        ALTER TABLE model_metadata ADD CONSTRAINT fk_model_metadata_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_outputs_model_versions_model_version_id' AND conrelid = 'model_outputs'::regclass) THEN
+        ALTER TABLE model_outputs ADD CONSTRAINT fk_model_outputs_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE CASCADE;
     END IF;
 END $$;
 
@@ -304,6 +532,12 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_validation_results_model_versions_model_version_id' AND conrelid = 'model_validation_results'::regclass) THEN
+        ALTER TABLE model_validation_results ADD CONSTRAINT fk_model_validation_results_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_model_versions_models_model_id' AND conrelid = 'model_versions'::regclass) THEN
         ALTER TABLE model_versions ADD CONSTRAINT fk_model_versions_models_model_id FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE CASCADE;
     END IF;
@@ -330,6 +564,24 @@ END $$;
 DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_notifications_users_user_id' AND conrelid = 'notifications'::regclass) THEN
         ALTER TABLE notifications ADD CONSTRAINT fk_notifications_users_user_id FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_project_devices_devices_device_id' AND conrelid = 'project_devices'::regclass) THEN
+        ALTER TABLE project_devices ADD CONSTRAINT fk_project_devices_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_project_devices_projects_project_id' AND conrelid = 'project_devices'::regclass) THEN
+        ALTER TABLE project_devices ADD CONSTRAINT fk_project_devices_projects_project_id FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_projects_organisations_organisation_id' AND conrelid = 'projects'::regclass) THEN
+        ALTER TABLE projects ADD CONSTRAINT fk_projects_organisations_organisation_id FOREIGN KEY (organisation_id) REFERENCES organisations(id) ON DELETE RESTRICT;
     END IF;
 END $$;
 

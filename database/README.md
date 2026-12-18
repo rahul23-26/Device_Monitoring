@@ -8,7 +8,7 @@ that is specific to one of the two.
 | Folder | Content | Written by |
 |--------|---------|------------|
 | `01_database_setup/` | Login role and empty database, database defaults (UTC, lock timeout) | hand |
-| `02_tables/` | One file per subject, 36 tables in 22 files, columns and primary keys only | generated |
+| `02_tables/` | One file per subject, 58 tables in 32 files, columns and primary keys only | generated |
 | `03_indexes/` | 105 indexes, including the unique rules and the BRIN indexes on time columns | generated |
 | `04_constraints/` | 65 foreign keys and 3 check rules, added after all tables exist | generated |
 | `06_views/` | `device_latest_telemetry`: newest resource sample of each device | generated |
