@@ -1,6 +1,8 @@
 # The whole platform on one server.
 #   1. ./setup.sh <host name or IP address>     creates secrets, certificates and .env (once)
 #   2. docker compose up -d --build             console: https://<host>/   devices: https://<host>:7443, MQTT 8883
+#      On the first start the demo snapshot (demo-data/) fills the empty database: devices, models, readings, users.
+#      EDGEAI_DEMO_DATA=none in .env starts an empty platform instead.
 #   3. docker compose --profile demo up -d      ten simulated gateways
 #      docker compose --profile monitoring up -d   Prometheus and Grafana (only reachable on this server)
 name: edgeai
@@ -42,6 +44,21 @@ services:
       timeout: 5s
       retries: 6
 
+  # One-shot, before the API: loads the demo snapshot into an empty database (see demo-data/load.sh), otherwise does nothing.
+  demo-data:
+    <<: *defaults
+    restart: "no"
+    image: postgres:18
+    depends_on:
+      database: { condition: service_healthy }
+    entrypoint: ["bash", "/demo-data/load.sh"]
+    environment:
+      EDGEAI_DEMO_DATA: ${EDGEAI_DEMO_DATA:-snapshot}
+    secrets: [database-password]
+    volumes:
+      - ./demo-data:/demo-data:ro
+      - platform:/platform
+
   api:
     <<: *defaults
     image: edgeai/api:${EDGEAI_VERSION:-latest}
@@ -51,6 +68,7 @@ services:
     depends_on:
       database: { condition: service_healthy }
       broker: { condition: service_healthy }
+      demo-data: { condition: service_completed_successfully }
     environment:
       # 8080: gateway only. 7443: devices, with their own client certificate. 9464: metrics, not published.
       Kestrel__Endpoints__Gateway__Url: http://*:8080

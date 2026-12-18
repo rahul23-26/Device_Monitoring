@@ -10,3 +10,4 @@ documentation
 infrastructure/docker/secrets
 infrastructure/docker/backups
 **/TestResults
+infrastructure/docker/demo-data

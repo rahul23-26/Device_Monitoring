@@ -52,3 +52,4 @@ Thumbs.db
 
 # Local dev CA / local state
 .local/
+infrastructure/docker/demo-data/.snapshot-work/

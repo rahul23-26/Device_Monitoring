@@ -1,1 +1,5 @@
 * text=auto eol=lf
+
+# Binary snapshot of the demo platform (infrastructure/docker/demo-data)
+*.dump binary
+*.tgz binary
