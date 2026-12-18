@@ -4,12 +4,14 @@ using EdgeAI.EdgeAgent.Deployment;
 using EdgeAI.EdgeAgent.Identity;
 using EdgeAI.EdgeAgent.Inference;
 using EdgeAI.EdgeAgent.Platform;
+using EdgeAI.EdgeAgent.Problems;
 using EdgeAI.EdgeAgent.Sensors;
 using EdgeAI.EdgeAgent.Simulation;
 using EdgeAI.EdgeAgent.Telemetry;
 using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -31,6 +33,8 @@ public static class AgentServices
             .Validate(o => !string.IsNullOrWhiteSpace(o.ApiBaseUrl), "Agent:ApiBaseUrl is required.")
             .ValidateOnStart();
 
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddSingleton<ProblemJournal>();
         services.AddSingleton<AgentState>();
         services.AddSingleton<FaultInjection>();
         services.AddSingleton<CertificateStore>();
@@ -84,6 +88,9 @@ public static class AgentServices
         services.AddSingleton<TargetPoller>();
         services.AddSingleton<InferencePipeline>();
         services.AddSingleton<TelemetryUploader>();
+        services.AddSingleton<ProblemUploader>();
+        services.AddSingleton<WindowsEventLog>();
+        services.AddSingleton<SelfHealer>();
         services.AddHostedService<AgentWorker>();
         return services;
     }
