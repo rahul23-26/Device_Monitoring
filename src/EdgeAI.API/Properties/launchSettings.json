@@ -9,6 +9,32 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       }
+    },
+    "Local demo (port 7443)": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Production",
+        "SecretsDirectory": "D:\\tmp\\edgeai-demo\\secrets",
+        "Kestrel__Endpoints__Devices__Url": "https://0.0.0.0:7443",
+        "Kestrel__Endpoints__Devices__ClientCertificateMode": "AllowCertificate",
+        "Kestrel__Certificates__Default__Path": "D:\\tmp\\edgeai-demo\\tls\\server.pem",
+        "Kestrel__Certificates__Default__KeyPath": "D:\\tmp\\edgeai-demo\\tls\\server.key.pem",
+        "ConnectionStrings__EdgeAi": "Host=localhost;Port=5433;Username=postgres;Database=edgeai_demo",
+        "Database__MigrateOnStartup": "true",
+        "Database__SeedOnStartup": "true",
+        "Bootstrap__AdminUsername": "admin",
+        "Console__Root": "D:\\tmp\\edgeai-demo\\device-files",
+        "Agent__ApiBaseUrl": "https://172.20.10.42:7443",
+        "Agent__MqttHost": "",
+        "DeviceAuth__ForwardedCertificateHeader": "",
+        "Storage__FileSystem__Root": "D:\\tmp\\edgeai-demo\\storage",
+        "Signing__Local__KeyDirectory": "D:\\tmp\\edgeai-demo\\keys",
+        "Ca__Local__KeyDirectory": "D:\\tmp\\edgeai-demo\\ca",
+        "RateLimiting__EnrollmentPerMinute": "100",
+        "Serilog__MinimumLevel__Default": "Warning"
+      }
     }
   }
 }
