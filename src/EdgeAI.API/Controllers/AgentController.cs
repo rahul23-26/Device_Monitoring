@@ -39,6 +39,20 @@ public sealed class AgentController(IAgentService agent, ICommandMailbox mailbox
         return Ok(new DeviceCommandBatch(await mailbox.ReceiveAsync(actor.DeviceId!.Value, TimeSpan.FromSeconds(Math.Clamp(wait, 0, MaxWaitSeconds)), ct)));
     }
 
+    /// <summary>
+    /// Desired state, pulled by the agent every Agent:TargetPollSeconds: the deploy command that brings the calling device to the
+    /// model it should run, or 204 when there is nothing to do. A device that missed its campaign's command (offline past the grace
+    /// period, a lost message) gets the version here once it is back.
+    /// </summary>
+    [HttpGet("target")]
+    [ProducesResponseType<DeviceCommand>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Target(CancellationToken ct)
+    {
+        var command = await agent.GetTargetAsync(packageId => new Uri(Url.ActionLink(nameof(DownloadContent), values: new { packageId })!), ct);
+        return command is null ? NoContent() : Ok(command);
+    }
+
     /// <summary>Connectivity probe used by the agent's buffer/reconnect logic.</summary>
     [HttpGet("ping")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -55,13 +69,18 @@ public sealed class AgentController(IAgentService agent, ICommandMailbox mailbox
     public async Task<ActionResult<DownloadLinkDto>> Download(Guid packageId, CancellationToken ct) =>
         Ok(await agent.GetPackageDownloadAsync(packageId, _ => new Uri(Url.ActionLink(nameof(DownloadContent), values: new { packageId })!), ct));
 
+    /// <summary>
+    /// The package bytes. Honours HTTP Range requests (206 Partial Content), so an agent fetches a large package in pieces
+    /// and continues after a broken connection instead of starting again; a request without Range gets the whole file.
+    /// </summary>
     [HttpGet("packages/{packageId:guid}/download/content")]
     [Produces("application/zip")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status206PartialContent)]
     public async Task<IActionResult> DownloadContent(Guid packageId, CancellationToken ct)
     {
         var package = await agent.OpenPackageAsync(packageId, ct);
-        return File(package.Content, "application/zip", $"{packageId}.edgepkg");
+        return File(package.Content, "application/zip", $"{packageId}.edgepkg", enableRangeProcessing: true);
     }
 
     /// <summary>HTTP fallback for deployment progress (normally published on MQTT).</summary>

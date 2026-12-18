@@ -150,6 +150,108 @@ public sealed class RolloutApiTests(TestDatabase db) : IDisposable
     }
 
     [DatabaseFact]
+    public async Task Device_offline_past_the_grace_period_installs_the_version_when_it_asks_for_its_target()
+    {
+        using var fleet = await Fleet.CreateAsync(_factory, 2);
+        var (_, v1) = await fleet.ReleaseAsync("1.0.0");
+        var (campaign, offline) = await SucceedWithOneDeviceOfflineAsync(fleet, v1.Id, whileRunning: async device =>
+        {
+            // While the campaign runs, a commanded device that asks gets the same deploy command again (lost message, platform restart).
+            using var client = fleet.Client(device);
+            var running = (await client.GetFromJsonAsync<DeviceCommand>("/api/agent/target", ApiFactory.Json))!;
+            Assert.Equal(fleet.Commands(running.Deploy!.CampaignId, CommandTypes.Deploy).Single(c => c.DeviceId == device).Command.Deploy!.TargetId, running.Deploy.TargetId);
+        });
+        Assert.Equal("Skipped", await db.ScalarAsync<string>($"select status from deployment_targets where campaign_id = '{campaign.Id}' and device_id = '{offline}'"));
+
+        using var agent = fleet.Client(offline);
+        var response = await agent.GetAsync("/api/agent/target");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var deploy = (await response.Content.ReadFromJsonAsync<DeviceCommand>(ApiFactory.Json))!.Deploy!;
+        Assert.Equal((campaign.Id, v1.Id), (deploy.CampaignId, deploy.VersionId));
+        Assert.Equal("Notified", await db.ScalarAsync<string>($"select status from deployment_targets where id = '{deploy.TargetId}'"));
+        var history = (await fleet.Admin.GetFromJsonAsync<IReadOnlyList<HistoryEntryDto>>($"/api/deployments/{campaign.Id}/history", ApiFactory.Json))!;
+        Assert.Contains(history, h => h.EventType == DeploymentEvents.TargetCatchUp && h.TargetId == deploy.TargetId && h.FromStatus == "Skipped" && h.ToStatus == "Notified");
+
+        // The package comes in pieces: a Range request gets 206 and only the bytes asked for; a plain request the whole file.
+        using (var request = new HttpRequestMessage(HttpMethod.Get, deploy.DownloadUrl))
+        {
+            request.Headers.Range = new RangeHeaderValue(0, 9);
+            using var piece = await agent.SendAsync(request);
+            Assert.Equal(HttpStatusCode.PartialContent, piece.StatusCode);
+            Assert.Equal(10, (await piece.Content.ReadAsByteArrayAsync()).Length);
+            Assert.Equal(deploy.SizeBytes, piece.Content.Headers.ContentRange!.Length);
+        }
+
+        using (var whole = await agent.GetAsync(deploy.DownloadUrl))
+        {
+            Assert.Equal(HttpStatusCode.OK, whole.StatusCode);
+            Assert.Equal(deploy.SizeBytes, (await whole.Content.ReadAsByteArrayAsync()).LongLength);
+        }
+
+        foreach (var status in new[] { ProgressStatus.Downloading, ProgressStatus.Verifying, ProgressStatus.Installing, ProgressStatus.Healthy })
+        {
+            await fleet.ReportAsync(offline, new DeploymentProgress(campaign.Id, deploy.TargetId, status, null, null, 9, status == ProgressStatus.Healthy ? v1.Id : null, DateTimeOffset.UtcNow));
+        }
+
+        Assert.Equal("Healthy", await db.ScalarAsync<string>($"select status from deployment_targets where id = '{deploy.TargetId}'"));
+        Assert.Equal(v1.Id.ToString(), await db.ScalarAsync<string>($"select current_model_version_id::text from devices where id = '{offline}'"));
+        Assert.Equal(HttpStatusCode.NoContent, (await agent.GetAsync("/api/agent/target")).StatusCode);
+        Assert.Equal(CampaignStatus.Successful, (await fleet.GetAsync(campaign.Id)).Status);
+    }
+
+    [DatabaseFact]
+    public async Task No_catch_up_for_a_revoked_version_nor_for_a_device_left_out_for_maintenance()
+    {
+        using var fleet = await Fleet.CreateAsync(_factory, 3);
+        var (modelId, v1) = await fleet.ReleaseAsync("1.0.0");
+        var devices = (await fleet.Admin.GetFromJsonAsync<PagedResult<DeviceSummaryDto>>($"/api/devices?groupId={fleet.GroupId}&pageSize=50", ApiFactory.Json))!.Items;
+        var maintenance = devices[0].Id;
+        await db.ScalarAsync<int>($"update devices set status = 'Maintenance' where id = '{maintenance}' returning 1");
+        var (campaign, offline) = await SucceedWithOneDeviceOfflineAsync(fleet, v1.Id);
+        await db.ScalarAsync<int>($"update devices set status = 'Online' where id = '{maintenance}' returning 1");
+
+        // Skipped without a command because an operator had it in maintenance: that choice stands.
+        using (var client = fleet.Client(maintenance))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/agent/target")).StatusCode);
+        }
+
+        // Missed while offline, but the version has been revoked since: nothing to install.
+        (await fleet.Admin.PostAsJsonAsync($"/api/models/{modelId}/versions/{v1.Id}/revoke", new EdgeAI.API.Controllers.RevokeVersionRequest("found faulty after the campaign"), ApiFactory.Json)).EnsureSuccessStatusCode();
+        using (var client = fleet.Client(offline))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync("/api/agent/target")).StatusCode);
+        }
+
+        Assert.Equal("Skipped", await db.ScalarAsync<string>($"select status from deployment_targets where campaign_id = '{campaign.Id}' and device_id = '{offline}'"));
+    }
+
+    /// <summary>
+    /// Every reachable device installs the version; one never answers and is not seen for longer than the 30-minute offline grace,
+    /// so the campaign succeeds with that device Skipped. Returns the campaign and the device that missed it.
+    /// </summary>
+    private async Task<(CampaignDto Campaign, Guid Offline)> SucceedWithOneDeviceOfflineAsync(Fleet fleet, Guid versionId, Func<Guid, Task>? whileRunning = null)
+    {
+        var campaign = await fleet.CreateCampaignAsync(versionId, canaryPercent: 100, healthWindow: 1, minSamples: 0);
+        await fleet.ActAsync(campaign.Id, "start");
+        var commands = fleet.Commands(campaign.Id, CommandTypes.Deploy);
+        var offline = commands[^1].DeviceId;
+        if (whileRunning is not null)
+        {
+            await whileRunning(offline);
+        }
+
+        await fleet.RunDeploysAsync(campaign.Id, ProgressStatus.Healthy, limit: commands.Count - 1);
+        await db.ScalarAsync<int>($"update deployment_targets set notified_at = now() - interval '2 hours', updated_at = now() - interval '2 hours' where campaign_id = '{campaign.Id}' and device_id = '{offline}' returning 1");
+        await db.ScalarAsync<int>($"update devices set last_seen_at = now() - interval '3 hours' where id = '{offline}' returning 1");
+        await Task.Delay(1100);
+        await fleet.TickAsync();
+        campaign = await fleet.GetAsync(campaign.Id);
+        Assert.True(campaign.Status == CampaignStatus.Successful, $"{campaign.Status}: {campaign.FailureReason}");
+        return (campaign, offline);
+    }
+
+    [DatabaseFact]
     public async Task Slow_install_does_not_consume_the_health_window_but_a_stuck_one_fails()
     {
         using var fleet = await Fleet.CreateAsync(_factory, 2);
@@ -365,7 +467,7 @@ public sealed class RolloutApiTests(TestDatabase db) : IDisposable
             Assert.True(response.StatusCode == HttpStatusCode.Accepted, await response.Content.ReadAsStringAsync());
         }
 
-        private async Task ReportAsync(Guid deviceId, DeploymentProgress progress)
+        public async Task ReportAsync(Guid deviceId, DeploymentProgress progress)
         {
             using var client = Client(deviceId);
             var response = await client.PostAsJsonAsync($"/api/agent/deployments/{progress.CampaignId}/progress", progress, ApiFactory.Json);
