@@ -31,13 +31,20 @@ const ACTIONS: Record<string, string> = {
   'system.config.update': 'Changed a setting', 'signing.key.rotate': 'Created a new signing key', 'report.export': 'Downloaded a report', 'assistant.ask': 'Asked the AI assistant',
   'organisation.create': 'Created an organisation', 'organisation.update': 'Changed an organisation', 'organisation.assign_groups': 'Moved device groups to an organisation',
   'connector.create': 'Created an integration', 'connector.update': 'Changed an integration', 'connector.delete': 'Deleted an integration', 'connector.test': 'Tested an integration', 'connector.show_secret': 'Viewed an integration key',
+  // device registry, projects and the error center
+  'device.profile_update': 'Changed the description of a device', 'device.relationship_add': 'Linked a device to a gateway or parent', 'device.relationship_remove': 'Removed the link of a device', 'device.capability_set': 'Entered a capability of a device',
+  'device.capability_remove': 'Removed a capability of a device', 'device.discover': 'Ran discovery on a device', 'device.adapter_configure': 'Changed the connection of a device', 'device.adapter_remove': 'Removed the connection of a device',
+  'device.adapter_test': 'Tested the connection of a device', 'device.input_mapping_save': 'Changed a mapping to a model input', 'device.input_mapping_remove': 'Removed a mapping to a model input', 'device_category.create': 'Created a device category',
+  'device_category.update': 'Changed a device category', 'device_type.create': 'Created a device type', 'device_type.update': 'Changed a device type', 'manufacturer.create': 'Created a manufacturer',
+  'manufacturer.update': 'Changed a manufacturer', 'project.create': 'Created a project', 'project.update': 'Changed a project', 'project.device_add': 'Added a device to a project',
+  'project.device_remove': 'Removed a device from a project', 'error.resolution': 'Changed the state of an error',
 };
 
 export const actionText = (action: string): string => ACTIONS[action] ?? words(action);
 
 const OBJECTS: Record<string, { name: string; page?: string }> = {
   User: { name: 'User' }, Role: { name: 'Role' }, Model: { name: 'Model', page: '/models' }, ModelVersion: { name: 'Model version' }, Device: { name: 'Device', page: '/devices' }, DeviceGroup: { name: 'Device group' },
-  DeploymentCampaign: { name: 'Deployment', page: '/deployments' }, SystemConfiguration: { name: 'Setting' }, EnrollmentToken: { name: 'Access key' }, WebhookConnector: { name: 'Integration' },
+  DeploymentCampaign: { name: 'Deployment', page: '/deployments' }, Project: { name: 'Project' }, DeviceType: { name: 'Device type' }, DeviceCategory: { name: 'Device category' }, Manufacturer: { name: 'Manufacturer' }, SystemConfiguration: { name: 'Setting' }, EnrollmentToken: { name: 'Access key' }, WebhookConnector: { name: 'Integration' },
 };
 
 export const objectText = (type: string | null | undefined): string => (type ? (OBJECTS[type]?.name ?? words(type)) : '');

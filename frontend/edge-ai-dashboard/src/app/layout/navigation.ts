@@ -26,6 +26,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: 'Model Registry', link: '/models', icon: 'box', permission: 'models.read', exact: true },
       { label: 'Model Packaging', link: '/models/upload', icon: 'package', permission: 'models.manage' },
+      { label: 'Compatibility Checker', link: '/compatibility', icon: 'check-square', permission: 'models.read' },
     ],
   },
   {
@@ -35,6 +36,10 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Device Groups', link: '/devices/groups', icon: 'layers', permission: 'devices.read' },
       { label: 'Add Device', link: '/devices/add', icon: 'plus', permission: 'devices.manage', parent: '/devices' },
       { label: 'Access Keys', link: '/devices/enrolment', icon: 'key', permission: 'devices.read', parent: '/devices' },
+      { label: 'Device Registry', link: '/registry', icon: 'server', permission: 'devices.read', exact: true, tab: 'All Devices' },
+      { label: 'Categories & Types', link: '/registry/categories', icon: 'tag', permission: 'devices.read', parent: '/registry' },
+      { label: 'Protocols & Adapters', link: '/registry/adapters', icon: 'link', permission: 'devices.read', parent: '/registry' },
+      { label: 'Projects', link: '/projects', icon: 'grid', permission: 'devices.read' },
     ],
   },
   {
@@ -52,6 +57,7 @@ export const NAVIGATION: NavSection[] = [
       { label: 'Inference Monitoring', link: '/telemetry', icon: 'activity', permission: 'telemetry.read', tab: 'Live Activity' },
       { label: 'Model Performance', link: '/performance', icon: 'bar-chart', permission: 'telemetry.read', parent: '/telemetry' },
       { label: 'Drift Detection', link: '/drift', icon: 'waves', permission: 'telemetry.read' },
+      { label: 'Error Center', link: '/errors', icon: 'alert-circle', permission: 'telemetry.read' },
       { label: 'Anomaly Review', link: '/reviews', icon: 'eye', permission: 'telemetry.read', feature: 'anomaly_review' },
       { label: 'Reports', link: '/reports', icon: 'file-text', feature: 'reports' },
     ],
