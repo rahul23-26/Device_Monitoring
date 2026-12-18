@@ -41,6 +41,12 @@ public enum DeviceDataSource
     Simulated,
 }
 
+/// <summary>
+/// Lifecycle: Registered (created by an administrator, no agent yet) → Provisioning (agent holds its certificate, no
+/// heartbeat yet) → Online ⇄ Offline, with Maintenance, DeploymentInProgress and Error (online but unhealthy) on the way;
+/// Decommissioned at the end (certificates revoked, history kept). Degraded is a <see cref="DeviceHealth"/>, not a status.
+/// Stored as text: new values are appended, never renumbered.
+/// </summary>
 public enum DeviceStatus
 {
     Online,
@@ -48,6 +54,9 @@ public enum DeviceStatus
     Maintenance,
     DeploymentInProgress,
     Error,
+    Registered,
+    Provisioning,
+    Decommissioned,
 }
 
 public enum DeviceHealth

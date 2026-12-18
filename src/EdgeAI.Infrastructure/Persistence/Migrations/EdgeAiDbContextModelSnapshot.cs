@@ -859,6 +859,10 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasDefaultValue("Unknown")
                         .HasColumnName("data_source");
 
+                    b.Property<DateTimeOffset?>("DecommissionedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decommissioned_at");
+
                     b.Property<Guid>("DeviceClassId")
                         .HasColumnType("uuid")
                         .HasColumnName("device_class_id");
@@ -891,6 +895,11 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(32)")
                         .HasDefaultValue("Unknown")
                         .HasColumnName("health");
+
+                    b.Property<string>("Hostname")
+                        .HasMaxLength(253)
+                        .HasColumnType("character varying(253)")
+                        .HasColumnName("hostname");
 
                     b.Property<string>("IntegrationMode")
                         .IsRequired()
@@ -940,6 +949,11 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("character varying(128)")
                         .HasColumnName("os_version");
+
+                    b.Property<string>("Project")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("project");
 
                     b.Property<DateTimeOffset>("RegisteredAt")
                         .ValueGeneratedOnAdd()
@@ -1000,6 +1014,9 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("OrganisationId")
                         .HasDatabaseName("ix_devices_organisation_id");
+
+                    b.HasIndex("Project")
+                        .HasDatabaseName("ix_devices_project");
 
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_devices_status");
@@ -1412,6 +1429,11 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DeviceClassId")
                         .HasColumnType("uuid")
                         .HasColumnName("device_class_id");
+
+                    b.Property<string>("DeviceCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("device_code");
 
                     b.Property<Guid?>("DeviceGroupId")
                         .HasColumnType("uuid")

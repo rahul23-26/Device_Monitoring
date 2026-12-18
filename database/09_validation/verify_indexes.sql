@@ -96,6 +96,7 @@ BEGIN
         ('ix_devices_location'),
         ('ix_devices_manufacturer_id'),
         ('ix_devices_organisation_id'),
+        ('ix_devices_project'),
         ('ix_devices_status'),
         ('ix_documents_entity_type_entity_id'),
         ('ix_documents_uploaded_by'),
@@ -161,5 +162,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing indexes: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 150 indexes exist';
+    RAISE NOTICE 'OK: all 151 indexes exist';
 END $$;

@@ -43,6 +43,9 @@ CREATE TABLE IF NOT EXISTS devices (
     manufacturer_id          uuid                     NULL,
     model_number             character varying(128)   NULL,
     serial_number            character varying(128)   NULL,
+    decommissioned_at        timestamp with time zone NULL,
+    hostname                 character varying(253)   NULL,
+    project                  character varying(128)   NULL,
     CONSTRAINT pk_devices PRIMARY KEY (id)
 );
 COMMENT ON TABLE devices IS 'Spec: DeviceRegistry';
@@ -60,6 +63,7 @@ CREATE TABLE IF NOT EXISTS device_enrollment_tokens (
     created_by        uuid                     NOT NULL,
     created_at        timestamp with time zone NOT NULL DEFAULT now(),
     organisation_id   uuid                     NULL,
+    device_code       character varying(64)    NULL,
     CONSTRAINT pk_device_enrollment_tokens PRIMARY KEY (id)
 );
 

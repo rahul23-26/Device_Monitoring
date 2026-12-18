@@ -49,6 +49,7 @@ public sealed class EnrollmentTokenService(IEdgeAiDbContext db, IAuditWriter aud
             DeviceGroupId = group?.Id,
             OrganisationId = group?.OrganisationId ?? actor.OrganisationId,
             Description = request.Description,
+            DeviceCode = string.IsNullOrWhiteSpace(request.DeviceCode) ? null : request.DeviceCode.Trim(),
             ExpiresAt = now.AddHours(request.TtlHours),
             CreatedBy = actor.RequiredUserId,
             CreatedAt = now,
@@ -56,7 +57,7 @@ public sealed class EnrollmentTokenService(IEdgeAiDbContext db, IAuditWriter aud
         db.DeviceEnrollmentTokens.Add(entity);
         await db.SaveChangesAsync(ct);
         await audit.WriteAsync(new AuditEntry("device.enrollment_token.create", "DeviceEnrollmentToken", entity.Id, AuditOutcome.Success,
-            new { deviceClass.Code, GroupId = group?.Id, entity.ExpiresAt }), ct);
+            new { deviceClass.Code, GroupId = group?.Id, entity.DeviceCode, entity.ExpiresAt }), ct);
 
         var dto = ToDto(entity, deviceClass.Code, group?.Name, now);
         return new EnrollmentTokenCreatedDto(entity.Id, token, entity.ExpiresAt, dto);

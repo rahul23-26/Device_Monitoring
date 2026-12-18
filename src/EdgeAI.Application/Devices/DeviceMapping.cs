@@ -63,7 +63,8 @@ internal static class DeviceMapping
             d.CurrentModelVersionId, d.CurrentModelVersion?.Version,
             d.GroupMappings.Select(m => new DeviceGroupRefDto(m.GroupId, m.Group.Name)).OrderBy(g => g.Name).ToList(), d.RegisteredAt,
             d.CurrentModelVersion?.Model.Name, d.IpAddress, d.LastHeartbeatAt, d.DataSource, d.TestFaults,
-            latest is null ? null : new DeviceUsageDto(latest.CollectedAt, Math.Round(latest.CpuPercent, 1), Percent(latest.MemoryUsedMb, latest.MemoryTotalMb), Percent(latest.DiskUsedMb, latest.DiskTotalMb)));
+            latest is null ? null : new DeviceUsageDto(latest.CollectedAt, Math.Round(latest.CpuPercent, 1), Percent(latest.MemoryUsedMb, latest.MemoryTotalMb), Percent(latest.DiskUsedMb, latest.DiskTotalMb)),
+            d.Hostname, d.Project, d.DecommissionedAt);
 
     private static double Percent(int used, int total) => total <= 0 ? 0 : Math.Round(100d * used / total, 1);
 

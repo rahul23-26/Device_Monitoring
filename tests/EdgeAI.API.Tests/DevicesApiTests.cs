@@ -59,7 +59,7 @@ public sealed class DevicesApiTests(TestDatabase db) : IDisposable
         // Inventory: class, group from the token, hardware facts, certificate.
         var detail = (await admin.GetFromJsonAsync<DeviceDetailDto>($"/api/devices/{device.DeviceId}", ApiFactory.Json))!;
         Assert.Equal("GATEWAY_X64", detail.DeviceClassCode);
-        Assert.Equal(DeviceStatus.Offline, detail.Status);
+        Assert.Equal(DeviceStatus.Provisioning, detail.Status); // certificate issued, no heartbeat yet
         Assert.Contains(detail.Groups, g => g.Id == group.Id);
         Assert.Equal("x86_64", detail.HardwareInfo.GetProperty("architecture").GetString());
         Assert.NotNull(detail.Certificate);
@@ -205,11 +205,75 @@ public sealed class DevicesApiTests(TestDatabase db) : IDisposable
         Assert.Equal(2, certs.Count);
         Assert.All(certs, c => Assert.Equal(CertificateStatus.Active, c.Status));
 
-        // Decommission: certificates revoked, device gone, both certificates refused.
+        // Decommission: certificates revoked, both refused; the device stays with its history but leaves every list.
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/devices/{device.DeviceId}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/devices/{device.DeviceId}")).StatusCode);
+        var gone = (await admin.GetFromJsonAsync<DeviceDetailDto>($"/api/devices/{device.DeviceId}", ApiFactory.Json))!;
+        Assert.Equal(DeviceStatus.Decommissioned, gone.Status);
+        Assert.NotNull(gone.DecommissionedAt);
+        Assert.Equal(0, (await admin.GetFromJsonAsync<PagedResult<DeviceSummaryDto>>($"/api/devices?search={device.DeviceCode}", ApiFactory.Json))!.TotalCount);
+        Assert.Equal(device.DeviceId, Assert.Single((await admin.GetFromJsonAsync<PagedResult<DeviceSummaryDto>>($"/api/devices?search={device.DeviceCode}&status=Decommissioned", ApiFactory.Json))!.Items).Id);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PutAsJsonAsync($"/api/devices/{device.DeviceId}", new UpdateDeviceRequest("x", null), ApiFactory.Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await renewedAgent.GetAsync("/api/agent/me")).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await agent.GetAsync("/api/agent/me")).StatusCode);
+    }
+
+    [DatabaseFact]
+    public async Task Lifecycle_runs_from_registered_through_provisioning_to_online_and_back_from_decommissioned()
+    {
+        var admin = await _factory.CreateAuthenticatedClientAsync();
+        using var anonymous = _factory.CreateClient();
+        var code = DeviceEnroller.UniqueCode("life");
+        var project = "Line-" + code[^6..];
+
+        // 1. The administrator creates the device: Registered, not online, a key for this code only.
+        var create = await admin.PostAsJsonAsync("/api/devices", new CreateDeviceRequest(code, "Press 7", SyntheticModels.GatewayX64ClassId, null, "Hall B", project), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.Created, create.StatusCode);
+        var created = (await create.Content.ReadFromJsonAsync<DeviceRegistrationDto>(ApiFactory.Json))!;
+        Assert.Equal((DeviceStatus.Registered, project, (DateTimeOffset?)null), (created.Device.Status, created.Device.Project, created.Device.LastSeenAt));
+        Assert.Null(created.Device.Certificate);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await admin.PutAsJsonAsync($"/api/devices/{created.Device.Id}/status", new SetDeviceStatusRequest(true, "x"), ApiFactory.Json)).StatusCode);
+        var listed = (await admin.GetFromJsonAsync<PagedResult<DeviceSummaryDto>>($"/api/devices?project={project}", ApiFactory.Json))!;
+        Assert.Equal(created.Device.Id, Assert.Single(listed.Items).Id);
+        // The key never appears again: neither in the device nor in the key list.
+        Assert.DoesNotContain(created.Enrollment.Token, await (await admin.GetAsync($"/api/devices/{created.Device.Id}")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.DoesNotContain(created.Enrollment.Token, await (await admin.GetAsync("/api/devices/enrollment-tokens")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        // A second request for the same code hands out a new key and voids the first.
+        var again = (await (await admin.PostAsJsonAsync("/api/devices", new CreateDeviceRequest(code, "Press 7", SyntheticModels.GatewayX64ClassId, null, null, null), ApiFactory.Json)).Content.ReadFromJsonAsync<DeviceRegistrationDto>(ApiFactory.Json))!;
+        Assert.Equal(created.Device.Id, again.Device.Id);
+        Assert.Equal(project, again.Device.Project);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var csr = DeviceEnroller.CreateCsr(code, key);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/devices/register", DeviceEnroller.RegisterRequest(created.Enrollment.Token, code, csr), ApiFactory.Json)).StatusCode);
+
+        // The key works only for its own device code.
+        var otherCode = DeviceEnroller.UniqueCode("thief");
+        Assert.Equal(HttpStatusCode.Forbidden, (await anonymous.PostAsJsonAsync("/api/devices/register", DeviceEnroller.RegisterRequest(again.Enrollment.Token, otherCode, DeviceEnroller.CreateCsr(otherCode, key)), ApiFactory.Json)).StatusCode);
+
+        // 2. The agent registers: Provisioning, with its host name; still not online.
+        var register = await anonymous.PostAsJsonAsync("/api/devices/register", DeviceEnroller.RegisterRequest(again.Enrollment.Token, code, csr) with { Hostname = "press7-gw" }, ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.OK, register.StatusCode);
+        var response = (await register.Content.ReadFromJsonAsync<RegisterDeviceResponse>(ApiFactory.Json))!;
+        Assert.Equal(created.Device.Id, response.DeviceId);
+        var provisioning = (await admin.GetFromJsonAsync<DeviceDetailDto>($"/api/devices/{created.Device.Id}", ApiFactory.Json))!;
+        Assert.Equal((DeviceStatus.Provisioning, "press7-gw"), (provisioning.Status, provisioning.Hostname));
+        Assert.Equal(created.Device.Id, Assert.Single((await admin.GetFromJsonAsync<PagedResult<DeviceSummaryDto>>("/api/devices?search=press7-gw", ApiFactory.Json))!.Items).Id);
+
+        // 3. First heartbeat: Online.
+        using var device = new EnrolledDevice(code, ECDsa.Create(key.ExportParameters(true)), response);
+        using var agent = DeviceEnroller.DeviceClient(_factory, device);
+        Assert.Equal(HttpStatusCode.NoContent, (await agent.PostAsJsonAsync("/api/agent/heartbeat", new Heartbeat("0.1.0-test", 5, null, 0, DateTimeOffset.UtcNow), ApiFactory.Json)).StatusCode);
+        Assert.Equal(DeviceStatus.Online, (await admin.GetFromJsonAsync<DeviceDetailDto>($"/api/devices/{created.Device.Id}", ApiFactory.Json))!.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync("/api/devices", new CreateDeviceRequest(code, "Copy", SyntheticModels.GatewayX64ClassId, null, null, null), ApiFactory.Json)).StatusCode);
+
+        // 4. Decommissioned, then registered again: the same device comes back through Registered and Provisioning.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/devices/{created.Device.Id}")).StatusCode);
+        var back = (await (await admin.PostAsJsonAsync("/api/devices", new CreateDeviceRequest(code, "Press 7 (new board)", SyntheticModels.GatewayX64ClassId, null, null, null), ApiFactory.Json)).Content.ReadFromJsonAsync<DeviceRegistrationDto>(ApiFactory.Json))!;
+        Assert.Equal((created.Device.Id, DeviceStatus.Registered, (DateTimeOffset?)null), (back.Device.Id, back.Device.Status, back.Device.DecommissionedAt));
+        using var newKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var reRegister = await anonymous.PostAsJsonAsync("/api/devices/register", DeviceEnroller.RegisterRequest(back.Enrollment.Token, code, DeviceEnroller.CreateCsr(code, newKey)), ApiFactory.Json);
+        Assert.Equal(HttpStatusCode.OK, reRegister.StatusCode);
+        Assert.Equal(DeviceStatus.Provisioning, (await admin.GetFromJsonAsync<DeviceDetailDto>($"/api/devices/{created.Device.Id}", ApiFactory.Json))!.Status);
     }
 
     // ------------------------------------------------------------------ inventory, groups, configuration
@@ -229,7 +293,7 @@ public sealed class DevicesApiTests(TestDatabase db) : IDisposable
         Assert.Equal(HttpStatusCode.OK, add.StatusCode);
         var withMembers = (await add.Content.ReadFromJsonAsync<DeviceGroupDto>(ApiFactory.Json))!;
         Assert.Equal(2, withMembers.DeviceCount);
-        Assert.Equal(2, withMembers.StatusBreakdown["Offline"]);
+        Assert.Equal(2, withMembers.StatusBreakdown["Provisioning"]);
 
         var byGroup = (await admin.GetFromJsonAsync<PagedResult<DeviceSummaryDto>>($"/api/devices?groupId={group.Id}", ApiFactory.Json))!;
         Assert.Equal(2, byGroup.TotalCount);

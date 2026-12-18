@@ -34,7 +34,7 @@ public sealed class EnrollmentService(IOptions<AgentOptions> options, Certificat
 
         var csr = store.CreateCsr(_options.DeviceCode);
         var request = new RegisterDeviceRequest(token, _options.DeviceCode, string.IsNullOrWhiteSpace(_options.DeviceName) ? _options.DeviceCode : _options.DeviceName,
-            _options.DeviceClassCode, csr, AgentState.AgentVersion, Environment.OSVersion.VersionString, HardwareProbe.Describe());
+            _options.DeviceClassCode, csr, AgentState.AgentVersion, Environment.OSVersion.VersionString, HardwareProbe.Describe(), Environment.MachineName);
 
         var attempt = 0;
         while (true)
