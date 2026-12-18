@@ -71,6 +71,8 @@ BEGIN
         ('ix_device_groups_name'),
         ('ix_device_groups_organisation_id'),
         ('ix_device_health_history_device_id_recorded_at'),
+        ('ix_device_input_mappings_device_id_model_id_model_input'),
+        ('ix_device_input_mappings_model_id'),
         ('ix_device_model_compatibility_device_class_id'),
         ('ix_device_readings_gateway_id'),
         ('ix_device_readings_project_id'),
@@ -159,5 +161,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing indexes: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 148 indexes exist';
+    RAISE NOTICE 'OK: all 150 indexes exist';
 END $$;

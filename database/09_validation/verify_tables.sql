@@ -26,6 +26,7 @@ BEGIN
         ('device_group_mapping'),
         ('device_groups'),
         ('device_health_history'),
+        ('device_input_mappings'),
         ('device_model_compatibility'),
         ('device_protocols'),
         ('device_readings'),
@@ -69,5 +70,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing tables and views: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 58 tables and views exist';
+    RAISE NOTICE 'OK: all 59 tables and views exist';
 END $$;

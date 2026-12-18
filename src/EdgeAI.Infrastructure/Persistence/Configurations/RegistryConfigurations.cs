@@ -371,3 +371,19 @@ internal sealed class ModelDeviceCompatibilityResultConfiguration : IEntityTypeC
         b.HasIndex(x => new { x.ModelVersionId, x.DeviceId }).IsUnique();
     }
 }
+
+internal sealed class DeviceInputMappingConfiguration : IEntityTypeConfiguration<DeviceInputMapping>
+{
+    public void Configure(EntityTypeBuilder<DeviceInputMapping> b)
+    {
+        b.ToTable("device_input_mappings", t => t.HasCheckConstraint("ck_device_input_mappings_max_age", "max_age_seconds between 1 and 86400"));
+        b.HasUuidKey();
+        b.Property(x => x.ModelInput).HasMaxLength(128).IsRequired();
+        b.Property(x => x.Fields).HasColumnType(ConfigurationExtensions.Jsonb).HasDefaultValueSql("'[]'::jsonb").IsRequired();
+        b.Property(x => x.UpdatedAt).HasDefaultValueSql(ConfigurationExtensions.Now);
+        b.HasOne(x => x.Device).WithMany().HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Model).WithMany().HasForeignKey(x => x.ModelId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.DeviceId, x.ModelId, x.ModelInput }).IsUnique();
+        b.HasIndex(x => x.ModelId);
+    }
+}

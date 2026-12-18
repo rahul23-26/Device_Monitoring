@@ -345,3 +345,21 @@ public class ModelDeviceCompatibilityResult : Entity
     public ModelVersion ModelVersion { get; set; } = null!;
     public Device Device { get; set; } = null!;
 }
+
+/// <summary>How the readings of one device become one input of one model: which metric goes where, with scaling, unit and limits.</summary>
+public class DeviceInputMapping : Entity
+{
+    public Guid DeviceId { get; set; }
+    public Guid ModelId { get; set; }
+    /// <summary>Name of the model input this mapping fills.</summary>
+    public required string ModelInput { get; set; }
+    /// <summary>JSON array, in the order of the tensor: { metric, scale, offset, unit, minimum, maximum }.</summary>
+    public string Fields { get; set; } = "[]";
+    /// <summary>A reading older than this is not used.</summary>
+    public int MaxAgeSeconds { get; set; } = 60;
+    public Guid UpdatedBy { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+
+    public Device Device { get; set; } = null!;
+    public Model Model { get; set; } = null!;
+}

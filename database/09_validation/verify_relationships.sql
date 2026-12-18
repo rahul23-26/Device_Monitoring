@@ -49,6 +49,8 @@ BEGIN
         ('fk_device_group_mapping_devices_device_id'),
         ('fk_device_groups_organisations_organisation_id'),
         ('fk_device_health_history_devices_device_id'),
+        ('fk_device_input_mappings_devices_device_id'),
+        ('fk_device_input_mappings_models_model_id'),
         ('fk_device_model_compatibility_device_classes_device_class_id'),
         ('fk_device_model_compatibility_model_versions_model_version_id'),
         ('fk_device_protocols_devices_device_id'),
@@ -112,5 +114,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing foreign keys: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 101 foreign keys exist';
+    RAISE NOTICE 'OK: all 103 foreign keys exist';
 END $$;

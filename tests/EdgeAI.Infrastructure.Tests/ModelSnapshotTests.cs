@@ -36,7 +36,7 @@ public class ModelSnapshotTests
             "assistant_requests",
             "projects", "project_devices", "device_categories", "device_types", "manufacturers", "device_relationships", "gateways", "gateway_sync_history",
             "device_capabilities", "device_protocols", "device_adapter_configurations", "device_connections", "device_readings", "device_health_history",
-            "device_errors", "adapter_errors", "model_metadata", "model_inputs", "model_outputs", "model_validation_results", "model_device_compatibility",
+            "device_errors", "adapter_errors", "model_metadata", "model_inputs", "model_outputs", "model_validation_results", "model_device_compatibility", "device_input_mappings",
         ];
         foreach (var name in expected)
         {

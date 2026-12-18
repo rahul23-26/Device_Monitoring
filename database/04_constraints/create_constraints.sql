@@ -286,6 +286,24 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'ck_device_input_mappings_max_age' AND conrelid = 'device_input_mappings'::regclass) THEN
+        ALTER TABLE device_input_mappings ADD CONSTRAINT ck_device_input_mappings_max_age CHECK (((max_age_seconds >= 1) AND (max_age_seconds <= 86400)));
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_input_mappings_devices_device_id' AND conrelid = 'device_input_mappings'::regclass) THEN
+        ALTER TABLE device_input_mappings ADD CONSTRAINT fk_device_input_mappings_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_input_mappings_models_model_id' AND conrelid = 'device_input_mappings'::regclass) THEN
+        ALTER TABLE device_input_mappings ADD CONSTRAINT fk_device_input_mappings_models_model_id FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_device_model_compatibility_device_classes_device_class_id' AND conrelid = 'device_model_compatibility'::regclass) THEN
         ALTER TABLE device_model_compatibility ADD CONSTRAINT fk_device_model_compatibility_device_classes_device_class_id FOREIGN KEY (device_class_id) REFERENCES device_classes(id) ON DELETE RESTRICT;
     END IF;

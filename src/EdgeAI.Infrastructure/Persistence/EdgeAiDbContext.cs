@@ -80,6 +80,7 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
     public DbSet<ModelOutput> ModelOutputs => Set<ModelOutput>();
     public DbSet<ModelValidationResult> ModelValidationResults => Set<ModelValidationResult>();
     public DbSet<ModelDeviceCompatibilityResult> ModelDeviceCompatibilityResults => Set<ModelDeviceCompatibilityResult>();
+    public DbSet<DeviceInputMapping> DeviceInputMappings => Set<DeviceInputMapping>();
 
     /// <summary>
     /// Organisation of the signed-in user; null for platform users, devices and workers, who see everything.
@@ -165,5 +166,6 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
         modelBuilder.Entity<DeviceError>().HasQueryFilter(x => OrganisationId == null || (x.Device != null && x.Device.OrganisationId == OrganisationId));
         modelBuilder.Entity<AdapterError>().HasQueryFilter(x => OrganisationId == null || (x.Device != null && x.Device.OrganisationId == OrganisationId));
         modelBuilder.Entity<ModelDeviceCompatibilityResult>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<DeviceInputMapping>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
     }
 }

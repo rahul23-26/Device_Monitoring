@@ -1706,6 +1706,63 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                     b.ToTable("device_health_history", (string)null);
                 });
 
+            modelBuilder.Entity("EdgeAI.Domain.Entities.DeviceInputMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("fields")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<int>("MaxAgeSeconds")
+                        .HasColumnType("integer")
+                        .HasColumnName("max_age_seconds");
+
+                    b.Property<Guid>("ModelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("model_id");
+
+                    b.Property<string>("ModelInput")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("model_input");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("UpdatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_device_input_mappings");
+
+                    b.HasIndex("ModelId")
+                        .HasDatabaseName("ix_device_input_mappings_model_id");
+
+                    b.HasIndex("DeviceId", "ModelId", "ModelInput")
+                        .IsUnique()
+                        .HasDatabaseName("ix_device_input_mappings_device_id_model_id_model_input");
+
+                    b.ToTable("device_input_mappings", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_device_input_mappings_max_age", "max_age_seconds between 1 and 86400");
+                        });
+                });
+
             modelBuilder.Entity("EdgeAI.Domain.Entities.DeviceLatestTelemetry", b =>
                 {
                     b.Property<int>("BufferedItems")
@@ -4313,6 +4370,27 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasConstraintName("fk_device_health_history_devices_device_id");
 
                     b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.DeviceInputMapping", b =>
+                {
+                    b.HasOne("EdgeAI.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_input_mappings_devices_device_id");
+
+                    b.HasOne("EdgeAI.Domain.Entities.Model", "Model")
+                        .WithMany()
+                        .HasForeignKey("ModelId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_device_input_mappings_models_model_id");
+
+                    b.Navigation("Device");
+
+                    b.Navigation("Model");
                 });
 
             modelBuilder.Entity("EdgeAI.Domain.Entities.DeviceModelCompatibility", b =>

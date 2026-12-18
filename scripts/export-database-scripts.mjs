@@ -53,6 +53,7 @@ const FILES = [
   ['029_errors', 'Errors of devices, runtimes and adapters in one common form, with the original text of the device.', ['device_errors', 'adapter_errors']],
   ['030_model_inspection', 'What the ONNX file of a model version contains, and the result of its validation.', ['model_metadata', 'model_inputs', 'model_outputs', 'model_validation_results']],
   ['031_model_device_compatibility', 'Result of the compatibility check of a model version for one device, with every reason.', ['model_device_compatibility']],
+  ['032_device_input_mappings', 'How the readings of a device become the input of a model.', ['device_input_mappings']],
 ];
 
 const columns = query(`

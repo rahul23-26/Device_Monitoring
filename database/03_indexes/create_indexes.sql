@@ -108,6 +108,10 @@ CREATE INDEX IF NOT EXISTS ix_device_groups_organisation_id ON device_groups USI
 -- device_health_history
 CREATE INDEX IF NOT EXISTS ix_device_health_history_device_id_recorded_at ON device_health_history USING btree (device_id, recorded_at);
 
+-- device_input_mappings
+CREATE UNIQUE INDEX IF NOT EXISTS ix_device_input_mappings_device_id_model_id_model_input ON device_input_mappings USING btree (device_id, model_id, model_input);
+CREATE INDEX IF NOT EXISTS ix_device_input_mappings_model_id ON device_input_mappings USING btree (model_id);
+
 -- device_model_compatibility
 CREATE INDEX IF NOT EXISTS ix_device_model_compatibility_device_class_id ON device_model_compatibility USING btree (device_class_id);
 
