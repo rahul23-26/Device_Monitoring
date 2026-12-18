@@ -50,7 +50,7 @@ describe('line chart', () => {
     fixture.componentRef.setInput('series', [{ name: 'Average', values: [1, null] }, { name: 'Highest', values: [4, 5] }]);
     await fixture.whenStable();
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelectorAll('path').length).toBe(2);
+    expect(root.querySelectorAll('.plot path').length).toBe(2);
     root.querySelector('button')!.click();
     await fixture.whenStable();
     expect(root.querySelectorAll('tbody tr').length).toBe(2);

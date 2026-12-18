@@ -3,44 +3,48 @@ import { ApiClient } from '../../core/api-client';
 import { EvaluationDto, ModelVersionDto } from '../../core/api.models';
 import { AsPipe } from '../../core/format';
 import { Loader } from '../../core/loader';
+import { TranslatePipe } from '../../core/preferences.service';
 import { Dialog, Feedback } from '../../shared/dialogs';
-import { Badge, State } from '../../shared/ui';
+import { Icon } from '../../shared/icons';
+import { Hint } from '../../shared/tip';
+import { Badge, Empty, State } from '../../shared/ui';
 import { Assistant } from '../assistant/assistant';
 
 /** Quality and speed of every version, measured by the platform on generated samples. */
 @Component({
   selector: 'app-evaluations',
-  imports: [Badge, State, Dialog, AsPipe, Assistant],
+  imports: [Badge, State, Empty, Dialog, Icon, Hint, AsPipe, TranslatePipe, Assistant],
   template: `
     <section class="card">
       <div class="card-head">
-        <h2>Quality of the versions</h2>
-        @if (manage() && version(); as v) {<label class="field inline"><span>Anomaly threshold</span><input type="number" min="0.01" step="0.01" [value]="threshold()" (input)="threshold.set(+$any($event.target).value || 1)" title="Score above which a sample counts as anomalous: the device setting. 1.0 for the demo models; a trained model's suggested value is in its release notes." /></label><button type="button" class="btn" [disabled]="busy()" (click)="run(v)">{{ busy() ? 'Testing…' : 'Test version ' + v.version }}</button>}
+        <h2>{{ 'Quality Tests' | tr }}</h2>
+        @if (manage() && version(); as v) {<div class="actions"><label class="limit">{{ 'Anomaly threshold' | tr }}<app-hint text="A sample with a higher score counts as an anomaly. Use the value the devices will use: 1.0 for the demo models; for a trained model see its release notes." /><input type="number" min="0.01" step="0.01" [value]="threshold()" (input)="threshold.set(+$any($event.target).value || 1)" /></label><button type="button" class="btn small" [disabled]="busy()" (click)="run(v)"><app-icon [name]="busy() ? 'loader' : 'flask'" [spin]="busy()" [size]="14" />{{ busy() ? ('Testing…' | tr) : ('Test Version' | tr) + ' ' + v.version }}</button></div>}
       </div>
       @if (results.data(); as list) {
         @if (list.length) {
           <div class="table-wrap"><table>
-            <thead><tr><th>Version</th><th>Result</th><th class="num">Separation (AUC)</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">False alarms</th><th class="num">Latency, 95th percentile</th><th class="num">Samples</th><th>Tested</th><th></th></tr></thead>
+            <thead><tr><th>{{ 'Version' | tr }}</th><th>{{ 'Result' | tr }}</th><th class="num">{{ 'Accuracy' | tr }} <app-hint text="How well the model separates normal from abnormal samples: 1.000 is perfect, 0.500 is guessing (AUC)." /></th><th class="num">{{ 'Precision' | tr }} <app-hint text="Share of raised alarms that were real." /></th><th class="num">{{ 'Recall' | tr }} <app-hint text="Share of real anomalies that were found." /></th><th class="num">{{ 'False Alarms' | tr }}</th><th class="num">{{ 'Latency' | tr }} <app-hint text="95% of all test inferences were faster than this." /></th><th>{{ 'Tested' | tr }}</th><th></th></tr></thead>
             <tbody>@for (e of list; track e.id) {
-              <tr><td>{{ e.version }}</td><td><app-badge [value]="e.passed ? 'Pass' : 'Fail'" /></td><td class="num">{{ e.metrics.auc | as: 'three' }}</td><td class="num">{{ e.metrics.precision | as: 'percent' }}</td><td class="num">{{ e.metrics.recall | as: 'percent' }}</td><td class="num">{{ e.metrics.falseAlarmRate | as: 'percent' }}</td>
-                <td class="num">{{ e.metrics.latencyP95Ms | as: 'ms' }}</td><td class="num">{{ e.sampleCount }}</td><td class="nowrap">{{ e.createdAt | as: 'ago' }}</td><td><button type="button" class="btn small" (click)="chosen.set(e)">Checks</button></td></tr>
+              <tr><td><span class="ver">{{ e.version }}</span></td><td><app-badge [value]="e.passed ? 'Pass' : 'Fail'" /></td><td class="num">{{ e.metrics.auc | as: 'three' }}</td><td class="num">{{ e.metrics.precision | as: 'percent' }}</td><td class="num">{{ e.metrics.recall | as: 'percent' }}</td><td class="num">{{ e.metrics.falseAlarmRate | as: 'percent' }}</td>
+                <td class="num">{{ e.metrics.latencyP95Ms | as: 'ms' }}</td><td class="nowrap">{{ e.createdAt | as: 'ago' }}</td><td><div class="actions"><button type="button" class="btn small" (click)="chosen.set(e)">{{ 'View Checks' | tr }}</button></div></td></tr>
             }</tbody>
           </table></div>
-        } @else {<p class="muted">No version was tested yet. The test runs the model on generated normal and abnormal samples.</p>}
+        } @else {<app-empty icon="flask" heading="Not tested yet" text="A test runs the model on normal and abnormal samples and measures how well and how fast it answers." />}
       } @else {<app-state [loader]="results" [lines]="3" />}
     </section>
     @if (version(); as v) {
-      <app-assistant [path]="'models/' + modelId() + '/versions/' + v.id + '/review'" heading="Ready for release?" [action]="'Review version ' + v.version" intro="The assistant weighs the test results, the earlier versions, their rollouts and the drift alerts, and says whether this version should go to the fleet." />
+      <app-assistant class="gap" [path]="'models/' + modelId() + '/versions/' + v.id + '/review'" heading="Ready for Release?" [action]="'Review Version ' + v.version" intro="The assistant compares the test results with earlier versions and their deployments, and tells you whether this version should go to the fleet." />
     }
     @if (chosen(); as e) {
-      <app-dialog [heading]="'Test of version ' + e.version" [wide]="true" (closed)="chosen.set(null)">
+      <app-dialog [heading]="'Test of Version ' + e.version" [wide]="true" (closed)="chosen.set(null)">
         <div class="body"><div class="table-wrap"><table>
-          <thead><tr><th>Check</th><th>Needed</th><th>Measured</th><th>Result</th></tr></thead>
-          <tbody>@for (c of e.checks; track c.name) {<tr><td>{{ c.name }}</td><td>{{ c.limit }}</td><td>{{ c.measured }}</td><td><app-badge [value]="c.passed ? 'Pass' : 'Fail'" /></td></tr>}</tbody>
-        </table></div><p></p><p class="muted">Data set {{ e.dataset }}, {{ e.sampleCount }} generated samples.</p></div>
+          <thead><tr><th>{{ 'Check' | tr }}</th><th>{{ 'Needed' | tr }}</th><th>{{ 'Measured' | tr }}</th><th>{{ 'Result' | tr }}</th></tr></thead>
+          <tbody>@for (c of e.checks; track c.name) {<tr><td>{{ c.name | as: 'plain' }}</td><td>{{ c.limit | tr }}</td><td>{{ c.measured | tr }}</td><td><app-badge [value]="c.passed ? 'Pass' : 'Fail'" /></td></tr>}</tbody>
+        </table></div><p class="support after">{{ 'Data set' | tr }} {{ e.dataset }}, {{ e.sampleCount }} {{ 'generated samples' | tr }}</p></div>
       </app-dialog>
     }
   `,
+  styles: `:host { display: grid; gap: 18px; } .after { margin: 14px 0 0; } .limit { display: inline-flex; align-items: center; color: var(--muted); font-size: 13px; font-weight: 500; } .limit input { width: 84px; min-height: 30px; padding: 3px 8px; margin-left: 9px; font-size: 13px; }`,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Evaluations {

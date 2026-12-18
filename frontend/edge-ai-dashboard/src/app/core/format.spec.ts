@@ -1,7 +1,8 @@
+import { TestBed } from '@angular/core/testing';
 import { ticks } from '../shared/charts';
-import { finished, latency, problems } from '../shared/telemetry';
-import { InferencePointDto } from './api.models';
-import { AsPipe, bytes, duration, fixed, relative, words } from './format';
+import { connectivity, finished, latency, problems } from '../shared/telemetry';
+import { InferencePointDto, ResourcePointDto } from './api.models';
+import { AsPipe, bytes, duration, fixed, label, plain, relative, sensor, words } from './format';
 
 describe('format', () => {
   it('shows durations in the two largest units', () => {
@@ -22,6 +23,28 @@ describe('format', () => {
     expect(words('campaign.canary_started')).toBe('Campaign canary started');
   });
 
+  it('names model inputs', () => {
+    expect(['vib_kurtosis', 'bearing_temp', 'rpm', 'noise_db'].map(sensor)).toEqual(['Vibration kurtosis', 'Bearing temperature', 'RPM', 'Noise dB']);
+  });
+
+  it('says what a state means', () => {
+    expect(label('DeploymentInProgress')).toBe('Updating');
+    expect(label('RolledBack')).toBe('Rolled back');
+  });
+
+  it('puts messages of the platform in plain words', () => {
+    expect(plain("Campaign 'Pump' rolled back automatically")).toBe("Deployment 'Pump' rolled back automatically");
+    expect(plain('1 canary target(s) failed installation or health check.')).toBe('1 canary device failed installation or health check.');
+    expect(plain('3 target(s) failed')).toBe('3 devices failed');
+    expect(plain('pump 2.0.1 to 10 device(s) in plant')).toBe('pump 2.0.1 to 10 devices in plant');
+    expect(plain('Install failed {"code":12}')).toBe('Install failed');
+    expect(plain('3/10 device(s) restored')).toBe('3 of 10 devices restored');
+    expect(plain("Campaign 'Rollout 1' failed")).toBe("Deployment 'Rollout 1' failed");
+    expect(plain('Manages devices and deployment campaigns')).toBe('Manages devices and deployments');
+    expect(plain('Campaign rolled back before the device was commanded.')).toBe('This device never received the new version.');
+    expect(plain(null)).toBe('');
+  });
+
   it('describes past and future times', () => {
     const now = Date.parse('2026-12-17T10:00:00Z');
     expect(relative('2026-12-17T09:57:00Z', now)).toBe('3 min ago');
@@ -30,7 +53,7 @@ describe('format', () => {
   });
 
   it('shows a dash for a missing value but keeps zero', () => {
-    const pipe = new AsPipe();
+    const pipe = TestBed.runInInjectionContext(() => new AsPipe());
     expect(pipe.transform(null, 'ms')).toBe('–');
     expect(pipe.transform(0, 'ms')).toBe('0.00 ms');
     expect(pipe.transform(0.015, 'percent')).toBe('1.50%');
@@ -49,12 +72,20 @@ describe('chart data', () => {
   it('leaves out the interval that is still being filled', () => {
     const points = [point(0), point(1), point(2)];
     expect(finished(points, Date.UTC(2026, 11, 17, 10, 2, 30)).length).toBe(2);
-    expect(finished(points, Date.UTC(2026, 11, 17, 10, 3, 1)).length).toBe(3);
+    expect(finished(points, Date.UTC(2026, 11, 17, 10, 3, 1)).length).toBe(2); // the last batch is still on its way
+    expect(finished(points, Date.UTC(2026, 11, 17, 10, 4, 1)).length).toBe(3);
   });
 
   it('shows a gap, not zero, when a device made no request', () => {
     const points = [point(0), point(1, { inferences: 0, latencyAvgMs: 0 }), point(2, { failures: 1 })];
     expect(latency(points)[0].values).toEqual([1, null, 1]);
     expect(problems(points)[0].values).toEqual([0, null, 10]);
+  });
+
+  it('tells a connected device from one that sent its data later', () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 17, 10, minute)).toISOString();
+    const measured = (minute: number, maxUploadDelaySeconds: number) => ({ bucketStart: at(minute), samples: 4, maxUploadDelaySeconds }) as ResourcePointDto;
+    const links = connectivity([measured(1, 5), measured(2, 300), measured(4, 5)], at(0), at(5), 60, at(1));
+    expect(links.map((l) => l.state)).toEqual(['live', 'later', 'none', 'live']);
   });
 });

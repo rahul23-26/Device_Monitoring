@@ -235,6 +235,176 @@
         }
       }
     },
+    "/api/assistant/status": {
+      "get": {
+        "tags": [
+          "Assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatusDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatusDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatusDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/campaigns/{id}/explain": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/models/{modelId}/versions/{versionId}/review": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "parameters": [
+          {
+            "name": "modelId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/assistant/briefing": {
+      "post": {
+        "tags": [
+          "Assistant"
+        ],
+        "parameters": [
+          {
+            "name": "language",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAnswerDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/login": {
       "post": {
         "tags": [
@@ -1796,6 +1966,13 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/DeviceHealth"
+            }
+          },
+          {
+            "name": "DataSource",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/DeviceDataSource"
             }
           },
           {
@@ -4283,6 +4460,18 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "threshold",
+            "in": "query",
+            "schema": {
+              "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+              "type": [
+                "number",
+                "string"
+              ],
+              "format": "double"
+            }
           }
         ],
         "responses": {
@@ -4811,6 +5000,25 @@
         }
       }
     },
+    "/api/system/environment": {
+      "get": {
+        "tags": [
+          "SystemInfo"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvironmentDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/system/features": {
       "get": {
         "tags": [
@@ -4966,6 +5174,14 @@
               "type": "string",
               "default": "1h"
             }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "all"
+            }
           }
         ],
         "responses": {
@@ -4994,6 +5210,14 @@
             "schema": {
               "type": "string",
               "default": "1h"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "default": "all"
             }
           }
         ],
@@ -6081,7 +6305,8 @@
           "edgeCost",
           "cloudCost",
           "saved",
-          "models"
+          "models",
+          "assistant"
         ],
         "type": "object",
         "properties": {
@@ -6165,6 +6390,9 @@
             "items": {
               "$ref": "#/components/schemas/AiUsageRowDto"
             }
+          },
+          "assistant": {
+            "$ref": "#/components/schemas/AssistantSpendDto"
           }
         }
       },
@@ -6528,6 +6756,200 @@
           }
         }
       },
+      "AssistantAnswerDto": {
+        "required": [
+          "id",
+          "kind",
+          "entityType",
+          "entityId",
+          "verdict",
+          "summary",
+          "findings",
+          "actions",
+          "confidence",
+          "model",
+          "inputTokens",
+          "outputTokens",
+          "costUsd",
+          "durationMs",
+          "cached",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "verdict": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "findings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AssistantFinding"
+            }
+          },
+          "actions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "inputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "costUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "durationMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "cached": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AssistantFinding": {
+        "required": [
+          "title",
+          "detail",
+          "severity"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          }
+        }
+      },
+      "AssistantSpendDto": {
+        "required": [
+          "requests",
+          "inputTokens",
+          "outputTokens",
+          "costUsd"
+        ],
+        "type": "object",
+        "properties": {
+          "requests": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "inputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "outputTokens": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "costUsd": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "AssistantStatusDto": {
+        "required": [
+          "enabled",
+          "configured",
+          "model",
+          "provider"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "configured": {
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
       "AuditLogDto": {
         "required": [
           "id",
@@ -6653,6 +7075,29 @@
           },
           "user": {
             "$ref": "#/components/schemas/CurrentUserDto"
+          }
+        }
+      },
+      "BrokerStateDto": {
+        "required": [
+          "enabled",
+          "connected",
+          "since"
+        ],
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "connected": {
+            "type": "boolean"
+          },
+          "since": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },
@@ -7281,7 +7726,9 @@
           "transferSavings",
           "devicesByHealth",
           "activeDriftAlerts",
-          "trend"
+          "trend",
+          "realOnly",
+          "sources"
         ],
         "type": "object",
         "properties": {
@@ -7327,6 +7774,12 @@
             "items": {
               "$ref": "#/components/schemas/InferencePointDto"
             }
+          },
+          "realOnly": {
+            "type": "boolean"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/InferenceSourcesDto"
           }
         }
       },
@@ -7437,6 +7890,41 @@
           },
           "resourceUtilization": {
             "$ref": "#/components/schemas/ResourceUtilizationDto"
+          }
+        }
+      },
+      "DatabaseStateDto": {
+        "required": [
+          "connected",
+          "server",
+          "name",
+          "latencyMs"
+        ],
+        "type": "object",
+        "properties": {
+          "connected": {
+            "type": "boolean"
+          },
+          "server": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "latencyMs": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7878,6 +8366,74 @@
           }
         }
       },
+      "DeviceConnectionsDto": {
+        "required": [
+          "total",
+          "online",
+          "realOnline",
+          "simulatedOnline",
+          "unknownOnline",
+          "lastHeartbeatAt"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "online": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "realOnline": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "simulatedOnline": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "unknownOnline": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "lastHeartbeatAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "DeviceDataSource": {
+        "enum": [
+          "Unknown",
+          "System",
+          "Mqtt",
+          "Simulated"
+        ]
+      },
       "DeviceDeploymentDto": {
         "required": [
           "campaignId",
@@ -8006,7 +8562,10 @@
           "lastTelemetry",
           "activeDeployment",
           "registeredAt",
-          "updatedAt"
+          "updatedAt",
+          "lastHeartbeatAt",
+          "dataSource",
+          "testFaults"
         ],
         "type": "object",
         "properties": {
@@ -8135,6 +8694,19 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "lastHeartbeatAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "dataSource": {
+            "$ref": "#/components/schemas/DeviceDataSource"
+          },
+          "testFaults": {
+            "type": "boolean"
           }
         }
       },
@@ -8560,7 +9132,13 @@
           "currentModelVersionId",
           "currentModelVersion",
           "groups",
-          "registeredAt"
+          "registeredAt",
+          "currentModelName",
+          "ipAddress",
+          "lastHeartbeatAt",
+          "dataSource",
+          "testFaults",
+          "usage"
         ],
         "type": "object",
         "properties": {
@@ -8628,6 +9206,41 @@
           "registeredAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "currentModelName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ipAddress": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastHeartbeatAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "dataSource": {
+            "$ref": "#/components/schemas/DeviceDataSource"
+          },
+          "testFaults": {
+            "type": "boolean"
+          },
+          "usage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceUsageDto"
+              }
+            ]
           }
         }
       },
@@ -8642,6 +9255,13 @@
             "items": {
               "$ref": "#/components/schemas/DeviceSample"
             }
+          },
+          "messageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -8719,6 +9339,45 @@
           },
           "savings": {
             "$ref": "#/components/schemas/TransferSavingsDto"
+          }
+        }
+      },
+      "DeviceUsageDto": {
+        "required": [
+          "collectedAt",
+          "cpuPercent",
+          "memoryPercent",
+          "diskPercent"
+        ],
+        "type": "object",
+        "properties": {
+          "collectedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cpuPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "memoryPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "diskPercent": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -9112,6 +9771,57 @@
           "Used",
           "Expired",
           "Revoked"
+        ]
+      },
+      "EnvironmentDto": {
+        "required": [
+          "mode",
+          "simulationAllowed",
+          "database",
+          "broker",
+          "devices",
+          "serverTime"
+        ],
+        "type": "object",
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/EnvironmentMode"
+          },
+          "simulationAllowed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "database": {
+            "$ref": "#/components/schemas/DatabaseStateDto"
+          },
+          "broker": {
+            "$ref": "#/components/schemas/BrokerStateDto"
+          },
+          "devices": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DeviceConnectionsDto"
+              }
+            ]
+          },
+          "serverTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EnvironmentMode": {
+        "enum": [
+          "Unknown",
+          "NoDevices",
+          "Real",
+          "Simulation",
+          "Mixed"
         ]
       },
       "ErrorAnalysisDto": {
@@ -9767,6 +10477,16 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          },
+          "sensorSource": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "testFaults": {
+            "type": "boolean",
+            "default": false
           }
         }
       },
@@ -9942,6 +10662,40 @@
           }
         }
       },
+      "InferenceSourcesDto": {
+        "required": [
+          "real",
+          "simulated",
+          "unlabelled"
+        ],
+        "type": "object",
+        "properties": {
+          "real": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "simulated": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          },
+          "unlabelled": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int64"
+          }
+        }
+      },
       "InferenceSummaryDto": {
         "required": [
           "inferences",
@@ -10027,6 +10781,13 @@
             "items": {
               "$ref": "#/components/schemas/InferenceWindow"
             }
+          },
+          "messageId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -10174,6 +10935,12 @@
             "items": {
               "$ref": "#/components/schemas/AnomalySample"
             }
+          },
+          "dataSource": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -13279,6 +14046,9 @@
   "tags": [
     {
       "name": "Agent"
+    },
+    {
+      "name": "Assistant"
     },
     {
       "name": "Auth"

@@ -7,6 +7,10 @@ export interface NavItem {
   permission?: string;
   exact?: boolean;
   feature?: Feature;
+  /** Page this one belongs to. It is then a tab of that page, and stands in the menu only for people who cannot open the other. */
+  parent?: string;
+  /** Name of the tab, where it differs from the name in the menu. */
+  tab?: string;
 }
 
 export interface NavSection {
@@ -16,49 +20,52 @@ export interface NavSection {
 
 /** The menu. Items are shown only with the permission and, where set, the feature. */
 export const NAVIGATION: NavSection[] = [
-  { title: 'Overview', items: [{ label: 'Dashboard', link: '/', icon: 'dashboard', permission: 'telemetry.read', exact: true }] },
+  { title: '', items: [{ label: 'Overview', link: '/', icon: 'overview', permission: 'telemetry.read', exact: true }] },
   {
     title: 'Models',
     items: [
-      { label: 'Model registry', link: '/models', icon: 'box', permission: 'models.read', exact: true },
-      { label: 'Upload and package', link: '/models/upload', icon: 'upload', permission: 'models.manage' },
+      { label: 'Model Registry', link: '/models', icon: 'box', permission: 'models.read', exact: true },
+      { label: 'Model Packaging', link: '/models/upload', icon: 'package', permission: 'models.manage' },
     ],
   },
   {
     title: 'Devices',
     items: [
-      { label: 'Device inventory', link: '/devices', icon: 'cpu', permission: 'devices.read', exact: true },
-      { label: 'Device groups', link: '/devices/groups', icon: 'layers', permission: 'devices.read' },
-      { label: 'Enrolment', link: '/devices/enrolment', icon: 'key', permission: 'devices.read' },
+      { label: 'Device Fleet', link: '/devices', icon: 'cpu', permission: 'devices.read', exact: true },
+      { label: 'Device Groups', link: '/devices/groups', icon: 'layers', permission: 'devices.read' },
+      { label: 'Add Device', link: '/devices/add', icon: 'plus', permission: 'devices.manage', parent: '/devices' },
+      { label: 'Access Keys', link: '/devices/enrolment', icon: 'key', permission: 'devices.read', parent: '/devices' },
     ],
   },
   {
     title: 'Deployments',
     items: [
-      { label: 'Campaigns', link: '/deployments', icon: 'rocket', permission: 'deployments.read', exact: true },
+      { label: 'Deployment Manager', link: '/deployments', icon: 'rocket', permission: 'deployments.read', exact: true },
+      { label: 'Rollout Monitoring', link: '/rollouts', icon: 'radio', permission: 'deployments.read' },
       { label: 'Approvals', link: '/approvals', icon: 'check-square', permission: 'deployments.read', feature: 'approval' },
-      { label: 'Rollback history', link: '/deployments/rollbacks', icon: 'undo', permission: 'deployments.read' },
+      { label: 'Rollback History', link: '/deployments/rollbacks', icon: 'history', permission: 'deployments.read' },
     ],
   },
   {
     title: 'Monitoring',
     items: [
-      { label: 'Edge telemetry', link: '/telemetry', icon: 'activity', permission: 'telemetry.read' },
-      { label: 'Model performance', link: '/performance', icon: 'bar-chart', permission: 'telemetry.read' },
-      { label: 'Drift monitoring', link: '/drift', icon: 'trending-up', permission: 'telemetry.read' },
-      { label: 'Anomaly review', link: '/reviews', icon: 'eye', permission: 'telemetry.read', feature: 'anomaly_review' },
+      { label: 'Inference Monitoring', link: '/telemetry', icon: 'activity', permission: 'telemetry.read', tab: 'Live Activity' },
+      { label: 'Model Performance', link: '/performance', icon: 'bar-chart', permission: 'telemetry.read', parent: '/telemetry' },
+      { label: 'Drift Detection', link: '/drift', icon: 'waves', permission: 'telemetry.read' },
+      { label: 'Anomaly Review', link: '/reviews', icon: 'eye', permission: 'telemetry.read', feature: 'anomaly_review' },
       { label: 'Reports', link: '/reports', icon: 'file-text', feature: 'reports' },
     ],
   },
   {
     title: 'Administration',
     items: [
-      { label: 'Users and roles', link: '/users', icon: 'users', permission: 'users.read' },
-      { label: 'Organisations', link: '/organisations', icon: 'building', permission: 'users.read' },
-      { label: 'Audit log', link: '/audit', icon: 'list', permission: 'audit.read' },
-      { label: 'System configuration', link: '/settings', icon: 'settings', permission: 'system.manage' },
-      { label: 'Connected systems', link: '/connections', icon: 'link', permission: 'system.manage', feature: 'webhooks' },
-      { label: 'Background jobs', link: '/jobs', icon: 'clock', permission: 'system.manage' },
+      { label: 'Audit Logs', link: '/audit', icon: 'logs', permission: 'audit.read' },
+      { label: 'Users & Roles', link: '/users', icon: 'users', permission: 'users.read' },
+      { label: 'Settings', link: '/settings', icon: 'settings', permission: 'system.manage', tab: 'Configuration' },
+      { label: 'Organisations', link: '/organisations', icon: 'building', permission: 'users.read', parent: '/settings' },
+      { label: 'Integrations', link: '/connections', icon: 'link', permission: 'system.manage', feature: 'webhooks', parent: '/settings' },
+      { label: 'Background Jobs', link: '/jobs', icon: 'clock', permission: 'system.manage', parent: '/settings' },
+      { label: 'Demo Control Center', link: '/demo', icon: 'sliders', permission: 'devices.manage' },
     ],
   },
 ];

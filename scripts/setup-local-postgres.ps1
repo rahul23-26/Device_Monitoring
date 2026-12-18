@@ -14,11 +14,16 @@
   The password of the PostgreSQL administrator is asked for and is not stored. The password of the application role is
   generated; it exists only in the user secrets file.
 
-.EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\setup-local-postgres.ps1
+  Start it with the call operator (&) as below. "powershell -File" fails on PCs where policy puts the shell in
+  Constrained Language Mode.
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\setup-local-postgres.ps1 -Replace     # take a fresh copy later
+  powershell -ExecutionPolicy Bypass -Command "& 'D:\tmp\edgeai-frontend\scripts\setup-local-postgres.ps1'"
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -Command "& 'D:\tmp\edgeai-frontend\scripts\setup-local-postgres.ps1' -Replace"
+
+  Takes a fresh copy later. Stop the API first.
 #>
 [CmdletBinding()]
 param(
@@ -49,6 +54,11 @@ foreach ($tool in 'psql', 'pg_dump', 'pg_restore') {
 foreach ($folder in 'storage', 'keys', 'ca') {
     if (-not (Test-Path (Join-Path $SourceFiles $folder))) { throw "Folder $(Join-Path $SourceFiles $folder) not found. Pass the stack folder with -SourceFiles." }
 }
+
+$sourceFull = [IO.Path]::GetFullPath($SourceFiles).TrimEnd('\') + '\'
+$targetFull = [IO.Path]::GetFullPath($filesTarget).TrimEnd('\') + '\'
+if ($sourceFull.StartsWith($targetFull, 'OrdinalIgnoreCase') -or $targetFull.StartsWith($sourceFull, 'OrdinalIgnoreCase')) { throw "-SourceFiles must not be, contain or lie inside the target folder $filesTarget." }
+if ($SourcePort -eq $TargetPort -and $SourceDatabase -eq $Database) { throw 'Source and target are the same database.' }
 
 # SQL goes through standard input: nothing secret on a command line, no quoting problems.
 function Invoke-Sql([int]$Port, [string]$User, [string]$Db, [string]$Sql) {
@@ -95,6 +105,11 @@ try {
 
     if ($databaseExists -and -not $Replace) {
         throw "Database '$Database' already exists on port $TargetPort; nothing was changed. Use -Replace for a fresh copy (the old one is kept under another name), or -Database for another name."
+    }
+
+    if ($databaseExists) {
+        $sessions = [int](Invoke-AdminSql "select count(*) from pg_stat_activity where datname = '$Database';")
+        if ($sessions -gt 0) { throw "Database '$Database' is in use by $sessions connection(s); nothing was changed. Stop the API (and close DBeaver/pgAdmin on it), then run again." }
     }
 
     $appPassword = $null

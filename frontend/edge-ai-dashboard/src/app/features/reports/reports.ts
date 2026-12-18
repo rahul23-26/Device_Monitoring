@@ -3,63 +3,83 @@ import { ApiClient } from '../../core/api-client';
 import { AiUsageDto, ReportInfoDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { save } from '../../core/download';
-import { AsPipe } from '../../core/format';
 import { Loader } from '../../core/loader';
 import { Bars } from '../../shared/charts';
 import { Feedback } from '../../shared/dialogs';
-import { Kpi, PageHeader, State } from '../../shared/ui';
+import { Kpi, LIST_UI } from '../../shared/ui';
 
 const DAY_MS = 86_400_000;
 const day = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
+/** Names and symbols of the files; the platform supplies the list. */
+const FILES: Record<string, { icon: string; title: string; text: string }> = {
+  devices: { icon: 'cpu', title: 'Device Fleet', text: 'Every device with its type, groups, status and installed model.' },
+  deployments: { icon: 'rocket', title: 'Deployments', text: 'All deployments of the period with result and duration.' },
+  rollbacks: { icon: 'undo', title: 'Rollbacks', text: 'What went wrong, and how fast the previous version was restored.' },
+  approvals: { icon: 'check-square', title: 'Approvals', text: 'Who asked, who decided, when and why.' },
+  'ai-usage': { icon: 'bar-chart', title: 'AI Use and Cost', text: 'Predictions, errors, data volume and cost of each model version.' },
+  reviews: { icon: 'eye', title: 'Reviewed Anomalies', text: 'Anomalies with the decision of a person, ready to train a new version.' },
+  audit: { icon: 'logs', title: 'Audit Logs', text: 'Every recorded action of the period.' },
+};
+
 @Component({
   selector: 'app-reports',
-  imports: [PageHeader, State, Kpi, Bars, AsPipe],
+  imports: [LIST_UI, Kpi, Bars],
   template: `
-    <app-page-header heading="Reports" text="The period applies to the figures and to every file.">
-      <label>From <input type="date" [value]="from()" [max]="to()" (change)="period(from, $any($event.target).value)" /></label>
-      <label>to <input type="date" [value]="to()" [min]="from()" (change)="period(to, $any($event.target).value)" /></label>
+    <app-page-header heading="Reports" text="What your edge AI costs and saves, and files for your own analysis.">
+      <label class="day">{{ 'From' | tr }} <input type="date" [value]="from()" [max]="to()" (change)="period(from, $any($event.target).value)" /></label>
+      <label class="day">{{ 'to' | tr }} <input type="date" [value]="to()" [min]="from()" (change)="period(to, $any($event.target).value)" /></label>
     </app-page-header>
     <div class="stack">
       @if (auth.can('telemetry.read')) {
         @if (usage.data(); as u) {
           <div class="kpis">
-            <app-kpi label="Inference requests" [value]="(u.inferences | as: 'count')" [note]="u.devices + ' device(s)'" />
-            <app-kpi label="Cost at the edge" [value]="money(u.edgeCost)" note="Data transfer and gateways" />
-            <app-kpi label="Same work in a cloud" [value]="money(u.cloudCost)" note="Raw data transfer and requests" />
-            <app-kpi label="Saved" [value]="money(u.saved)" note="In this period" />
-            <app-kpi label="AI assistant" [value]="usd(u.assistant.costUsd)" [note]="u.assistant.requests + ' question(s), ' + ((u.assistant.inputTokens + u.assistant.outputTokens) | as: 'count') + ' tokens'" />
+            <app-kpi label="Inferences" icon="zap" [value]="u.inferences | as: 'count'" [note]="u.devices + (u.devices === 1 ? ' device' : ' devices')" />
+            <app-kpi label="Cost at the Edge" icon="cpu" [value]="money(u.edgeCost)" note="Data transfer and devices" />
+            <app-kpi label="Same Work in the Cloud" icon="cloud" [value]="money(u.cloudCost)" note="At the prices below" />
+            <app-kpi label="Saved" icon="trending-up" [value]="money(u.saved)" [tone]="u.saved > 0 ? 'good' : ''" note="In this period" />
+            <app-kpi label="AI Assistant" icon="sparkles" [value]="usd(u.assistant.costUsd)" [note]="u.assistant.requests + (u.assistant.requests === 1 ? ' question' : ' questions')" />
           </div>
           <section class="card">
-            <h2>AI use and cost per model version</h2>
+            <h2>{{ 'Edge Compared With Cloud' | tr }}</h2>
             @if (u.models.length) {
               <app-bars [items]="cost()" [format]="money" />
-              <p class="muted note">Assumed prices: {{ money(u.cloudPer1000Inferences) }} per 1,000 cloud requests, {{ money(u.transferPerGb) }} per GB sent, {{ money(u.edgeDevicePerMonth) }} per gateway and month. They can be changed in the system configuration.</p>
+              <p class="support note">{{ 'Assumed prices' | tr }}: {{ money(u.cloudPer1000Inferences) }} {{ 'for 1,000 cloud predictions' | tr }}, {{ money(u.transferPerGb) }} {{ 'for each GB sent' | tr }}, {{ money(u.edgeDevicePerMonth) }} {{ 'for each device and month' | tr }}. {{ 'You can change them in the settings.' | tr }}</p>
               <div class="table-wrap"><table>
-                <thead><tr><th>Model version</th><th class="num">Devices</th><th class="num">Requests</th><th class="num">Errors</th><th class="num">Anomalies</th><th class="num">Average latency</th><th class="num">Raw data</th><th class="num">Sent</th><th class="num">Edge cost</th><th class="num">Cloud cost</th></tr></thead>
-                <tbody>@for (m of u.models; track m.modelVersionId) {<tr><td>{{ m.modelName }} {{ m.version }}</td><td class="num">{{ m.devices }}</td><td class="num">{{ m.inferences | as: 'count' }}</td><td class="num">{{ m.failures | as: 'count' }}</td><td class="num">{{ m.anomalies | as: 'count' }}</td><td class="num">{{ m.latencyAvgMs | as: 'ms' }}</td><td class="num">{{ m.rawBytes | as: 'bytes' }}</td><td class="num">{{ m.uploadedBytes | as: 'bytes' }}</td><td class="num">{{ money(m.edgeTransferCost) }}</td><td class="num">{{ money(m.cloudCost) }}</td></tr>}</tbody>
+                <thead><tr><th>{{ 'Model' | tr }}</th><th class="num">{{ 'Devices' | tr }}</th><th class="num">{{ 'Inferences' | tr }}</th><th class="num">{{ 'Errors' | tr }}</th><th class="num">{{ 'Average Latency' | tr }}</th><th class="num">{{ 'Sensor Data' | tr }}</th><th class="num">{{ 'Sent' | tr }}</th><th class="num">{{ 'Edge Cost' | tr }}</th><th class="num">{{ 'Cloud Cost' | tr }}</th></tr></thead>
+                <tbody>@for (m of u.models; track m.modelVersionId) {<tr><td>{{ m.modelName }} <span class="ver">{{ m.version }}</span></td><td class="num">{{ m.devices }}</td><td class="num">{{ m.inferences | as: 'count' }}</td><td class="num">{{ m.failures | as: 'count' }}</td><td class="num">{{ m.latencyAvgMs | as: 'ms' }}</td><td class="num">{{ m.rawBytes | as: 'bytes' }}</td><td class="num">{{ m.uploadedBytes | as: 'bytes' }}</td><td class="num">{{ money(m.edgeTransferCost) }}</td><td class="num">{{ money(m.cloudCost) }}</td></tr>}</tbody>
               </table></div>
-            } @else {<p class="muted">No device sent results in this period.</p>}
+            } @else {<app-empty icon="bar-chart" heading="No activity in this period" text="Choose a longer period to see use and cost." />}
           </section>
         } @else {<div class="card"><app-state [loader]="usage" /></div>}
       }
       <section class="card">
-        <h2>Files for spreadsheets</h2>
+        <h2>{{ 'Download for Excel' | tr }}</h2>
         @if (reports.data(); as list) {
-          <div class="table-wrap"><table><tbody>
-            @for (r of list; track r.name) {<tr><td>{{ r.title }}<small>{{ r.description }}</small></td><td class="num"><button type="button" class="btn small" [disabled]="busy() === r.name" [attr.aria-label]="'Download ' + r.title" (click)="download(r)">Download CSV</button></td></tr>}
-          </tbody></table></div>
+          <ul class="files">@for (r of list; track r.name) {
+            <li><span class="tile"><app-icon [name]="files[r.name]?.icon ?? 'file-text'" [size]="18" /></span><div><strong>{{ files[r.name]?.title ?? r.title | tr }}</strong><small>{{ files[r.name]?.text ?? r.description | tr }}</small></div><button type="button" class="btn small" [disabled]="busy() === r.name" [attr.aria-label]="('Download' | tr) + ' ' + (files[r.name]?.title ?? r.title | tr)" (click)="download(r)"><app-icon [name]="busy() === r.name ? 'loader' : 'download'" [spin]="busy() === r.name" [size]="14" />CSV</button></li>
+          }</ul>
         } @else {<app-state [loader]="reports" />}
       </section>
     </div>
   `,
-  styles: `label { color: var(--muted); } .note { margin: 12px 0; }`,
+  styles: `
+    .day { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .note { margin: 14px 0; }
+    .files { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); }
+    .files li { display: flex; align-items: center; gap: 14px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 11px; }
+    .files div { flex: 1; min-width: 0; }
+    .files strong { display: block; font-size: 13.5px; }
+    .files small { color: var(--muted); }
+    .tile { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); flex: none; }
+  `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Reports {
   readonly auth = inject(AuthService);
   private readonly api = inject(ApiClient);
   private readonly feedback = inject(Feedback);
+  readonly files: Partial<typeof FILES> = FILES;
   readonly from = signal(day(new Date(Date.now() - 29 * DAY_MS)));
   readonly to = signal(day(new Date()));
   readonly busy = signal('');
@@ -91,6 +111,7 @@ export class Reports {
       next: (blob) => {
         this.busy.set('');
         save(blob, `edgeai-${r.name}-${this.from()}-${this.to()}.csv`);
+        this.feedback.done('Report downloaded');
       },
       error: (e) => {
         this.busy.set('');

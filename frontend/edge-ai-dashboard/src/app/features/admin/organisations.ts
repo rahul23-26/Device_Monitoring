@@ -4,51 +4,52 @@ import { Observable } from 'rxjs';
 import { ApiClient, errorMessage } from '../../core/api-client';
 import { DeviceGroupDto, OrganisationDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
-import { AsPipe } from '../../core/format';
 import { Loader } from '../../core/loader';
+import { SectionTabs } from '../../layout/section-tabs';
 import { Dialog, Feedback } from '../../shared/dialogs';
-import { Badge, Empty, PageHeader, State } from '../../shared/ui';
+import { LIST_UI } from '../../shared/ui';
 
 interface Form { id?: string; code: string; name: string; isActive: boolean }
 
 @Component({
   selector: 'app-organisations',
-  imports: [PageHeader, State, Empty, Badge, Dialog, FormsModule, AsPipe],
+  imports: [LIST_UI, SectionTabs, Dialog, FormsModule],
   template: `
-    <app-page-header heading="Organisations" text="Users of an organisation see only its own devices, groups and rollouts. Users without an organisation run the platform and see everything.">
-      @if (auth.can('system.manage')) {<button type="button" class="btn primary" (click)="edit(null)">New organisation</button>}
+    <app-page-header [heading]="auth.can('system.manage') ? 'Settings' : 'Organisations'" text="People in an organisation see only their own devices, groups and deployments. People without one run the platform and see everything.">
+      @if (auth.can('system.manage')) {<button type="button" class="btn primary" (click)="edit(null)"><app-icon name="plus" [size]="16" />{{ 'New Organisation' | tr }}</button>}
     </app-page-header>
+    <app-section-tabs of="/settings" />
     <section class="card">
       @if (list.data(); as rows) {
         @if (rows.length) {
           <div class="table-wrap"><table>
-            <thead><tr><th>Name</th><th>State</th><th class="num">Users</th><th class="num">Groups</th><th class="num">Devices</th><th>Created</th><th></th></tr></thead>
+            <thead><tr><th>{{ 'Organisation' | tr }}</th><th>{{ 'Status' | tr }}</th><th class="num">{{ 'Users' | tr }}</th><th class="num">{{ 'Device Groups' | tr }}</th><th class="num">{{ 'Devices' | tr }}</th><th>{{ 'Created' | tr }}</th><th></th></tr></thead>
             <tbody>@for (o of rows; track o.id) {
-              <tr><td>{{ o.name }}<small class="mono">{{ o.code }}</small></td><td><app-badge [value]="o.isActive ? 'Active' : 'Suspended'" /></td><td class="num">{{ o.userCount }}</td><td class="num">{{ o.groupCount }}</td><td class="num">{{ o.deviceCount }}</td><td>{{ o.createdAt | as: 'ago' }}</td>
-                <td>@if (auth.can('system.manage')) {<div class="actions"><button type="button" class="btn small" (click)="edit(o)">Edit</button><button type="button" class="btn small" (click)="choose(o)">Assign groups</button></div>}</td></tr>
+              <tr><td><strong>{{ o.name }}</strong><small class="mono">{{ o.code }}</small></td><td><app-badge [value]="o.isActive ? 'Active' : 'Suspended'" /></td><td class="num">{{ o.userCount }}</td><td class="num">{{ o.groupCount }}</td><td class="num">{{ o.deviceCount }}</td><td>{{ o.createdAt | as: 'ago' }}</td>
+                <td>@if (auth.can('system.manage')) {<div class="actions"><button type="button" class="btn small" (click)="choose(o)">{{ 'Assign Groups' | tr }}</button><button type="button" class="btn small" (click)="edit(o)">{{ 'Edit' | tr }}</button></div>}</td></tr>
             }</tbody>
           </table></div>
-        } @else {<app-empty heading="No organisations" text="All users and devices belong to the platform itself. Create an organisation to separate them." />}
+        } @else {<app-empty icon="building" heading="No organisations" text="All users and devices belong to the platform itself. Create an organisation to separate them.">@if (auth.can('system.manage')) {<button type="button" class="btn primary" (click)="edit(null)">{{ 'New Organisation' | tr }}</button>}</app-empty>}
       } @else {<app-state [loader]="list" />}
     </section>
     @if (form(); as f) {
-      <app-dialog [heading]="f.id ? 'Edit organisation' : 'New organisation'" (closed)="form.set(null)">
+      <app-dialog [heading]="f.id ? 'Edit Organisation' : 'New Organisation'" (closed)="form.set(null)">
         <form (ngSubmit)="save(f)">
           @if (error()) {<div class="form-error" role="alert">{{ error() }}</div>}
-          <label class="field"><span>Name</span><input name="name" required maxlength="128" [(ngModel)]="f.name" /></label>
-          <label class="field"><span>Code</span><input name="code" required maxlength="32" [disabled]="!!f.id" [(ngModel)]="f.code" /><small>Short name, for example PLANT-WEST. It cannot be changed later.</small></label>
-          @if (f.id) {<label class="check"><input type="checkbox" name="active" [(ngModel)]="f.isActive" /> Users can sign in</label>}
-          <footer><button type="button" class="btn" (click)="form.set(null)">Cancel</button><button class="btn primary" [disabled]="!f.name || !f.code">Save organisation</button></footer>
+          <label class="field"><span>{{ 'Name' | tr }}</span><input name="name" required maxlength="128" [(ngModel)]="f.name" /></label>
+          <label class="field"><span>{{ 'Short name' | tr }}</span><input name="code" required maxlength="32" placeholder="PLANT-WEST" [disabled]="!!f.id" [(ngModel)]="f.code" /><small>{{ 'It cannot be changed later.' | tr }}</small></label>
+          @if (f.id) {<label class="check"><input type="checkbox" name="active" [(ngModel)]="f.isActive" /> {{ 'Users can sign in' | tr }}</label>}
+          <footer><button type="button" class="btn" (click)="form.set(null)">{{ 'Cancel' | tr }}</button><button class="btn primary" [disabled]="!f.name || !f.code">{{ 'Save Organisation' | tr }}</button></footer>
         </form>
       </app-dialog>
     }
     @if (target(); as o) {
-      <app-dialog [heading]="'Groups of ' + o.name" (closed)="target.set(null)">
+      <app-dialog [heading]="'Device Groups of ' + o.name" (closed)="target.set(null)">
         <form (ngSubmit)="assign(o)">
           @if (error()) {<div class="form-error" role="alert">{{ error() }}</div>}
-          <p>The chosen groups and every device in them move to this organisation.</p>
-          @for (g of groups.data() ?? []; track g.id) {<label class="check"><input type="checkbox" [checked]="picked().includes(g.id)" (change)="toggle(g.id)" /> {{ g.name }} <span class="muted">{{ g.deviceCount }} device(s)</span></label>} @empty {<p class="muted">There are no device groups.</p>}
-          <footer><button type="button" class="btn" (click)="target.set(null)">Cancel</button><button class="btn primary" [disabled]="!picked().length">Move groups</button></footer>
+          <p class="muted">{{ 'The chosen groups and every device in them move to this organisation.' | tr }}</p>
+          @for (g of groups.data() ?? []; track g.id) {<label class="check"><input type="checkbox" [checked]="picked().includes(g.id)" (change)="toggle(g.id)" /> {{ g.name }} <span class="muted">{{ g.deviceCount }} {{ (g.deviceCount === 1 ? 'device' : 'devices') | tr }}</span></label>} @empty {<p class="muted">{{ 'There are no device groups.' | tr }}</p>}
+          <footer><button type="button" class="btn" (click)="target.set(null)">{{ 'Cancel' | tr }}</button><button class="btn primary" [disabled]="!picked().length">{{ 'Move Groups' | tr }}</button></footer>
         </form>
       </app-dialog>
     }

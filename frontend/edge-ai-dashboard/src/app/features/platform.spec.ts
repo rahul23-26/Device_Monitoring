@@ -68,15 +68,15 @@ describe('common modules', () => {
     page.detectChanges();
     const entries = [...(page.nativeElement as HTMLElement).querySelectorAll('nav a')].map((a) => a.textContent);
     expect(entries).toContain('Reports');
-    expect(entries).not.toContain('Anomaly review');
-    expect(entries).not.toContain('Background jobs');
+    expect(entries).not.toContain('Anomaly Review');
+    expect(entries).not.toContain('Audit Logs');
   });
 
   it('treats an unknown function as on', () => expect(TestBed.inject(Features).on('documents')).toBe(true));
 
   it('explains only the tasks of the own roles', () => {
     signIn(['deployments.approve']);
-    expect(TestBed.createComponent(Help).componentInstance.tasks().map((t) => t.title)).toEqual(['Approve a rollout']);
+    expect(TestBed.createComponent(Help).componentInstance.tasks().map((t) => t.title)).toEqual(['Approve a Deployment']);
   });
 
   it('grades background jobs', () => {

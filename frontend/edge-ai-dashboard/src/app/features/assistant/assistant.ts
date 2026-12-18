@@ -20,57 +20,62 @@ let status: Promise<AssistantStatusDto | null> | undefined;
   imports: [Icon, Badge, AsPipe, TranslatePipe],
   template: `
     @if (ready()) {
-      <section class="card assistant" [class.open]="answer()">
-        <div class="card-head">
-          <h2><app-icon name="sparkles" [size]="18" /> {{ heading() | tr }}</h2>
-          <div class="actions">
-            @if (answer(); as a) {<span class="muted small">{{ a.model }} · {{ a.inputTokens + a.outputTokens | as: 'count' }} {{ 'tokens' | tr }} · {{ money(a.costUsd) }}@if (a.cached) { · {{ 'from cache' | tr }}}</span>}
-            <button type="button" class="btn" [class.primary]="!answer()" [disabled]="busy()" (click)="ask()">
-              @if (busy()) {<app-icon name="refresh" [size]="16" [spin]="true" /> {{ 'Thinking…' | tr }}}
-              @else if (answer()) {<app-icon name="refresh" [size]="16" /> {{ 'Ask again' | tr }}}
-              @else {<app-icon name="sparkles" [size]="16" /> {{ action() | tr }}}
-            </button>
-          </div>
+      <section class="card assistant" [attr.aria-busy]="busy()">
+        <div class="head">
+          <span class="spark"><app-icon name="sparkles" [size]="18" /></span>
+          <div><h2>{{ heading() | tr }}</h2>@if (!answer()) {<p class="support">{{ (busy() ? 'Reading the platform data…' : intro()) | tr }}</p>}</div>
+          <button type="button" class="btn" [disabled]="busy()" (click)="ask()">
+            @if (busy()) {<app-icon name="loader" [size]="16" [spin]="true" />{{ 'Thinking…' | tr }}}
+            @else if (answer()) {<app-icon name="refresh" [size]="16" />{{ 'Ask Again' | tr }}}
+            @else {<app-icon name="sparkles" [size]="16" />{{ action() | tr }}}
+          </button>
         </div>
-        @if (error(); as e) {<p class="form-error" role="alert">{{ e }}</p>}
+        @if (error(); as e) {<div class="form-error" role="alert"><app-icon name="alert-circle" /><span>{{ e }}</span></div>}
+        @if (busy() && !answer()) {<div class="skeleton wait"><span style="width: 70%"></span><span style="width: 92%"></span><span style="width: 55%"></span></div>}
         @if (answer(); as a) {
-          <div class="verdict"><app-badge [value]="tone(a)" /><strong>{{ a.verdict }}</strong><span class="muted">{{ 'Confidence' | tr }}: {{ a.confidence | tr }}</span></div>
-          <p class="summary">{{ a.summary }}</p>
-          @if (a.findings.length) {
-            <ul class="findings">
-              @for (f of a.findings; track $index) {
-                <li [class]="f.severity"><app-icon [name]="f.severity === 'critical' ? 'x-circle' : f.severity === 'warning' ? 'warning' : 'info'" [size]="16" /><div><strong>{{ f.title }}</strong><span>{{ f.detail }}</span></div></li>
-              }
-            </ul>
-          }
-          @if (a.actions.length) {
-            <div class="next"><strong>{{ 'Suggested next steps' | tr }}</strong><ol>@for (s of a.actions; track $index) {<li>{{ s }}</li>}</ol></div>
-          }
-          <p class="muted small">{{ 'Written by the language model from the platform data at the time of asking. Check it against the figures on this page before acting.' | tr }}</p>
-        } @else if (!busy() && !error()) {
-          <p class="muted">{{ intro() | tr }}</p>
+          <div class="answer">
+            <div class="verdict"><app-badge [value]="tone(a)" [text]="word(a)" /><strong>{{ a.verdict }}</strong></div>
+            <p class="text">{{ a.summary }}</p>
+            @if (a.findings.length) {
+              <ul class="findings">
+                @for (f of a.findings; track $index) {
+                  <li [class]="f.severity"><app-icon [name]="f.severity === 'critical' ? 'x-circle' : f.severity === 'warning' ? 'warning' : 'info'" [size]="17" /><div><strong>{{ f.title }}</strong><span>{{ f.detail }}</span></div></li>
+                }
+              </ul>
+            }
+            @if (a.actions.length) {
+              <div class="next"><h3>{{ 'Suggested Next Steps' | tr }}</h3><ol>@for (s of a.actions; track $index) {<li>{{ s }}</li>}</ol></div>
+            }
+            <p class="foot">{{ 'Written by AI from the platform data. Check it against the figures on this page before you act.' | tr }} {{ 'Confidence' | tr }}: {{ a.confidence | tr }}. {{ a.model }}, {{ a.inputTokens + a.outputTokens | as: 'count' }} {{ 'tokens' | tr }}, {{ money(a.costUsd) }}@if (a.cached) { ({{ 'from cache' | tr }})}</p>
+          </div>
         }
       </section>
     }
   `,
   styles: `
-    .assistant h2 { display: flex; align-items: center; gap: 8px; }
-    .assistant h2 app-icon { color: var(--accent); }
-    .assistant .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    :host { display: block; }
+    .head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .head > div { flex: 1; min-width: 200px; }
+    .head h2 { font-size: var(--t-card); }
+    .head p { margin: 1px 0 0; }
+    .spark { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--indigo-soft); color: var(--indigo); flex: none; }
+    .form-error { margin: 14px 0 0; }
+    .wait { margin-top: 18px; }
+    .answer { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); animation: enter .3s var(--ease) both; }
     .verdict { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
-    .verdict strong { font-size: 1.05rem; }
-    .summary { font-size: 1.02rem; line-height: 1.55; margin: 0 0 12px; }
-    .findings { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
-    .findings li { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--radius-sm, 8px); background: var(--surface-2, var(--sunken)); border-left: 3px solid var(--muted); }
-    .findings li.warning { border-left-color: var(--warning); }
-    .findings li.warning app-icon { color: var(--warning); }
-    .findings li.critical { border-left-color: var(--critical); }
-    .findings li.critical app-icon { color: var(--critical); }
-    .findings li.info app-icon { color: var(--info, var(--accent)); }
-    .findings li div { display: grid; gap: 2px; }
-    .findings li span { color: var(--muted); font-size: 0.93rem; }
-    .next ol { margin: 6px 0 12px; padding-left: 22px; display: grid; gap: 4px; }
-    .small { font-size: 0.85rem; }
+    .verdict strong { font-size: 16px; }
+    .text { line-height: 1.6; margin: 0 0 14px; max-width: 90ch; }
+    .findings { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+    .findings li { display: flex; gap: 11px; padding: 11px 14px; border-radius: 10px; background: var(--sunken); }
+    .findings app-icon { color: var(--accent); margin-top: 1px; }
+    .findings .warning app-icon { color: var(--warning); }
+    .findings .critical app-icon { color: var(--critical); }
+    .findings div { display: grid; gap: 1px; }
+    .findings strong { font-size: 13.5px; }
+    .findings span { color: var(--muted); font-size: 13px; }
+    .next h3 { font-size: 13.5px; margin: 0 0 6px; }
+    .next ol { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 4px; }
+    .foot { margin: 0; color: var(--muted); font-size: 12.5px; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -80,9 +85,9 @@ export class Assistant {
   private readonly features = inject(Features);
   /** Path under /api/assistant that answers the question, for example campaigns/{id}/explain. */
   readonly path = input.required<string>();
-  readonly heading = input('AI assistant');
-  readonly action = input('Explain with AI');
-  readonly intro = input('The assistant reads the platform records behind this page and explains them in plain words.');
+  readonly heading = input('AI Assistant');
+  readonly action = input('Explain With AI');
+  readonly intro = input('The assistant reads the records behind this page and explains them in plain words.');
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
   readonly answer = signal<AssistantAnswerDto | null>(null);
@@ -113,7 +118,11 @@ export class Assistant {
   tone(a: AssistantAnswerDto): string {
     if (a.findings.some((f) => f.severity === 'critical')) return 'Critical';
     if (a.findings.some((f) => f.severity === 'warning')) return 'Warning';
-    return 'Info';
+    return 'Normal';
+  }
+
+  word(a: AssistantAnswerDto): string {
+    return { Critical: 'Action needed', Warning: 'Attention', Normal: 'All good' }[this.tone(a)]!;
   }
 
   money(usd: number): string {

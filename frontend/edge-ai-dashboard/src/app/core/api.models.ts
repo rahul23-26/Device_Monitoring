@@ -327,6 +327,10 @@ export interface DashboardDto {
   devicesByHealth: Record<string, number>;
   activeDriftAlerts: number;
   trend: InferencePointDto[];
+  /** True: only data of devices with a real source. */
+  realOnly?: boolean;
+  /** Inferences of the period by origin, whatever the filter. */
+  sources?: InferenceSourcesDto;
 }
 
 export interface DashboardKpisDto {
@@ -483,6 +487,9 @@ export interface DeviceDetailDto {
   activeDeployment?: ActiveDeploymentDto | null;
   registeredAt: string;
   updatedAt: string;
+  lastHeartbeatAt?: string | null;
+  dataSource?: DeviceDataSource;
+  testFaults?: boolean;
 }
 
 export interface DeviceGroupDto {
@@ -569,6 +576,63 @@ export interface DeviceSummaryDto {
   currentModelVersion?: string | null;
   groups: DeviceGroupRefDto[];
   registeredAt: string;
+  currentModelName?: string | null;
+  ipAddress?: string | null;
+  lastHeartbeatAt?: string | null;
+  dataSource?: DeviceDataSource;
+  testFaults?: boolean;
+  usage?: DeviceUsageDto | null;
+}
+
+export type DeviceDataSource = 'Unknown' | 'System' | 'Mqtt' | 'Simulated';
+
+/** Newest resource sample of a device, in percent. */
+export interface DeviceUsageDto {
+  collectedAt: string;
+  cpuPercent: number;
+  memoryPercent: number;
+  diskPercent: number;
+}
+
+export type EnvironmentMode = 'Unknown' | 'NoDevices' | 'Real' | 'Simulation' | 'Mixed';
+
+export interface DatabaseStateDto {
+  connected: boolean;
+  server?: string | null;
+  name?: string | null;
+  latencyMs?: number | null;
+}
+
+export interface BrokerStateDto {
+  enabled: boolean;
+  connected: boolean;
+  since?: string | null;
+}
+
+export interface DeviceConnectionsDto {
+  total: number;
+  online: number;
+  realOnline: number;
+  simulatedOnline: number;
+  unknownOnline: number;
+  lastHeartbeatAt?: string | null;
+}
+
+/** GET system/environment: what is connected, and whether the online devices send real or generated data. */
+export interface EnvironmentDto {
+  mode: EnvironmentMode;
+  /** Absent while the database is not reachable: the setting cannot be read then. */
+  simulationAllowed?: boolean | null;
+  database: DatabaseStateDto;
+  broker: BrokerStateDto;
+  devices?: DeviceConnectionsDto | null;
+  serverTime: string;
+}
+
+export interface InferenceSourcesDto {
+  real: number;
+  simulated: number;
+  unlabelled: number;
 }
 
 export interface DeviceTelemetryBatch {
