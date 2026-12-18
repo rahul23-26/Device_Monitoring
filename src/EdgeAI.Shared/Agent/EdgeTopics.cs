@@ -8,6 +8,8 @@ namespace EdgeAI.Shared.Agent;
 public static class EdgeTopics
 {
     // Last levels of the topics.
+    public const string DeploymentCommandLevel = "deployment/command";
+    public const string SyncLevel = "sync";
     public const string HeartbeatLevel = "heartbeat";
     public const string TelemetryLevel = "telemetry";
     public const string InferenceLevel = "inference";
@@ -25,9 +27,9 @@ public static class EdgeTopics
     public static string DeploymentStatus(string deviceCode) => Topic(deviceCode, DeploymentStatusLevel);
 
     // Platform -> device
-    public static string DeploymentCommand(string deviceCode) => Topic(deviceCode, "deployment/command");
+    public static string DeploymentCommand(string deviceCode) => Topic(deviceCode, DeploymentCommandLevel);
     /// <summary>Answers to uploads on telemetry and inference: which items are stored and may leave the device's buffer.</summary>
-    public static string Sync(string deviceCode) => Topic(deviceCode, "sync");
+    public static string Sync(string deviceCode) => Topic(deviceCode, SyncLevel);
 
     /// <summary>Everything devices send; the platform subscribes to these.</summary>
     public static readonly IReadOnlyList<string> FromAllDevices =
@@ -53,6 +55,20 @@ public static class EdgeTopics
         (deviceCode, level) = (rest[..slash], rest[(slash + 1)..]);
         return true;
     }
+
+    // ---- Who may use which topic. The Mosquitto access files say the same; the development broker and the tests use these.
+
+    /// <summary>A device reports only about itself.</summary>
+    public static bool DeviceMayPublish(string deviceCode, string topic) =>
+        TryParse(topic, out var code, out var level) && code == deviceCode && level is HeartbeatLevel or TelemetryLevel or InferenceLevel or StatusLevel or DeploymentStatusLevel;
+
+    /// <summary>A device reads only what is addressed to it; a filter with a wildcard is never allowed.</summary>
+    public static bool DeviceMaySubscribe(string deviceCode, string filter) => filter == DeploymentCommand(deviceCode) || filter == Sync(deviceCode);
+
+    public static bool PlatformMayPublish(string topic) =>
+        TryParse(topic, out var code, out var level) && !code.Contains('+', StringComparison.Ordinal) && !code.Contains('#', StringComparison.Ordinal) && level is DeploymentCommandLevel or SyncLevel;
+
+    public static bool PlatformMaySubscribe(string filter) => FromAllDevices.Contains(filter);
 
     private static string Topic(string deviceCode, string level) => Root + deviceCode + "/" + level;
 }

@@ -8,6 +8,7 @@
     <Project Path="src/EdgeAI.Shared/EdgeAI.Shared.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/EdgeAI.DevBroker/EdgeAI.DevBroker.csproj" />
     <Project Path="tools/EdgeAI.DemoRunner/EdgeAI.DemoRunner.csproj" />
     <Project Path="tools/EdgeAI.ModelForge/EdgeAI.ModelForge.csproj" />
   </Folder>

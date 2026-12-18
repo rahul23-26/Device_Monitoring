@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>EdgeAI.DevBroker</RootNamespace>
+    <AssemblyName>edgeai-devbroker</AssemblyName>
+    <NoWarn>$(NoWarn);CA1303;CA2007;CA1031;CA1812;CA5359</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EdgeAI.Shared\EdgeAI.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet.Server" />
+  </ItemGroup>
+</Project>
