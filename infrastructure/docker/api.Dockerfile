@@ -4,6 +4,7 @@ WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/EdgeAI.Domain/EdgeAI.Domain.csproj src/EdgeAI.Domain/
 COPY src/EdgeAI.Shared/EdgeAI.Shared.csproj src/EdgeAI.Shared/
+COPY src/EdgeAI.Integration/EdgeAI.Integration.csproj src/EdgeAI.Integration/
 COPY src/EdgeAI.Application/EdgeAI.Application.csproj src/EdgeAI.Application/
 COPY src/EdgeAI.Infrastructure/EdgeAI.Infrastructure.csproj src/EdgeAI.Infrastructure/
 COPY src/EdgeAI.API/EdgeAI.API.csproj src/EdgeAI.API/
