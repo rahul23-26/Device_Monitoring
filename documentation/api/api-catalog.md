@@ -196,6 +196,7 @@ Functions marked with a flag answer 404 while the flag is off.
 | POST | `/api/assistant/campaigns/{id}/explain` | deployments.read | Explains the campaign: canary verdicts, failed devices, rollback, next steps. `language=en|hi`. Flag `assistant` |
 | POST | `/api/assistant/models/{id}/versions/{vid}/review` | models.read | Judges whether the version is ready for release |
 | POST | `/api/assistant/briefing` | telemetry.read | The fleet of the last 24 hours: what needs attention first |
+| POST | `/api/assistant/chat` | signed in | The chat. Body `{ messages: [{ role: "user"\|"assistant", content }], language: "en"\|"hi", page: "/devices/{id}" }`; the last message is the question (at most 2000 characters, 40 messages). Answers `{ reply, suggestions[], model, inputTokens, outputTokens, costUsd, durationMs }`. The platform data in the prompt is limited to the caller's read permissions and organisation; the record of `page` is added when the caller may read it. 12 questions per person per minute (`RateLimiting:AssistantPerMinute`), else 429. Flag `assistant` |
 | GET | `/api/system/features` | signed in | Flags |
 | GET | `/api/system/jobs` | system.manage | Background jobs |
 
