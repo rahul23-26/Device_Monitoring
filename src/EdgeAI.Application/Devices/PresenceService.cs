@@ -50,8 +50,9 @@ public sealed class PresenceService(IEdgeAiDbContext db, ISystemConfigReader con
         {
             device.Status = DeviceStatus.Offline;
         }
-        else if (update.Online && device.Status == DeviceStatus.Offline)
+        else if (update.Online && device.Status is DeviceStatus.Offline or DeviceStatus.Provisioning)
         {
+            // Provisioning ends with the first real contact (heartbeat, telemetry, MQTT status) over mTLS.
             device.Status = DeviceStatus.Online;
         }
 

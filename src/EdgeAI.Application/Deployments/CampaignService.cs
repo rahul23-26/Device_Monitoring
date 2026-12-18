@@ -328,7 +328,8 @@ public sealed class CampaignService(IEdgeAiDbContext db, IRolloutOrchestrator or
             var verdict = CompatibilityRule.Evaluate(version, d.DeviceClass, targeted);
             return new DeviceValidationDto(d.Id, d.DeviceCode, d.Name, d.DeviceClass.Code, d.Status, d.CurrentModelVersionId, verdict.IsCompatible, verdict.Reason);
         }).ToList();
-        var eligible = rows.Count(r => r.IsCompatible && r.Status != DeviceStatus.Maintenance);
+        // Same rule as the start of a rollout: maintenance and never-connected devices are skipped.
+        var eligible = rows.Count(r => r.IsCompatible && r.Status is not (DeviceStatus.Maintenance or DeviceStatus.Registered));
         return new ValidationReportDto(
             campaignId,
             version.Id,

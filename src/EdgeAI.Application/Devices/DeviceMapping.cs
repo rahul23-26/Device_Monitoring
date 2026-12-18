@@ -52,7 +52,8 @@ internal static class DeviceMapping
     public static DeviceSummaryDto ToSummary(Device d) =>
         new(d.Id, d.DeviceCode, d.Name, d.DeviceClassId, d.DeviceClass.Code, d.Location, d.Status, d.Health, d.LastSeenAt, d.AgentVersion,
             d.CurrentModelVersionId, d.CurrentModelVersion?.Version,
-            d.GroupMappings.Select(m => new DeviceGroupRefDto(m.GroupId, m.Group.Name)).OrderBy(g => g.Name).ToList(), d.RegisteredAt);
+            d.GroupMappings.Select(m => new DeviceGroupRefDto(m.GroupId, m.Group.Name)).OrderBy(g => g.Name).ToList(), d.RegisteredAt,
+            d.Hostname, d.Project, d.DecommissionedAt);
 
     public static DeviceResourceSnapshotDto ToDto(DeviceTelemetry t) =>
         new(t.CollectedAt, t.CpuPercent, t.MemoryUsedMb, t.MemoryTotalMb, t.DiskUsedMb, t.DiskTotalMb, t.TemperatureC, t.UptimeSeconds, t.BufferedItems);

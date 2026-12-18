@@ -17,7 +17,8 @@ public sealed record RegisterDeviceRequest(
     string CsrPem,
     string AgentVersion,
     string OsVersion,
-    HardwareInfo Hardware);
+    HardwareInfo Hardware,
+    string? Hostname = null);
 
 public sealed record HardwareInfo(string Architecture, int CpuCount, int MemoryTotalMb, int DiskTotalMb, string? Model);
 

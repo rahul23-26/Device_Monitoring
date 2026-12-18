@@ -59,7 +59,8 @@ public enum EnrollmentTokenState
     Revoked,
 }
 
-public sealed record CreateEnrollmentTokenRequest(Guid DeviceClassId, Guid? DeviceGroupId, string? Description, int TtlHours = 24);
+/// <summary>DeviceCode: the key registers only this device code (set when an administrator created the device first).</summary>
+public sealed record CreateEnrollmentTokenRequest(Guid DeviceClassId, Guid? DeviceGroupId, string? Description, int TtlHours = 24, string? DeviceCode = null);
 
 public sealed record EnrollmentTokenDto(
     Guid Id,
@@ -91,6 +92,7 @@ public sealed class CreateEnrollmentTokenRequestValidator : AbstractValidator<Cr
         RuleFor(x => x.DeviceClassId).NotEmpty();
         RuleFor(x => x.Description).MaximumLength(256);
         RuleFor(x => x.TtlHours).InclusiveBetween(1, 24 * 30);
+        RuleFor(x => x.DeviceCode).MaximumLength(64).Matches("^[A-Za-z0-9][A-Za-z0-9._-]*$").When(x => x.DeviceCode is not null);
     }
 }
 
@@ -107,6 +109,7 @@ public sealed class RegisterDeviceRequestValidator : AbstractValidator<RegisterD
         RuleFor(x => x.OsVersion).NotEmpty().MaximumLength(128);
         RuleFor(x => x.Hardware).NotNull();
         RuleFor(x => x.Hardware.Architecture).NotEmpty().MaximumLength(32).When(x => x.Hardware is not null);
+        RuleFor(x => x.Hostname).MaximumLength(253);
     }
 }
 
@@ -120,6 +123,7 @@ public sealed record DeviceListQuery : PagingQuery
     public DeviceStatus? Status { get; init; }
     public DeviceHealth? Health { get; init; }
     public Guid? ModelVersionId { get; init; }
+    public string? Project { get; init; }
 }
 
 public sealed record DeviceSummaryDto(
@@ -136,7 +140,10 @@ public sealed record DeviceSummaryDto(
     Guid? CurrentModelVersionId,
     string? CurrentModelVersion,
     IReadOnlyList<DeviceGroupRefDto> Groups,
-    DateTimeOffset RegisteredAt);
+    DateTimeOffset RegisteredAt,
+    string? Hostname = null,
+    string? Project = null,
+    DateTimeOffset? DecommissionedAt = null);
 
 public sealed record DeviceCertificateDto(
     Guid Id,
@@ -178,7 +185,10 @@ public sealed record DeviceDetailDto(
     DeviceResourceSnapshotDto? LastTelemetry,
     ActiveDeploymentDto? ActiveDeployment,
     DateTimeOffset RegisteredAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string? Hostname = null,
+    string? Project = null,
+    DateTimeOffset? DecommissionedAt = null);
 
 public sealed record DeviceHealthDto(
     Guid DeviceId,
@@ -210,7 +220,30 @@ public sealed record DeviceDeploymentDto(
     DateTimeOffset? RolledBackAt,
     DateTimeOffset UpdatedAt);
 
-public sealed record UpdateDeviceRequest(string Name, string? Location);
+/// <summary>Project: null keeps the current value, an empty text clears it (older clients send no project).</summary>
+public sealed record UpdateDeviceRequest(string Name, string? Location, string? Project = null);
+
+/// <summary>
+/// Step 1 of onboarding: an administrator creates the device (status Registered) and receives a one-time key that only
+/// this device code can use. The agent then registers with it (Provisioning) and goes Online with its first heartbeat.
+/// </summary>
+public sealed record CreateDeviceRequest(string DeviceCode, string Name, Guid DeviceClassId, Guid? DeviceGroupId, string? Location, string? Project, int TtlHours = 24);
+
+/// <summary>Returned once: the plain registration key is never stored, only its SHA-256.</summary>
+public sealed record DeviceRegistrationDto(DeviceDetailDto Device, EnrollmentTokenCreatedDto Enrollment);
+
+public sealed class CreateDeviceRequestValidator : AbstractValidator<CreateDeviceRequest>
+{
+    public CreateDeviceRequestValidator()
+    {
+        RuleFor(x => x.DeviceCode).NotEmpty().MaximumLength(64).Matches("^[A-Za-z0-9][A-Za-z0-9._-]*$").WithMessage("Device code may contain letters, digits, '.', '_' and '-'.");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(128);
+        RuleFor(x => x.DeviceClassId).NotEmpty();
+        RuleFor(x => x.Location).MaximumLength(256);
+        RuleFor(x => x.Project).MaximumLength(128);
+        RuleFor(x => x.TtlHours).InclusiveBetween(1, 24 * 30);
+    }
+}
 public sealed record SetDeviceStatusRequest(bool Maintenance, string? Reason);
 public sealed record RevokeCertificateRequest(string Reason);
 
@@ -223,6 +256,7 @@ public sealed class UpdateDeviceRequestValidator : AbstractValidator<UpdateDevic
     {
         RuleFor(x => x.Name).NotEmpty().MaximumLength(128);
         RuleFor(x => x.Location).MaximumLength(256);
+        RuleFor(x => x.Project).MaximumLength(128);
     }
 }
 

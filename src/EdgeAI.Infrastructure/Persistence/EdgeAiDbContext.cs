@@ -1,5 +1,7 @@
 using EdgeAI.Application.Abstractions;
+using EdgeAI.Application.Devices;
 using EdgeAI.Domain.Entities;
+using EdgeAI.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 
@@ -92,7 +94,9 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
         modelBuilder.Entity<Device>(b =>
         {
             b.HasOne<Organisation>().WithMany().HasForeignKey(x => x.OrganisationId).OnDelete(DeleteBehavior.Restrict);
-            b.HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
+            b.HasQueryFilter(DeviceFilters.Organisation, x => OrganisationId == null || x.OrganisationId == OrganisationId);
+            // Decommissioned devices keep their row and history but are out of every count, list and rollout unless a query asks for them.
+            b.HasQueryFilter(DeviceFilters.InService, x => x.Status != DeviceStatus.Decommissioned);
         });
         modelBuilder.Entity<DeviceGroup>(b =>
         {

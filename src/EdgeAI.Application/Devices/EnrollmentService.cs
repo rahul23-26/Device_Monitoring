@@ -56,7 +56,14 @@ public sealed class EnrollmentService(
             throw new ForbiddenException($"Enrollment token is bound to device class {token.DeviceClass.Code}.");
         }
 
-        var device = await db.Devices.Include(d => d.Certificates).SingleOrDefaultAsync(d => d.DeviceCode == request.DeviceCode, ct);
+        if (token.DeviceCode is { } reserved && !reserved.Equals(request.DeviceCode, StringComparison.OrdinalIgnoreCase))
+        {
+            await audit.WriteAsync(new AuditEntry("device.register", "Device", null, AuditOutcome.Denied, new { request.DeviceCode, Reason = "code_mismatch", Expected = reserved }), ct);
+            throw new ForbiddenException($"This registration key is for device {reserved}.");
+        }
+
+        // A decommissioned device that registers again comes back with its history.
+        var device = await db.Devices.WithDecommissioned().Include(d => d.Certificates).SingleOrDefaultAsync(d => d.DeviceCode == request.DeviceCode, ct);
         if (device is not null)
         {
             if (DeviceMapping.ActiveCertificate(device.Certificates, now) is not null)
@@ -65,7 +72,7 @@ public sealed class EnrollmentService(
                 throw new ConflictException("A device with this code already holds an active certificate. Revoke it before re-enrolling.");
             }
 
-            if (device.DeviceClassId != token.DeviceClassId)
+            if (device.DeviceClassId != token.DeviceClassId && device.Status != DeviceStatus.Decommissioned)
             {
                 throw new ConflictException("The device code is registered under a different device class.");
             }
@@ -83,16 +90,21 @@ public sealed class EnrollmentService(
                 Name = request.Name,
                 DeviceClassId = token.DeviceClassId,
                 OrganisationId = token.OrganisationId,
-                Status = DeviceStatus.Offline,
                 Health = DeviceHealth.Unknown,
                 Configuration = DeviceMapping.SerializeConfiguration(AgentConfiguration.Default),
                 RegisteredAt = now,
             };
         }
 
+        // Holds a certificate now, but is Online only after its first heartbeat (PresenceService).
+        var previousStatus = device.Status;
+        device.Status = DeviceStatus.Provisioning;
+        device.DecommissionedAt = null;
+        device.DeviceClassId = token.DeviceClassId;
         device.Name = request.Name;
         device.AgentVersion = request.AgentVersion;
         device.OsVersion = request.OsVersion;
+        device.Hostname = string.IsNullOrWhiteSpace(request.Hostname) ? device.Hostname : request.Hostname.Trim();
         device.HardwareInfo = hardwareJson;
         device.UpdatedAt = now;
 
@@ -149,7 +161,7 @@ public sealed class EnrollmentService(
         });
 
         await audit.WriteAsync(new AuditEntry("device.register", "Device", device.Id, AuditOutcome.Success,
-            new { request.DeviceCode, token.DeviceClass.Code, TokenId = token.Id, CertificateSerial = issued.SerialNumber, issued.NotAfter }), ct);
+            new { request.DeviceCode, token.DeviceClass.Code, TokenId = token.Id, CertificateSerial = issued.SerialNumber, issued.NotAfter, From = previousStatus, To = DeviceStatus.Provisioning }), ct);
 
         var keys = await trustedKeys.ListAsync(ct);
         var ep = endpoints.Value;
