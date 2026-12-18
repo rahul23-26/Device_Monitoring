@@ -21,6 +21,15 @@ export const routes: Routes = [
       { path: 'devices/enrolment', title: 'Access Keys', canActivate: [requires('devices.read')], loadComponent: () => import('./features/devices/enrolment').then((m) => m.Enrolment) },
       { path: 'devices/:id', title: 'Device', canActivate: [requires('devices.read')], loadComponent: () => import('./features/devices/device-detail').then((m) => m.DeviceDetail) },
 
+      { path: 'registry', title: 'Device Registry', canActivate: [requires('devices.read')], loadComponent: () => import('./features/registry/registry-list').then((m) => m.RegistryList) },
+      { path: 'registry/register', title: 'Register Device', canActivate: [requires('devices.manage')], loadComponent: () => import('./features/registry/register-device').then((m) => m.RegisterDevice) },
+      { path: 'registry/categories', title: 'Categories & Types', canActivate: [requires('devices.read')], loadComponent: () => import('./features/registry/taxonomy').then((m) => m.Taxonomy) },
+      { path: 'registry/adapters', title: 'Protocols & Adapters', canActivate: [requires('devices.read')], loadComponent: () => import('./features/registry/adapters').then((m) => m.Adapters) },
+      { path: 'registry/:id', title: 'Device', canActivate: [requires('devices.read')], loadComponent: () => import('./features/registry/registry-detail').then((m) => m.RegistryDetail) },
+      { path: 'projects', title: 'Projects', canActivate: [requires('devices.read')], loadComponent: () => import('./features/registry/projects').then((m) => m.Projects) },
+      { path: 'compatibility', title: 'Compatibility Checker', canActivate: [requires('models.read')], loadComponent: () => import('./features/registry/compatibility').then((m) => m.Compatibility) },
+      { path: 'errors', title: 'Error Center', canActivate: [requires('telemetry.read')], loadComponent: () => import('./features/registry/error-center').then((m) => m.ErrorCenter) },
+
       { path: 'deployments', title: 'Deployment Manager', canActivate: [requires('deployments.read')], loadComponent: () => import('./features/deployments/campaign-list').then((m) => m.CampaignList) },
       { path: 'deployments/new', title: 'Create Deployment', canActivate: [requires('deployments.manage')], loadComponent: () => import('./features/deployments/campaign-form').then((m) => m.CampaignForm) },
       { path: 'deployments/rollbacks', title: 'Rollback History', canActivate: [requires('deployments.read')], loadComponent: () => import('./features/deployments/rollback-list').then((m) => m.RollbackList) },

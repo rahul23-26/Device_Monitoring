@@ -35,8 +35,9 @@ export class Preferences {
   /** Loads the texts of the chosen language; the English ones are part of the pages. */
   ready(): Promise<void> {
     if (this.language() === 'en' || this.hindi()) return Promise.resolve();
-    return (this.loading ??= import('./texts.hi').then(
-      ({ HINDI, HINDI_PATTERNS }) => this.hindi.set(translator(HINDI, HINDI_PATTERNS)),
+    // The texts of the device registry are in a file of their own; a text in both keeps the wording of the main file.
+    return (this.loading ??= Promise.all([import('./texts.hi'), import('./texts.registry.hi')]).then(
+      ([{ HINDI, HINDI_PATTERNS }, { REGISTRY_HINDI }]) => this.hindi.set(translator({ ...REGISTRY_HINDI, ...HINDI }, HINDI_PATTERNS)),
       () => void (this.loading = undefined),
     ));
   }
