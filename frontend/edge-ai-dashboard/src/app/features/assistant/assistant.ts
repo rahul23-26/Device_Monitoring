@@ -10,6 +10,12 @@ import { Badge } from '../../shared/ui';
 /** Whether the platform has a key for the language model; loaded once after sign-in. */
 let status: Promise<AssistantStatusDto | null> | undefined;
 
+/** True when the assistant is switched on and has a key. The cards and the chat stay hidden otherwise. */
+export function assistantAvailable(api: ApiClient): Promise<boolean> {
+  status ??= new Promise((resolve) => api.get<AssistantStatusDto>('assistant/status').subscribe({ next: resolve, error: () => resolve(null) }));
+  return status.then((s) => !!s?.enabled && !!s?.configured);
+}
+
 /**
  * One question to the AI assistant about the record on the page. The browser sends only the record's id and the
  * language; the platform reads its own data, asks the model and stores the answer with its cost. The answer is
@@ -95,8 +101,7 @@ export class Assistant {
   readonly ready = computed(() => this.features.on('assistant') && this.configured());
 
   constructor() {
-    status ??= new Promise((resolve) => this.api.get<AssistantStatusDto>('assistant/status').subscribe({ next: resolve, error: () => resolve(null) }));
-    void status.then((s) => this.configured.set(!!s?.enabled && !!s?.configured));
+    void assistantAvailable(this.api).then((on) => this.configured.set(on));
   }
 
   ask(): void {

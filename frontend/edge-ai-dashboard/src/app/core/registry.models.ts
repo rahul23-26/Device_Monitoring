@@ -53,6 +53,8 @@ export interface PlatformErrorDto {
   id: string; kind: 'device' | 'adapter'; projectId?: string | null; deviceId?: string | null; deviceName?: string | null; deviceCategory?: string | null; deviceType?: string | null; gatewayId?: string | null; modelId?: string | null;
   deploymentId?: string | null; component: string; category: string; severity: string; errorCode: string; originalError: string; message: string; occurredAt: string; lastOccurredAt: string; occurrences: number;
   correlationId: string; resolution: 'Open' | 'Acknowledged' | 'Resolved'; resolvedAt?: string | null; adapterKey?: string | null;
+  /** Resolved by the device itself (its agent repaired it or it went away), not by a person. */
+  fixedAutomatically?: boolean;
 }
 export interface ErrorSummaryDto { open: number; critical: number; error: number; warning: number; info: number; acknowledged: number }
 

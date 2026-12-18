@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { AuthResponse, CampaignDto, ModelVersionDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { AddDevice } from './add-device';
-import { Onboarding, StartFileOptions, isDeviceAddress, packageLink, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
+import { Onboarding, StartFileOptions, autostartName, isDeviceAddress, packageLink, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
 
 const version = (width: number) => ({ id: 'v1', modelName: 'pump', version: '1.0.0', status: 'Released', inputs: [{ name: 'input', dtype: 'float32', shape: [-1, width] }], targetDeviceClasses: [{ id: 'x64', code: 'GATEWAY_X64' }] }) as unknown as ModelVersionDto;
 const options: StartFileOptions = { system: 'windows', platformUrl: 'https://10.0.0.1:7443', code: 'DEV-1', name: 'Press', classCode: 'GATEWAY_X64', token: 'eat_abc', sensorSource: 'system' };
@@ -43,6 +43,30 @@ describe('onboarding', () => {
   it('records training data only for real metrics', () => {
     expect(startFile(options).text).toContain('SampleLogFile=%HERE%data\\samples.csv"');
     expect(startFile({ ...options, sensorSource: 'simulated' }).text).not.toContain('SampleLogFile');
+  });
+
+  it('starts the agent with Windows and in the background on the first run', () => {
+    const lines = startFile(options).text.split('\r\n');
+    // The entry in the Startup folder belongs to this device and starts this very file again, minimised, in background mode.
+    expect(lines).toContain('set "AUTOSTART=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\EdgeAI agent DEV-1.cmd"');
+    expect(lines).toContain('>> "%AUTOSTART%" echo start "" /min "%~f0" /autostart');
+    expect(lines.indexOf('"%AGENT%" --background')).toBeGreaterThan(lines.indexOf('>> "%AUTOSTART%" echo start "" /min "%~f0" /autostart'));
+    // Started with Windows: in the background, without waiting and without a pause.
+    const autostart = lines.indexOf(':autostart');
+    expect(lines.slice(autostart, autostart + 3)).toEqual([':autostart', '"%AGENT%" --background --quiet', 'exit /b']);
+    // Every way to run it has its label, and /remove takes the entry away again.
+    for (const mode of ['autostart', 'console', 'status', 'stop', 'remove']) {
+      expect(lines).toContain(`if /i "%~1"=="/${mode}" goto ${mode}`);
+      expect(lines).toContain(`:${mode}`);
+    }
+    expect(lines).toContain('if exist "%AUTOSTART%" del "%AUTOSTART%"');
+    // No block in brackets: a folder like "Program Files (x86)" in %~dp0 would end it early.
+    expect(lines.filter((l) => /^\s*if .*\($|^\s*\)/.test(l))).toEqual([]);
+  });
+
+  it('names the Startup entry after the device, in characters a file name may hold', () => {
+    expect(autostartName('DEV-172-20-0-246')).toBe('EdgeAI agent DEV-172-20-0-246.cmd');
+    expect(autostartName('line 2/press:A')).toBe('EdgeAI agent line-2-press-A.cmd');
   });
 
   describe('with the platform', () => {

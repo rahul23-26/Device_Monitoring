@@ -9,6 +9,7 @@ import { Loader } from '../core/loader';
 import { Preferences, TranslatePipe } from '../core/preferences.service';
 import { roleName } from '../core/roles';
 import { SystemHealth } from '../core/system-health.service';
+import { Chat } from '../features/assistant/chat';
 import { Icon } from '../shared/icons';
 import { Tip } from '../shared/tip';
 import { Crumbs } from './crumbs.service';
@@ -18,7 +19,7 @@ import { AlertsMenu, Breadcrumbs, CreateMenu, GlobalSearch, HealthMenu, UserMenu
 
 @Component({
   selector: 'app-shell',
-  imports: [RouterOutlet, RouterLink, TranslatePipe, Icon, Tip, Breadcrumbs, GlobalSearch, EnvironmentIndicator, HealthMenu, CreateMenu, AlertsMenu, UserMenu],
+  imports: [RouterOutlet, RouterLink, TranslatePipe, Icon, Tip, Breadcrumbs, GlobalSearch, EnvironmentIndicator, HealthMenu, CreateMenu, AlertsMenu, UserMenu, Chat],
   template: `
     <a class="skip" href="#content" (click)="$event.preventDefault(); content.focus()">{{ 'Skip to content' | tr }}</a>
     <aside [class.open]="menu()" [class.collapsed]="collapsed()">
@@ -63,6 +64,7 @@ import { AlertsMenu, Breadcrumbs, CreateMenu, GlobalSearch, HealthMenu, UserMenu
       </header>
       <main id="content" #content tabindex="-1"><router-outlet /></main>
     </div>
+    <app-chat />
   `,
   styleUrl: './shell.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
