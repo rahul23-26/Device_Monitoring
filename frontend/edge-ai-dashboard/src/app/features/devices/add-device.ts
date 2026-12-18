@@ -83,10 +83,10 @@ const POLL_MS = 5000;
                 <li><span class="n">2</span><div><strong>{{ 'Add the start file' | tr }}</strong>
                   <p>{{ 'Put it into the same folder, next to the folder "bin".' | tr }}</p>
                   <button type="button" class="btn small" (click)="download()"><app-icon name="download" [size]="14" />{{ 'Download Start File' | tr }}</button><small>{{ 'It contains a key for one registration. Do not share it. Valid until' | tr }} {{ created()!.expiresAt | as: 'date' }}.</small></div></li>
-                <li><span class="n">3</span><div><strong>{{ 'Start the agent' | tr }}</strong><p>{{ 'Run the start file on the device and leave its window open:' | tr }} <span class="mono">{{ file()!.name }}</span></p></div></li>
+                <li><span class="n">3</span><div><strong>{{ 'Start the agent' | tr }}</strong>@if (system() === 'windows') {<p>{{ 'Run the start file once on the device:' | tr }} <span class="mono">{{ file()!.name }}</span>. {{ 'From then on the agent runs in the background, starts by itself whenever the device is switched on and somebody signs in, and stops when the device shuts down. Its window may be closed.' | tr }}</p>} @else {<p>{{ 'Run the start file on the device and leave its window open:' | tr }} <span class="mono">{{ file()!.name }}</span></p>}</div></li>
               </ol>
               <div class="waiting" role="status"><app-icon name="loader" [spin]="true" [size]="20" /><div><strong>{{ 'Waiting for the device to register' | tr }}</strong><small>{{ 'This page continues by itself. Keep it open.' | tr }}</small></div></div>
-              <details><summary>{{ 'Nothing happens?' | tr }}</summary><p class="muted">{{ 'The window on the device shows the reason. If it cannot connect, the firewall of the platform must allow connections to' | tr }} <span class="mono">{{ platformUrl() }}</span>.</p></details>
+              <details><summary>{{ 'Nothing happens?' | tr }}</summary><p class="muted">{{ (system() === 'windows' ? 'The log of the agent in its folder data/logs shows the reason; start-agent.cmd /status shows its last lines. If it cannot connect, the firewall of the platform must allow connections to' : 'The window on the device shows the reason. If it cannot connect, the firewall of the platform must allow connections to') | tr }} <span class="mono">{{ platformUrl() }}</span>.</p></details>
             }
             @case (2) {
               <div class="finish">
