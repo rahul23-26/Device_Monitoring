@@ -2,10 +2,13 @@ using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Common;
 using EdgeAI.Application.Deployments;
 using EdgeAI.Application.Models;
+using EdgeAI.Application.Notifications;
 using EdgeAI.Application.SystemConfig;
 using EdgeAI.Domain.Entities;
 using EdgeAI.Domain.Enums;
+using EdgeAI.Domain.Exceptions;
 using EdgeAI.Domain.StateMachines;
+using EdgeAI.Integration;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
@@ -29,6 +32,11 @@ public interface IAgentService
     /// grace period gets its target reopened and installs the version now, as long as that version is still Released.
     /// </summary>
     Task<DeviceCommand?> GetTargetAsync(Func<Guid, Uri> apiStreamUrl, CancellationToken ct);
+    /// <summary>
+    /// Problems the calling device reports: one open error per device and code, repeats counted. A report the agent marks as fixed
+    /// closes the open error of its code (Resolved, nobody named as resolver) and keeps what the agent did in the message.
+    /// </summary>
+    Task<int> ReportErrorsAsync(AgentErrorBatch batch, CancellationToken ct);
 }
 
 public sealed class AgentService(
@@ -39,8 +47,12 @@ public sealed class AgentService(
     ITrustedSigningKeys trustedKeys,
     IObjectStorage storage,
     ISystemConfigReader config,
+    INotificationPublisher notifications,
     TimeProvider clock) : IAgentService
 {
+    /// <summary>Reports per request; an agent keeps the rest for its next one.</summary>
+    public const int MaxErrorReports = 100;
+
     private Guid DeviceId => actor.DeviceId ?? throw new UnauthorizedException("A device certificate is required.");
 
     public async Task<AgentMeResponse> GetMeAsync(CancellationToken ct)
@@ -170,6 +182,113 @@ public sealed class AgentService(
         && target.NotifiedAt is not null
         && target.Device.Status != DeviceStatus.Maintenance
         && target.Device.CurrentModelVersionId != target.Campaign.ModelVersionId;
+
+    public async Task<int> ReportErrorsAsync(AgentErrorBatch batch, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(batch);
+        if (batch.Errors is null || batch.Errors.Count == 0)
+        {
+            return 0;
+        }
+
+        if (batch.Errors.Count > MaxErrorReports)
+        {
+            throw new BusinessRuleException("too_many_reports", $"At most {MaxErrorReports} reports per request.");
+        }
+
+        var id = DeviceId;
+        var now = clock.GetUtcNow();
+        var device = await db.Devices.AsNoTracking().Where(d => d.Id == id).Select(d => new { d.Name }).SingleOrDefaultAsync(ct) ?? throw new NotFoundException("Device", id);
+        var open = nameof(ResolutionStatus.Open);
+        var resolved = nameof(ResolutionStatus.Resolved);
+        var alerts = new List<NotificationDraft>();
+        foreach (var report in batch.Errors)
+        {
+            var e = ErrorReportText.Clean(report, now);
+            // Rows the change tracker already holds first: a batch may name the same code twice.
+            var existing = db.DeviceErrors.Local.FirstOrDefault(r => r.DeviceId == id && r.Component == e.Component && r.ErrorCode == e.Code && r.ModelId == null && r.Resolution == open)
+                           ?? await db.DeviceErrors.FirstOrDefaultAsync(r => r.DeviceId == id && r.Component == e.Component && r.ErrorCode == e.Code && r.ModelId == null && r.Resolution == open, ct);
+            if (!e.Fixed)
+            {
+                if (existing is null)
+                {
+                    db.DeviceErrors.Add(NewRow(id, e, open, null));
+                    if (e.Severity >= ErrorSeverity.Error)
+                    {
+                        alerts.Add(new NotificationDraft("device.error", e.Severity == ErrorSeverity.Critical ? NotificationSeverity.Critical : NotificationSeverity.Warning,
+                            $"{e.Category} error on {device.Name}", e.Message, "Device", id));
+                    }
+                }
+                else
+                {
+                    Repeat(existing, e);
+                }
+
+                continue;
+            }
+
+            // Fixed: close the open error of this code. Without one, a fix of the last day is counted again instead of adding a row
+            // for every crash the supervisor recovered from.
+            var since = now.AddDays(-1);
+            existing ??= db.DeviceErrors.Local.FirstOrDefault(r => r.DeviceId == id && r.Component == e.Component && r.ErrorCode == e.Code && r.ModelId == null && r.Resolution == resolved && r.ResolvedBy == null && r.LastOccurredAt >= since)
+                         ?? await db.DeviceErrors.Where(r => r.DeviceId == id && r.Component == e.Component && r.ErrorCode == e.Code && r.ModelId == null && r.Resolution == resolved && r.ResolvedBy == null && r.LastOccurredAt >= since)
+                             .OrderByDescending(r => r.LastOccurredAt).FirstOrDefaultAsync(ct);
+            if (existing is null)
+            {
+                db.DeviceErrors.Add(NewRow(id, e, resolved, now));
+            }
+            else
+            {
+                Repeat(existing, e);
+                existing.Resolution = resolved;
+                existing.ResolvedBy = null;
+                existing.ResolvedAt = now;
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        foreach (var alert in alerts)
+        {
+            // One alert when an error starts; its repetitions are counted on the error, not sent again.
+            await notifications.PublishAsync(alert, ct);
+        }
+
+        return batch.Errors.Count;
+
+        DeviceError NewRow(Guid deviceId, ErrorReportText.Report e, string resolution, DateTimeOffset? resolvedAt) => new()
+        {
+            Id = Guid.CreateVersion7(),
+            DeviceId = deviceId,
+            Component = e.Component,
+            Category = e.Category.ToString(),
+            Severity = e.Severity.ToString(),
+            ErrorCode = e.Code,
+            OriginalError = e.Detail,
+            Message = e.Message,
+            OccurredAt = e.FirstAt,
+            LastOccurredAt = e.LastAt,
+            Occurrences = Math.Max(1, e.Count),
+            CorrelationId = Guid.NewGuid().ToString("N"),
+            Resolution = resolution,
+            ResolvedAt = resolvedAt,
+        };
+
+        static void Repeat(DeviceError row, ErrorReportText.Report e)
+        {
+            row.Occurrences += e.Count;
+            if (e.LastAt > row.LastOccurredAt)
+            {
+                row.LastOccurredAt = e.LastAt;
+            }
+
+            row.Message = e.Message;
+            row.OriginalError = e.Detail;
+            if (Enum.TryParse<ErrorSeverity>(row.Severity, out var known) && e.Severity > known)
+            {
+                row.Severity = e.Severity.ToString();
+            }
+        }
+    }
 
     private async Task<ModelPackage> AuthorizedPackageAsync(Guid packageId, CancellationToken ct)
     {

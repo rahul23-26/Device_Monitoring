@@ -154,6 +154,39 @@ public sealed record RuntimeInfo(string Name, string Version, IReadOnlyList<stri
 /// <param name="Runtime">Sent by agents that can say which runtime they carry; null from older agents, and then nothing is assumed.</param>
 public sealed record Heartbeat(string AgentVersion, long UptimeSeconds, Guid? CurrentVersionId, int BufferedItems, DateTimeOffset At, string? SensorSource = null, bool TestFaults = false, RuntimeInfo? Runtime = null);
 
+// ---- problems the agent reports
+
+/// <summary>
+/// One problem the agent saw on its device: a failure of its own, an entry of the operating system's error log, a resource
+/// running out. Repeats of the same <see cref="Code"/> are counted in <see cref="Count"/> instead of being sent one by one.
+/// </summary>
+/// <param name="Component">What failed, for example "agent.buffer" or "windows.System".</param>
+/// <param name="Code">Stable code of the problem, for example "device.disk_low"; the platform keeps one open error per device and code.</param>
+/// <param name="Category">One of Connection, Authentication, Timeout, Protocol, Configuration, DataQuality, Device, Runtime, Deployment, NotSupported, Unknown.</param>
+/// <param name="Severity">Info, Warning, Error or Critical.</param>
+/// <param name="Message">What happened, in words for the operator.</param>
+/// <param name="Detail">The original words: an exception, the event text of the operating system, the last lines of the log.</param>
+/// <param name="FirstAt">When it happened first since the last report.</param>
+/// <param name="LastAt">When it happened last.</param>
+/// <param name="Count">How often it happened since the last report; 0 when the report only says that it is over.</param>
+/// <param name="Fixed">True: the agent repaired it, or it went away. The platform closes the open error of the same code.</param>
+/// <param name="Fix">What the agent did about it, in words for the operator.</param>
+public sealed record AgentErrorReport(
+    string Component,
+    string Code,
+    string Category,
+    string Severity,
+    string Message,
+    string? Detail,
+    DateTimeOffset FirstAt,
+    DateTimeOffset LastAt,
+    int Count,
+    bool Fixed = false,
+    string? Fix = null);
+
+/// <summary>POST /api/agent/errors: at most 100 reports.</summary>
+public sealed record AgentErrorBatch(IReadOnlyList<AgentErrorReport> Errors);
+
 // ---- telemetry
 
 public sealed record FeatureStats(int Count, double Mean, double Std, double Min, double Max, IReadOnlyList<long> HistogramCounts);
@@ -246,6 +279,7 @@ public sealed record LocalInferResponse(IReadOnlyList<float> Output, IReadOnlyLi
 [JsonSerializable(typeof(DeviceTelemetryBatch))]
 [JsonSerializable(typeof(TelemetryAck))]
 [JsonSerializable(typeof(TelemetrySync))]
+[JsonSerializable(typeof(AgentErrorBatch))]
 [JsonSerializable(typeof(SensorSample))]
 [JsonSerializable(typeof(LocalInferLoadRequest))]
 [JsonSerializable(typeof(LocalInferRequest))]

@@ -253,7 +253,7 @@ public sealed record ErrorQuery : PagingQuery
 public sealed record PlatformErrorDto(
     Guid Id, string Kind, Guid? ProjectId, Guid? DeviceId, string? DeviceName, string? DeviceCategory, string? DeviceType, Guid? GatewayId, Guid? ModelId, Guid? DeploymentId, string Component, string Category,
     string Severity, string ErrorCode, string OriginalError, string Message, DateTimeOffset OccurredAt, DateTimeOffset LastOccurredAt, long Occurrences, string CorrelationId, string Resolution,
-    DateTimeOffset? ResolvedAt, string? AdapterKey);
+    DateTimeOffset? ResolvedAt, string? AdapterKey, bool FixedAutomatically = false);
 
 public sealed record ErrorSummaryDto(long Open, long Critical, long Error, long Warning, long Info, long Acknowledged);
 
@@ -447,16 +447,16 @@ public sealed class DeviceDataService(IEdgeAiDbContext db, IAuditWriter audit, I
 
     private sealed record ErrorRow(
         Guid Id, string Kind, Guid? ProjectId, Guid? DeviceId, string? DeviceName, string? DeviceCategory, string? DeviceType, Guid? GatewayId, Guid? ModelId, Guid? DeploymentId, string Component, string Category,
-        string Severity, string ErrorCode, string OriginalError, string Message, DateTimeOffset OccurredAt, DateTimeOffset LastOccurredAt, long Occurrences, string CorrelationId, string Resolution, DateTimeOffset? ResolvedAt)
+        string Severity, string ErrorCode, string OriginalError, string Message, DateTimeOffset OccurredAt, DateTimeOffset LastOccurredAt, long Occurrences, string CorrelationId, string Resolution, DateTimeOffset? ResolvedAt, Guid? ResolvedBy)
     {
         public PlatformErrorDto ToDto(string? adapterKey) => new(Id, Kind, ProjectId, DeviceId, DeviceName, DeviceCategory, DeviceType, GatewayId, ModelId, DeploymentId, Component, Category, Severity, ErrorCode, OriginalError, Message,
-            OccurredAt, LastOccurredAt, Occurrences, CorrelationId, Resolution, ResolvedAt, adapterKey);
+            OccurredAt, LastOccurredAt, Occurrences, CorrelationId, Resolution, ResolvedAt, adapterKey, Resolution == nameof(ResolutionStatus.Resolved) && ResolvedBy is null);
     }
 
     private static IQueryable<ErrorRow> Project<T>(IQueryable<T> rows, string kind) where T : PlatformError => rows.Select(e => new ErrorRow(
         e.Id, kind, e.ProjectId, e.DeviceId, e.Device == null ? null : e.Device.Name,
         e.Device == null || e.Device.DeviceType == null ? null : e.Device.DeviceType.Category.Name, e.Device == null || e.Device.DeviceType == null ? null : e.Device.DeviceType.Name,
-        e.GatewayId, e.ModelId, e.DeploymentId, e.Component, e.Category, e.Severity, e.ErrorCode, e.OriginalError, e.Message, e.OccurredAt, e.LastOccurredAt, e.Occurrences, e.CorrelationId, e.Resolution, e.ResolvedAt));
+        e.GatewayId, e.ModelId, e.DeploymentId, e.Component, e.Category, e.Severity, e.ErrorCode, e.OriginalError, e.Message, e.OccurredAt, e.LastOccurredAt, e.Occurrences, e.CorrelationId, e.Resolution, e.ResolvedAt, e.ResolvedBy));
 
     private IQueryable<T> Filter<T>(IQueryable<T> rows, ErrorQuery query) where T : PlatformError
     {

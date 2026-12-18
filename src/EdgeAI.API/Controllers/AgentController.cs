@@ -83,6 +83,19 @@ public sealed class AgentController(IAgentService agent, ICommandMailbox mailbox
         return File(package.Content, "application/zip", $"{packageId}.edgepkg", enableRangeProcessing: true);
     }
 
+    /// <summary>
+    /// Problems the device saw: failures of the agent, errors from the operating system's log, resources running out, and what the
+    /// agent repaired by itself. They appear in the Error Center; one open error per device and code, repeats counted.
+    /// </summary>
+    [HttpPost("errors")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> Errors([FromBody] AgentErrorBatch batch, CancellationToken ct)
+    {
+        await agent.ReportErrorsAsync(batch, ct);
+        return NoContent();
+    }
+
     /// <summary>HTTP fallback for deployment progress (normally published on MQTT).</summary>
     [HttpPost("deployments/{campaignId:guid}/progress")]
     [ProducesResponseType(StatusCodes.Status202Accepted)]

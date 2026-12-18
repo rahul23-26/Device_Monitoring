@@ -105,6 +105,7 @@ Device identity comes only from the client certificate: chain to the device CA, 
 | POST | `/api/agent/deployments/{campaignId}/progress` | mTLS:device | HTTP fallback for `DeploymentProgress` (202). Monotonic: late/duplicate reports never move a target backwards; Healthy/RolledBack update the device's current version |
 | GET | `/api/agent/commands` | mTLS:device | Commands waiting for the calling device, `?wait=0..25` seconds (long poll). Used when the device has no MQTT session; a command that arrives both ways runs once |
 | GET | `/api/agent/ping` | mTLS:device | Connectivity probe for the buffer's reconnect logic |
+| POST | `/api/agent/errors` | mTLS:device | The device's error log (agent 0.2.0): `{ errors: [{ component, code, category, severity, message, detail, firstAt, lastAt, count, fixed, fix }] }`, at most 100, `204`; `422` above 100. Open reports join the open `DeviceError` of the same device, component and code (count, last time) or open one, with a `device.error` alert from severity Error; `fixed: true` closes it as Resolved by nobody, shown as "Fixed automatically" (`fixedAutomatically` in `GET /api/errors`). Text is cleaned (names `[a-z0-9._-]`, lengths, control characters, future times). See `deployment/agent-background-and-self-healing.md` |
 
 ## 6. Deployments (DOM-04)
 
