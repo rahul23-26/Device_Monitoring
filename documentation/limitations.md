@@ -18,12 +18,18 @@
 | TFLite | Packaged, signed and run through the Python inference service. The model test on the platform reads ONNX only |
 | Vault, MinIO | Adapters exist but were not run against real servers. The installation uses secret files and a data volume |
 | Cosign | Signatures follow the format cosign expects (`scripts/verify-package-with-cosign.sh`), but the check with the real tool was not run |
-| Broker | A revoked device certificate is refused by the API at once. The broker accepts it until it expires, but the device can only read its own commands |
+| Broker | A revoked device certificate is refused by the API at once. The broker accepts it until it expires, but the device can only read its own commands, and the platform ignores what it publishes |
+| Mosquitto | The configuration and access files for Mosquitto were not run against a Mosquitto server: neither Docker nor Mosquitto is installed on the development machine. A test compares their topic lists with the rules in code; the rules themselves were tested with the development broker (`tools/EdgeAI.DevBroker`), which is for a developer's machine and not for a server |
+| PostgreSQL 18 | All database checks ran on PostgreSQL 17.5. The containers use `postgres:18` and the scripts use nothing version-specific, but nothing was run on 18 by the project team |
+| Docker Compose | `docker-compose.yml` in the root and `infrastructure/docker/compose.yml` were not started on the development machine (no Docker) |
+| Linux gateway | The real device of the checks is a Windows PC running the agent on its own metrics. The agent is built and started on Linux x64 and ARM64 in CI, but the systemd unit in `infrastructure/edge-agent/` was not run on a gateway |
+| Live updates | The console receives live figures through server-sent events, not SignalR: one direction is enough |
 | Webhooks | The signature key is derived from the sign-in key. Changing that key changes all webhook keys |
 | Documents | Type and content are checked, viruses are not |
 | Job counters | Kept in memory; they start again with the platform |
 | Language | Help texts are in English only; the AI assistant answers in the language of the console |
 | AI assistant | Uses the Claude API or the OpenAI API over the internet: the records it is asked about (campaign, version, fleet figures, device names, alert texts) leave the server for that request. Answers are advice with a confidence level, not actions; the platform never acts on them. Each answer costs money (shown next to it and in the AI usage report); the same question on unchanged data is answered from a 10-minute cache |
+| Models from short recordings | A model trained on a short recording calls everything abnormal once the machine leaves that range. In the check of 18 Dec 2026 a model trained on 20 minutes flagged all data after the disk had filled from 16.3-17.1 % to 18.4 %, and the platform rolled a new rollout of it back. Leave slowly drifting metrics out (`IGNORE=disk_used_pct`) or record for longer |
 | Real devices | The `system` sensor source reads the health of the machine the agent runs on (CPU, memory, disk, network, processes), not an industrial sensor; industrial sensors reach the agent over MQTT. The model trained with `edgeai-modelforge train` is linear (PCA auto-encoder): good at a machine's load, memory or network leaving its normal range, blind to a change that stays inside the training distribution |
 | Simulated devices | The demonstration fleet runs the real agent with generated sensor data. Devices of both classes share one machine; the agent itself is built and started on real x64 and ARM64 machines in CI |
 
