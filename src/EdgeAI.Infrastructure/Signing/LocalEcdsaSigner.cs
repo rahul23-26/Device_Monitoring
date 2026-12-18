@@ -177,8 +177,14 @@ public sealed class LocalEcdsaSigner : IPackageSigner, ITrustedSigningKeys, IDis
             return withPrivate;
         }
 
-        // Empty directory: create the first key.
+        // No private key yet: create the first one. The directory may already hold public keys of another installation
+        // (the demo snapshot brings the key its packages were signed with); the new key must not take one of their names.
         var initialKeyId = _options.KeyId;
+        for (var n = 2; _keys.ContainsKey(initialKeyId); n++)
+        {
+            initialKeyId = $"{_options.KeyId}-{n}";
+        }
+
         var created = EcdsaP256.GenerateKey();
         File.WriteAllText(Path.Combine(directory, initialKeyId + ".pem"), EcdsaP256.ExportPrivateKeyPem(created));
         File.WriteAllText(Path.Combine(directory, initialKeyId + ".pub"), EcdsaP256.ExportPublicKeyPem(created));
