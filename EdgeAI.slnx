@@ -5,6 +5,7 @@
     <Project Path="src/EdgeAI.Domain/EdgeAI.Domain.csproj" />
     <Project Path="src/EdgeAI.EdgeAgent/EdgeAI.EdgeAgent.csproj" />
     <Project Path="src/EdgeAI.Infrastructure/EdgeAI.Infrastructure.csproj" />
+    <Project Path="src/EdgeAI.Integration/EdgeAI.Integration.csproj" />
     <Project Path="src/EdgeAI.Shared/EdgeAI.Shared.csproj" />
   </Folder>
   <Folder Name="/tools/">
@@ -18,6 +19,7 @@
     <Project Path="tests/EdgeAI.Domain.Tests/EdgeAI.Domain.Tests.csproj" />
     <Project Path="tests/EdgeAI.EdgeAgent.Tests/EdgeAI.EdgeAgent.Tests.csproj" />
     <Project Path="tests/EdgeAI.Infrastructure.Tests/EdgeAI.Infrastructure.Tests.csproj" />
+    <Project Path="tests/EdgeAI.Integration.Tests/EdgeAI.Integration.Tests.csproj" />
     <Project Path="tests/EdgeAI.TestSupport/EdgeAI.TestSupport.csproj" />
   </Folder>
 </Solution>
