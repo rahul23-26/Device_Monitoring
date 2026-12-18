@@ -61,11 +61,11 @@ export function errorMessage(error: unknown): string {
   if (fields.length > 0) {
     return fields.join(' ');
   }
+  if (error.status === 503 && (problem as { code?: string } | null)?.code === 'database_unavailable') {
+    return 'The database is not reachable. Nothing was read or changed.';
+  }
   if (problem?.detail) {
     return problem.detail;
-  }
-  if (error.status === 503 && (problem as { code?: string } | null)?.code === 'database_unavailable') {
-    return 'The database is not reachable. Nothing was read or changed. Try again in a moment.';
   }
   switch (error.status) {
     case 403:

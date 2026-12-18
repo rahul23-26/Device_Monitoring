@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, Injectable, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ApiClient } from '../core/api-client';
+import { SystemHealth } from '../core/system-health.service';
 import { EnvironmentDto } from '../core/api.models';
 import { AsPipe } from '../core/format';
 import { TranslatePipe } from '../core/preferences.service';
@@ -46,6 +47,7 @@ export function environmentView(e: EnvironmentDto | null, reachable: boolean): E
 @Injectable({ providedIn: 'root' })
 export class EnvironmentState {
   private readonly api = inject(ApiClient);
+  private readonly health = inject(SystemHealth);
   private timer?: ReturnType<typeof setInterval>;
   readonly data = signal<EnvironmentDto | null>(null);
   readonly reachable = signal(true);
@@ -68,6 +70,7 @@ export class EnvironmentState {
       next: (e) => {
         this.data.set(e);
         this.reachable.set(true);
+        this.health.reportDatabase(e.database.connected);
       },
       error: (error: unknown) => {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
@@ -75,6 +78,7 @@ export class EnvironmentState {
           // A platform without this answer: no indicator, and no further questions.
           this.data.set(null);
           this.reachable.set(true);
+          this.health.reportDatabase(null);
           this.stop();
         } else if (status === 0 || status >= 500) {
           this.reachable.set(false);

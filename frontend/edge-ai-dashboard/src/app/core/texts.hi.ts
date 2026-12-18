@@ -1657,7 +1657,8 @@ export const HINDI: Record<string, string> = {
   'of unknown origin': 'अज्ञात स्रोत के',
   'Show All Data': 'सारा डेटा दिखाएँ',
   'Show Measured Data Only': 'केवल मापा गया डेटा दिखाएँ',
-  'The database is not reachable. Nothing was read or changed. Try again in a moment.': 'डेटाबेस तक पहुँच नहीं है। कुछ भी पढ़ा या बदला नहीं गया। थोड़ी देर में फिर प्रयास करें।',
+  'The database is not reachable. Nothing was read or changed.': 'डेटाबेस तक पहुँच नहीं है। कुछ भी पढ़ा या बदला नहीं गया।',
+  'Not reachable. Nothing can be read or saved.': 'पहुँच में नहीं। कुछ भी पढ़ा या सहेजा नहीं जा सकता।',
   'Real': 'वास्तविक',
 };
 

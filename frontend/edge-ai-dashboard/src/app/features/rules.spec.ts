@@ -63,6 +63,12 @@ describe('system health', () => {
   const dashboard = (kpis: object, more: object = {}) => ({ kpis: { offlineDevices: 0, totalDevices: 10, modelErrorRate: 0, ...kpis }, devicesByHealth: {}, activeDriftAlerts: 0, ...more }) as unknown as DashboardDto;
   const levels = (d: DashboardDto | null, reachable = true) => healthChecks(d, reachable).map((c) => c.level);
 
+  it('shows only the database while it is not reachable, not the last figures', () => {
+    expect(healthChecks(null, true, false)).toEqual([{ name: 'Database', level: 'critical', text: 'Not reachable. Nothing can be read or saved.', link: '/' }]);
+    expect(healthChecks(null, true, true).map((c) => c.name)).toEqual(['Platform']);
+    expect(healthChecks(null, false, false).map((c) => c.name)).toEqual(['Platform']);
+  });
+
   it('is good when nothing needs attention', () => expect(levels(dashboard({}))).toEqual(['good', 'good', 'good', 'good']));
   it('warns about offline devices and drift, and alarms about unhealthy devices and many errors', () => {
     expect(levels(dashboard({ offlineDevices: 1 }, { activeDriftAlerts: 2 }))).toEqual(['good', 'warning', 'good', 'warning']);

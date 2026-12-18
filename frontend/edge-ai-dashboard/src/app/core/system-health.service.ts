@@ -18,7 +18,9 @@ const SUMMARY: Record<HealthLevel, string> = { good: 'All systems healthy', warn
 const many = (count: number, one: string, more: string): string => `${count} ${count === 1 ? one : more}`;
 
 /** The checks behind the health indicator, from the figures of the overview. */
-export function healthChecks(d: DashboardDto | null, reachable: boolean): HealthCheck[] {
+export function healthChecks(d: DashboardDto | null, reachable: boolean, database: boolean | null = null): HealthCheck[] {
+  // Without the database the figures below would be the last ones received, not the present state.
+  if (reachable && database === false) return [{ name: 'Database', level: 'critical', text: 'Not reachable. Nothing can be read or saved.', link: '/' }];
   const list: HealthCheck[] = [{ name: 'Platform', level: reachable ? 'good' : 'critical', text: reachable ? 'Connected' : 'Not reachable. Trying again.', link: '/' }];
   if (!d || !reachable) return list;
   const { offlineDevices: offline, totalDevices: total, modelErrorRate } = d.kpis;
@@ -42,7 +44,8 @@ export class SystemHealth {
   private readonly dashboard = signal<DashboardDto | null>(null);
   private readonly reachable = signal(true);
   private timer?: ReturnType<typeof setInterval>;
-  readonly checks = computed(() => healthChecks(this.dashboard(), this.reachable()));
+  private readonly database = signal<boolean | null>(null);
+  readonly checks = computed(() => healthChecks(this.dashboard(), this.reachable(), this.database()));
   readonly level = computed<HealthLevel>(() => this.checks().reduce<HealthLevel>((worst, c) => (RANK[c.level] > RANK[worst] ? c.level : worst), 'good'));
   readonly summary = computed(() => SUMMARY[this.level()]);
 
@@ -50,6 +53,11 @@ export class SystemHealth {
   use(dashboard: DashboardDto): void {
     this.dashboard.set(dashboard);
     this.reachable.set(true);
+  }
+
+  /** What the platform measured about its database; null when it does not say. */
+  reportDatabase(connected: boolean | null): void {
+    this.database.set(connected);
   }
 
   start(): void {
