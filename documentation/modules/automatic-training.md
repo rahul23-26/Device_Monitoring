@@ -128,6 +128,12 @@ Tables `training_datasets`, `training_readings` (BRIN index on time) and `traini
   72% of the readings that followed, nearly all of them in the working morning. The device keeps such a model until its next
   training, one day of new readings later; by then the readings hold both kinds of hours. A new device is best started while it
   does its usual work.
+- The platform's input-drift check compares the last 10 minutes (`drift.window_minutes`) with the readings a model was trained
+  on. It is made for sensors with a steady level. The inputs of a PC change by the hour, so a model of a PC is reported with
+  critical drift within minutes: `auto-ws-01` 1.0.1 three minutes after it started, led by the disk level (59% used; 32% to 55%
+  while the model was trained), although the model flagged 1 of 2,330 samples. The models made by hand for the same PC were
+  reported the same way. For a PC the alert means "the PC does something else than in the training hours", not "the model is
+  wrong".
 - A device that does not send its readings (`TrainingUploadReadings` false) has its model tested on the platform with
   generated samples, which a model of correlated readings may fail.
 - Shared groups and shared runs are shown to platform users only. Users of an organisation see the datasets and runs of
