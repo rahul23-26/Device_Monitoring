@@ -5,6 +5,7 @@
 services:
   jenkins:
     group_add: ["${DOCKER_GID:?set DOCKER_GID in .env}"]
+    extra_hosts: ["host.docker.internal:host-gateway"] # the published port of the deployed platform, for the check after the start
     environment:
       EDGEAI_DEPLOY_DOCKER_HOST: unix:///var/run/docker-server.sock
       EDGEAI_DEPLOY_DIR: ${EDGEAI_DEPLOY_DIR:-/opt/edgeai}
