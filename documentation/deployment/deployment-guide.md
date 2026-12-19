@@ -80,6 +80,10 @@ signing keys.
 - Run `setup.sh` and `docker compose` in Git Bash. Give `setup.sh` the IP address of the PC (`ipconfig`), not `localhost`:
   devices and the simulated gateways use this address; the console also answers on `https://localhost/`.
 - Ports 80, 443, 7443 and 8883 must be free on the PC. Another program on them stops the start with "port is already allocated".
+- With OpenSSL 1.1.1 (older Git for Windows, see `openssl version`) an earlier `setup.sh` wrote the Basic Constraints twice into
+  both certificate authorities. Devices and the API reject such an authority: no device can connect, and
+  `openssl verify -CAfile secrets/platform-ca.crt secrets/server.crt` fails. Run `./setup.sh <address>` again: it issues the two
+  authorities again with their own keys (everything they signed stays valid), then `docker compose restart api`.
 - The first start downloads and builds about 2.5 GB of images; on a 4-core PC it took about 20 minutes. Later starts take
   less than a minute.
 
