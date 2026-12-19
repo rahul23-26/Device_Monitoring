@@ -18,4 +18,6 @@ COPY infrastructure/docker/fleet-entrypoint.sh /opt/edgeai/
 RUN mkdir -p /var/lib/edgeai-fleet && chown $APP_UID /var/lib/edgeai-fleet
 USER $APP_UID
 VOLUME ["/var/lib/edgeai-fleet"]
+# No port to probe: healthy while the runner that keeps the gateways alive runs. Their own state is on the Devices page.
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["sh", "-c", "kill -0 1"]
 ENTRYPOINT ["bash", "/opt/edgeai/fleet-entrypoint.sh"]

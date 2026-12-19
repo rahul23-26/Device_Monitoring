@@ -22,4 +22,6 @@ COPY --from=build /out/edgeai-agent /out/agent.json /out/*.so /opt/edgeai/
 USER edgeai
 WORKDIR /opt/edgeai
 VOLUME ["/var/lib/edgeai"]
+# The agent opens no port. Healthy while its process runs; the platform sees its real state from the heartbeats.
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD ["sh", "-c", "kill -0 1"]
 ENTRYPOINT ["/opt/edgeai/edgeai-agent"]
