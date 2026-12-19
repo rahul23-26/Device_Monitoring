@@ -176,15 +176,32 @@ created on the first start and shown once: `docker compose -f docker-compose.pro
 The password is set on the first start only; later change it under "My account".
 
 **What is different from section A.** One plain HTTP port instead of HTTPS on 443, so the address of the portal decides whether
-the browser uses HTTPS. No MQTT broker: devices fetch their commands over HTTPS. The device port 7443 is not published, so
-real devices outside the server cannot connect; the simulated gateways run next to the platform and reach it inside the
-project network. No backup service and no monitoring profile. For a server of your own use section A.
+the browser uses HTTPS. No MQTT broker: devices fetch their commands over HTTPS. The device port 7443 is not published: the simulated gateways run
+next to the platform and reach it inside the project network, and a real device comes in through the published address
+(next paragraph but one). No backup service and no monitoring profile. For a server of your own use section A.
 
 **What the Devices page shows there.** The ten simulated gateways come online within a minute. Those the demo snapshot knows
 (`demo-gw-002` to `demo-gw-010`) start with an empty disk, say so to the platform, and get back the model version of their
 last rollout: their model readings start about two minutes after the start. `demo-gw-001` is new to the snapshot and runs no
 model until a rollout sends it one. The real PCs of the snapshot (`WS-01`, `DEV-...`) stay offline: they report to the
-platform they were registered on, and a device outside the server cannot reach a portal deployment.
+platform they were registered on.
+
+**A real device.** A PC or gateway outside the server connects through the one published address, from agent 0.3.3 on.
+The proxy of a portal ends the TLS connection, so the client certificate of a device cannot arrive. The agent therefore
+signs every request with the private key of its device certificate (method, path, time and the hash of the body), and
+`DeviceAuth__SignedRequests` in `docker-compose.prod.yml` lets the platform accept that in place of the TLS handshake.
+The certificate is then checked as always: issued by the device authority, valid, registered, not revoked.
+To add the device: in the console of the deployment open Devices > Add device, leave the platform address as proposed
+(the address in the browser), download the start file, put it into the extracted agent package and run it. The package
+is not part of a portal deployment; build it with
+`dotnet publish src/EdgeAI.EdgeAgent -c Release -r win-x64 --self-contained true -p:PublishAot=false` (the output is the
+folder `bin` of the package). The platform still announces `https://backend:7443` to a new device; the agent notices
+that it cannot reach that name and keeps the address it registered at. Limits: a signed request is accepted for five
+minutes before and after its time, so the clock of the device must be right, and a request someone captured could be
+repeated within that time. Tested on 19 Dec 2026 on one machine, with the Windows package 0.3.3 against this Compose file on
+port 8080: registration, the address kept, device Online, and a rollout of `pc-health 1.0.0` to it (package fetched, verified,
+installed, health check passed, rollout Successful), with the ten simulated gateways online next to it. Not tested: the same
+through the proxy of a real portal.
 
 **AI assistant.** The chat and the assistant's cards appear only when the backend has an API key, and no key belongs in
 the repository the portal builds from. To switch the assistant on, open a shell in the container of the backend (on the

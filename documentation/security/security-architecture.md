@@ -18,6 +18,7 @@
 | Gateway | API, port 8080 | Private container network, port not published |
 | Device | API, port 7443 | TLS with client certificate. The API checks the chain, the dates and the revocation list in the database |
 | Device | Broker, port 8883 | TLS with client certificate. The name in the certificate decides which topics the device may use |
+| Device | API behind one published HTTPS address (`docker-compose.prod.yml`) | The proxy in front ends TLS, so no client certificate arrives. With `DeviceAuth:SignedRequests` (off by default) the device sends its certificate and an ECDSA signature of its key over method, path, time and body hash in headers; the API checks the signature and then the certificate as above. Accepted five minutes around its time; within that time a captured request could be repeated, which the TLS handshake on port 7443 does not allow |
 | API | Database, broker 1883 | Private network and passwords from secret files. On Kubernetes also a network policy |
 | API | Other systems (webhooks) | HTTPS only, signed, private network addresses refused, redirects not followed |
 

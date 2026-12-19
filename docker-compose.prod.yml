@@ -13,7 +13,8 @@
 #
 # The full installation for a server of your own (HTTPS, devices from outside on 7443, MQTT, backups, monitoring) is
 # docker-compose.yml with infrastructure/docker/setup.sh. This file leaves those parts out because a portal publishes one port.
-# Real devices outside the server therefore cannot connect here; the simulated gateways run next to the platform instead.
+# The simulated gateways run next to the platform. A real device outside the server comes in through the published address
+# and signs its requests, because no client certificate passes the proxy of a portal (DeviceAuth__SignedRequests below).
 
 x-defaults: &defaults
   profiles: [prod]
