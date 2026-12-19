@@ -10,6 +10,10 @@ RUN npx ng build
 
 # The image runs nginx as user 101 and never as root.
 FROM nginxinc/nginx-unprivileged:1.31-alpine
+# Security fixes of Alpine packages that came out after the base image was built (the image scan of the pipeline
+# refuses a critical vulnerability that has a fix).
+USER root
+RUN apk upgrade --no-cache
 ARG NGINX_CONF=nginx.conf
 COPY ${NGINX_CONF} /etc/nginx/conf.d/default.conf
 COPY --from=build /src/dist/edge-ai-dashboard/browser /usr/share/nginx/html
