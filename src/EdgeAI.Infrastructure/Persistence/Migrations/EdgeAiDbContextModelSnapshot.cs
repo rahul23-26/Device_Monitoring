@@ -3113,6 +3113,10 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<double?>("AnomalyThreshold")
+                        .HasColumnType("double precision")
+                        .HasColumnName("anomaly_threshold");
+
                     b.Property<string>("BaselineStats")
                         .HasColumnType("jsonb")
                         .HasColumnName("baseline_stats");
@@ -3715,6 +3719,292 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_system_configurations_updated_by");
 
                     b.ToTable("system_configurations", (string)null);
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.TrainingDataset", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<long?>("DeviceSampleCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("device_sample_count");
+
+                    b.PrimitiveCollection<string[]>("Features")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("features");
+
+                    b.Property<DateTimeOffset?>("FirstReadingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("first_reading_at");
+
+                    b.Property<DateTimeOffset?>("LastReadingAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_reading_at");
+
+                    b.Property<long>("SampleCount")
+                        .HasColumnType("bigint")
+                        .HasColumnName("sample_count");
+
+                    b.Property<string>("SchemaKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("schema_key");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_datasets");
+
+                    b.HasIndex("SchemaKey")
+                        .HasDatabaseName("ix_training_datasets_schema_key");
+
+                    b.HasIndex("DeviceId", "SchemaKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_training_datasets_device_id_schema_key");
+
+                    b.ToTable("training_datasets", (string)null);
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.TrainingReading", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("DatasetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("dataset_id");
+
+                    b.Property<DateTimeOffset>("Ts")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ts");
+
+                    b.PrimitiveCollection<double[]>("Values")
+                        .IsRequired()
+                        .HasColumnType("double precision[]")
+                        .HasColumnName("values");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_readings");
+
+                    b.HasIndex("Ts")
+                        .HasDatabaseName("brin_training_readings_ts");
+
+                    NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex("Ts"), "brin");
+
+                    b.HasIndex("DatasetId", "Ts")
+                        .IsUnique()
+                        .HasDatabaseName("ix_training_readings_dataset_id_ts");
+
+                    b.ToTable("training_readings", (string)null);
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.TrainingRun", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AgentRunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("agent_run_id");
+
+                    b.Property<string>("BaselineStats")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("baseline_stats");
+
+                    b.Property<Guid?>("CampaignId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("campaign_id");
+
+                    b.Property<int?>("Components")
+                        .HasColumnType("integer")
+                        .HasColumnName("components");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<double?>("CurrentFalseAlarmRate")
+                        .HasColumnType("double precision")
+                        .HasColumnName("current_false_alarm_rate");
+
+                    b.Property<string>("CurrentModelVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("current_model_version");
+
+                    b.Property<Guid?>("DeviceCategoryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_category_id");
+
+                    b.Property<Guid?>("DeviceClassId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_class_id");
+
+                    b.PrimitiveCollection<string[]>("DeviceCodes")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("device_codes");
+
+                    b.Property<Guid?>("DeviceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("device_id");
+
+                    b.Property<double?>("ExplainedVariance")
+                        .HasColumnType("double precision")
+                        .HasColumnName("explained_variance");
+
+                    b.Property<double?>("FalseAlarmRate")
+                        .HasColumnType("double precision")
+                        .HasColumnName("false_alarm_rate");
+
+                    b.PrimitiveCollection<string[]>("Features")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("features");
+
+                    b.Property<DateTimeOffset?>("FinishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("finished_at");
+
+                    b.Property<int>("HoldoutSamples")
+                        .HasColumnType("integer")
+                        .HasColumnName("holdout_samples");
+
+                    b.PrimitiveCollection<string[]>("LeftOut")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("left_out");
+
+                    b.Property<string>("Metrics")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("metrics");
+
+                    b.Property<Guid?>("ModelId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("model_id");
+
+                    b.Property<string>("ModelObjectKey")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("model_object_key");
+
+                    b.Property<Guid?>("ModelVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("model_version_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("reason");
+
+                    b.Property<int>("Samples")
+                        .HasColumnType("integer")
+                        .HasColumnName("samples");
+
+                    b.Property<string>("SchemaKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("schema_key");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("scope");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("status");
+
+                    b.Property<double?>("Threshold")
+                        .HasColumnType("double precision")
+                        .HasColumnName("threshold");
+
+                    b.Property<string>("TrainedOn")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("trained_on");
+
+                    b.Property<int>("TrainingSamples")
+                        .HasColumnType("integer")
+                        .HasColumnName("training_samples");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at")
+                        .HasDefaultValueSql("now()");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_runs");
+
+                    b.HasIndex("CampaignId")
+                        .HasDatabaseName("ix_training_runs_campaign_id");
+
+                    b.HasIndex("DeviceCategoryId")
+                        .HasDatabaseName("ix_training_runs_device_category_id");
+
+                    b.HasIndex("DeviceClassId")
+                        .HasDatabaseName("ix_training_runs_device_class_id");
+
+                    b.HasIndex("ModelId")
+                        .HasDatabaseName("ix_training_runs_model_id");
+
+                    b.HasIndex("ModelVersionId")
+                        .HasDatabaseName("ix_training_runs_model_version_id");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("ix_training_runs_status");
+
+                    b.HasIndex("DeviceId", "AgentRunId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_training_runs_device_id_agent_run_id")
+                        .HasFilter("agent_run_id IS NOT NULL");
+
+                    b.HasIndex("DeviceId", "CreatedAt")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_training_runs_device_id_created_at");
+
+                    b.HasIndex("Scope", "SchemaKey", "CreatedAt")
+                        .IsDescending(false, false, true)
+                        .HasDatabaseName("ix_training_runs_scope_schema_key_created_at");
+
+                    b.ToTable("training_runs", (string)null);
                 });
 
             modelBuilder.Entity("EdgeAI.Domain.Entities.User", b =>
@@ -4868,6 +5158,71 @@ namespace EdgeAI.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UpdatedBy")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_system_configurations_users_updated_by");
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.TrainingDataset", b =>
+                {
+                    b.HasOne("EdgeAI.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_training_datasets_devices_device_id");
+
+                    b.Navigation("Device");
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.TrainingReading", b =>
+                {
+                    b.HasOne("EdgeAI.Domain.Entities.TrainingDataset", "Dataset")
+                        .WithMany()
+                        .HasForeignKey("DatasetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_training_readings_training_datasets_dataset_id");
+
+                    b.Navigation("Dataset");
+                });
+
+            modelBuilder.Entity("EdgeAI.Domain.Entities.TrainingRun", b =>
+                {
+                    b.HasOne("EdgeAI.Domain.Entities.DeploymentCampaign", null)
+                        .WithMany()
+                        .HasForeignKey("CampaignId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_training_runs_deployment_campaigns_campaign_id");
+
+                    b.HasOne("EdgeAI.Domain.Entities.DeviceCategory", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceCategoryId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_training_runs_device_categories_device_category_id");
+
+                    b.HasOne("EdgeAI.Domain.Entities.DeviceClass", null)
+                        .WithMany()
+                        .HasForeignKey("DeviceClassId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_training_runs_device_classes_device_class_id");
+
+                    b.HasOne("EdgeAI.Domain.Entities.Device", "Device")
+                        .WithMany()
+                        .HasForeignKey("DeviceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_training_runs_devices_device_id");
+
+                    b.HasOne("EdgeAI.Domain.Entities.Model", null)
+                        .WithMany()
+                        .HasForeignKey("ModelId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_training_runs_models_model_id");
+
+                    b.HasOne("EdgeAI.Domain.Entities.ModelVersion", null)
+                        .WithMany()
+                        .HasForeignKey("ModelVersionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_training_runs_model_versions_model_version_id");
+
+                    b.Navigation("Device");
                 });
 
             modelBuilder.Entity("EdgeAI.Domain.Entities.User", b =>

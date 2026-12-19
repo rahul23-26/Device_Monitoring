@@ -82,7 +82,8 @@ public sealed class PackagingService(IEdgeAiDbContext db, IObjectStorage storage
             new HealthCheckSpec(PackageManifest.HealthInputFileName, outputs[0].Shape.Select(d => d == -1 ? 1 : d).ToList(), DefaultHealthCheckLatencyMs),
             SpecParsing.ReadBaseline(version.BaselineStats),
             now,
-            actor.Name ?? "system");
+            actor.Name ?? "system",
+            version.AnomalyThreshold);
 
         var manifestBytes = ManifestSerializer.Serialize(manifest);
         using var package = new MemoryStream();

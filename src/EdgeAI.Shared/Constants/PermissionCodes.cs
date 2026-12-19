@@ -112,4 +112,11 @@ public static class SystemConfigKeys
     public const string CostTransferPerGb = "cost.transfer_per_gb";
     public const string CostEdgeDevicePerMonth = "cost.edge_device_per_month";
     public const string UploadMaxDocumentSizeMb = "upload.max_document_size_mb";
+    public const string TrainingEnabled = "training.enabled";
+    public const string TrainingAutoDeployDeviceModels = "training.auto_deploy_device_models";
+    public const string TrainingMinSamples = "training.min_samples";
+    public const string TrainingSharedMinDevices = "training.shared_min_devices";
+    public const string TrainingMaxFalseAlarmRate = "training.max_false_alarm_rate";
+    public const string TrainingSharedRetrainGrowth = "training.shared_retrain_growth";
+    public const string TrainingReadingsRetentionDays = "training.readings_retention_days";
 }

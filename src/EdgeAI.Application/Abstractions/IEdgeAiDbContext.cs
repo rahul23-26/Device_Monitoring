@@ -63,6 +63,9 @@ public interface IEdgeAiDbContext
     DbSet<DeviceReading> DeviceReadings { get; }
     DbSet<DeviceHealthRecord> DeviceHealthHistory { get; }
     DbSet<DeviceError> DeviceErrors { get; }
+    DbSet<TrainingDataset> TrainingDatasets { get; }
+    DbSet<TrainingReading> TrainingReadings { get; }
+    DbSet<TrainingRun> TrainingRuns { get; }
     DbSet<AdapterError> AdapterErrors { get; }
     DbSet<ModelMetadata> ModelMetadata { get; }
     DbSet<ModelInput> ModelInputs { get; }

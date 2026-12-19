@@ -74,6 +74,9 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
     public DbSet<DeviceReading> DeviceReadings => Set<DeviceReading>();
     public DbSet<DeviceHealthRecord> DeviceHealthHistory => Set<DeviceHealthRecord>();
     public DbSet<DeviceError> DeviceErrors => Set<DeviceError>();
+    public DbSet<TrainingDataset> TrainingDatasets => Set<TrainingDataset>();
+    public DbSet<TrainingReading> TrainingReadings => Set<TrainingReading>();
+    public DbSet<TrainingRun> TrainingRuns => Set<TrainingRun>();
     public DbSet<AdapterError> AdapterErrors => Set<AdapterError>();
     public DbSet<ModelMetadata> ModelMetadata => Set<ModelMetadata>();
     public DbSet<ModelInput> ModelInputs => Set<ModelInput>();
@@ -144,6 +147,10 @@ public class EdgeAiDbContext(DbContextOptions<EdgeAiDbContext> options) : DbCont
         modelBuilder.Entity<ApprovalRequest>().HasQueryFilter(x => OrganisationId == null || x.OrganisationId == OrganisationId);
         modelBuilder.Entity<DeviceCertificate>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
         modelBuilder.Entity<AnomalyReview>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        // Training follows its device; a shared model may combine several organisations' devices, so only platform users see it. Readings are
+        // reached through their dataset.
+        modelBuilder.Entity<TrainingDataset>().HasQueryFilter(x => OrganisationId == null || x.Device.OrganisationId == OrganisationId);
+        modelBuilder.Entity<TrainingRun>().HasQueryFilter(x => OrganisationId == null || (x.Device != null && x.Device.OrganisationId == OrganisationId));
         modelBuilder.Entity<DeploymentTarget>().HasQueryFilter(x => OrganisationId == null || x.Campaign.OrganisationId == OrganisationId);
         modelBuilder.Entity<RollbackRecord>().HasQueryFilter(x => OrganisationId == null || x.Campaign.OrganisationId == OrganisationId);
 

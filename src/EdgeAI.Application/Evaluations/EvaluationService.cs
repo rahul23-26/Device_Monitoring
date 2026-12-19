@@ -47,8 +47,12 @@ public sealed record EvaluationDto(Guid Id, Guid ModelVersionId, string Version,
 
 public interface IEvaluationService
 {
-    /// <summary>Runs the test. anomalyThreshold: the score above which a sample counts as anomalous (the device setting); default 1.0, a trained model's suggested threshold otherwise.</summary>
-    Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct, double? anomalyThreshold = null);
+    /// <summary>
+    /// Runs the test. anomalyThreshold: the score above which a sample counts as anomalous (the device setting); default 1.0, a trained
+    /// model's suggested threshold otherwise. readings: real normal readings in the model's input order (automatic training), tested in
+    /// place of samples generated from the baseline, which keep each input's spread but not how the inputs move together.
+    /// </summary>
+    Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct, double? anomalyThreshold = null, IReadOnlyList<float[]>? readings = null);
     /// <summary>Newest result of every version of the model, for a side-by-side comparison.</summary>
     Task<IReadOnlyList<EvaluationDto>> CompareAsync(Guid modelId, CancellationToken ct);
     Task<IReadOnlyList<EvaluationDto>> HistoryAsync(Guid modelId, Guid versionId, CancellationToken ct);
@@ -58,12 +62,15 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
 {
     public const string BaselineDataset = "training-baseline-v1";
     public const string SmokeDataset = "random-input-v1";
+    public const string ReadingsDataset = "device-readings-v1";
+    /// <summary>Fewer real readings than this: the generated samples are used.</summary>
+    public const int MinReadings = 200;
     private const int NormalSamples = 2000;
     private const int AnomalousSamples = 400;
     /// <summary>One at a time: an evaluation must not take the processor from device traffic.</summary>
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    public async Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct, double? anomalyThreshold = null)
+    public async Task<EvaluationDto> RunAsync(Guid modelId, Guid versionId, CancellationToken ct, double? anomalyThreshold = null, IReadOnlyList<float[]>? readings = null)
     {
         var version = await db.ModelVersions.AsNoTracking().SingleOrDefaultAsync(v => v.Id == versionId && v.ModelId == modelId, ct) ?? throw new NotFoundException("ModelVersion", versionId);
         if (version.Format != ModelFormat.Onnx)
@@ -94,7 +101,7 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
                 throw new ValidationException([new FluentValidation.Results.ValidationFailure("threshold", "The anomaly threshold must be a positive number.")]);
             }
 
-            var (dataset, samples, metrics, checks) = await Task.Run(() => Measure(path, version, limits, anomalyThreshold, ct), ct);
+            var (dataset, samples, metrics, checks) = await Task.Run(() => Measure(path, version, limits, anomalyThreshold, readings, ct), ct);
             var evaluation = new ModelEvaluation
             {
                 ModelVersionId = version.Id, Dataset = dataset, SampleCount = samples, Passed = checks.All(c => c.Passed),
@@ -124,7 +131,7 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
         return rows.Select(e => ToDto(e, e.ModelVersion.Version)).ToList();
     }
 
-    private (string Dataset, int Samples, EvaluationMetrics Metrics, List<EvaluationCheck> Checks) Measure(string path, ModelVersion version, Limits limits, double? anomalyThreshold, CancellationToken ct)
+    private (string Dataset, int Samples, EvaluationMetrics Metrics, List<EvaluationCheck> Checks) Measure(string path, ModelVersion version, Limits limits, double? anomalyThreshold, IReadOnlyList<float[]>? readings, CancellationToken ct)
     {
         var input = SpecParsing.ReadTensorSpecs(version.InputSpec)[0];
         var output = SpecParsing.ReadTensorSpecs(version.OutputSpec)[0];
@@ -133,8 +140,10 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
         var baseline = SpecParsing.ReadBaseline(version.BaselineStats);
         // Without training statistics there is no notion of "normal": only loading, speed and valid numbers are checked.
         var judged = baseline is not null && baseline.Count == width;
-        var normal = judged ? EvaluationData.Normal(baseline!, NormalSamples) : EvaluationData.Random(width, NormalSamples);
-        var anomalous = judged ? EvaluationData.Anomalous(baseline!, AnomalousSamples) : [];
+        var real = judged && readings is { Count: >= MinReadings } && readings.All(r => r.Length == width);
+        var normal = real ? EvaluationData.Spread(readings!, NormalSamples) : judged ? EvaluationData.Normal(baseline!, NormalSamples) : EvaluationData.Random(width, NormalSamples);
+        var anomalous = real ? EvaluationData.AnomalousFrom(readings!, baseline!, AnomalousSamples) : judged ? EvaluationData.Anomalous(baseline!, AnomalousSamples) : [];
+        var judgedDataset = real ? ReadingsDataset : BaselineDataset;
 
         var watch = Stopwatch.StartNew();
         try
@@ -170,7 +179,7 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
             checks.Add(new("False alarms in normal operation", Format("at most ", limits.MaxFalseAlarmRate), Format(string.Empty, falseAlarms), falseAlarms <= limits.MaxFalseAlarmRate));
             var metrics = new EvaluationMetrics(Math.Round(auc, 4), precision, recall, precision + recall == 0 ? 0 : Math.Round(2 * precision * recall / (precision + recall), 4), falseAlarms,
                 p50, p95, Math.Round(loadMs, 1), failed, Mean(normalScores), Mean(anomalousScores), threshold);
-            return (BaselineDataset, normal.Count + anomalous.Count, metrics, checks);
+            return (judgedDataset, normal.Count + anomalous.Count, metrics, checks);
 
             List<float> Score(IReadOnlyList<float[]> inputs)
             {
@@ -192,7 +201,7 @@ public sealed class EvaluationService(IEdgeAiDbContext db, IObjectStorage storag
         }
         catch (ModelRunException ex)
         {
-            return (judged ? BaselineDataset : SmokeDataset, 0, new EvaluationMetrics(null, null, null, null, null, 0, 0, 0, 0, null, null, 0),
+            return (judged ? judgedDataset : SmokeDataset, 0, new EvaluationMetrics(null, null, null, null, null, 0, 0, 0, 0, null, null, 0),
                 [new EvaluationCheck("The model runs", "loads and answers", ex.Message.Length > 300 ? ex.Message[..300] : ex.Message, false)]);
         }
     }
@@ -248,6 +257,37 @@ public static class EvaluationData
             foreach (var i in Enumerable.Range(0, features.Length).OrderBy(_ => random.Next()).Take(affected))
             {
                 var shift = (4 + (4 * random.NextDouble())) * Math.Max(features[i].Std, 1e-6);
+                sample[i] += (float)(random.Next(2) == 0 ? shift : -shift);
+            }
+
+            return sample;
+        })];
+    }
+
+    /// <summary>At most <paramref name="count"/> of the readings, spread evenly over all of them (the order is kept).</summary>
+    public static IReadOnlyList<float[]> Spread(IReadOnlyList<float[]> readings, int count)
+    {
+        ArgumentNullException.ThrowIfNull(readings);
+        return readings.Count <= count ? readings : [.. Enumerable.Range(0, count).Select(i => readings[(int)((long)i * readings.Count / count)])];
+    }
+
+    /// <summary>
+    /// Faults on real readings: a reading of the device with a third of its inputs pushed 4 to 8 standard deviations away. An input that
+    /// barely moves counts as moving at least 1% of its level, as in the trainer: a fault is a change one would notice.
+    /// </summary>
+    public static IReadOnlyList<float[]> AnomalousFrom(IReadOnlyList<float[]> readings, IReadOnlyDictionary<string, FeatureBaseline> baseline, int count)
+    {
+        ArgumentNullException.ThrowIfNull(readings);
+        var random = new Random(Seed + 2);
+        var features = Ordered(baseline);
+        var affected = Math.Max(1, features.Length / 3);
+        return [.. Enumerable.Range(0, count).Select(_ =>
+        {
+            var sample = (float[])readings[random.Next(readings.Count)].Clone();
+            foreach (var i in Enumerable.Range(0, features.Length).OrderBy(_ => random.Next()).Take(affected))
+            {
+                var spread = Math.Max(features[i].Std, Math.Max(1e-3, 0.01 * Math.Max(1.0, Math.Abs(features[i].Mean))));
+                var shift = (4 + (4 * random.NextDouble())) * spread;
                 sample[i] += (float)(random.Next(2) == 0 ? shift : -shift);
             }
 

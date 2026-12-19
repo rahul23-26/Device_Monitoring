@@ -177,3 +177,39 @@ public enum DeliveryStatus
     Delivered,
     Failed,
 }
+
+/// <summary>Whose readings a model was trained on.</summary>
+public enum TrainingScope
+{
+    /// <summary>One device's own readings; the model runs on that device.</summary>
+    Device,
+    /// <summary>Readings of several devices of one kind with the same features; the model can run on each of them.</summary>
+    Shared,
+}
+
+/// <summary>Where the training ran.</summary>
+public enum TrainingLocation
+{
+    Device,
+    Platform,
+}
+
+public enum TrainingRunStatus
+{
+    /// <summary>A model was trained and tested, but the one in use still fits: nothing is deployed.</summary>
+    Kept,
+    /// <summary>The new model failed its test (too many false alarms on readings it was not trained on).</summary>
+    Rejected,
+    /// <summary>The training or the registration of its model failed.</summary>
+    Failed,
+    /// <summary>A device sent a model that passed its test; the platform registers, signs and tests it.</summary>
+    Received,
+    /// <summary>A shared model passed its tests and is released; it reaches devices once a person approves its distribution.</summary>
+    AwaitingApproval,
+    /// <summary>The rollout of the model is prepared or running.</summary>
+    Deploying,
+    /// <summary>The rollout finished: the model runs.</summary>
+    Deployed,
+    /// <summary>The rollout failed or was rolled back: the devices run their previous model.</summary>
+    RolledBack,
+}

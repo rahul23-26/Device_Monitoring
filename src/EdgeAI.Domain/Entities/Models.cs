@@ -36,6 +36,8 @@ public class ModelVersion : Entity
     public required string ChecksumSha256 { get; set; }
     public ModelVersionStatus Status { get; set; } = ModelVersionStatus.Uploaded;
     public string? ReleaseNotes { get; set; }
+    /// <summary>The anomaly threshold the model was tested with; travels in the signed manifest and replaces the device setting while the model runs. Null: the device setting applies.</summary>
+    public double? AnomalyThreshold { get; set; }
     public Guid CreatedBy { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

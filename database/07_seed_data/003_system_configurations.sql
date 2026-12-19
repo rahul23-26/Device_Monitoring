@@ -50,6 +50,13 @@ INSERT INTO system_configurations (key, value, value_type, description, is_secre
   ('cost.edge_device_per_month', '0', 'Decimal', 'Assumed monthly running cost of one gateway.', false),
   ('upload.max_document_size_mb', '20', 'Integer', 'Maximum size of an attached file.', false),
   ('simulation.allowed', 'true', 'Boolean', 'true: devices may use generated sensor data and fault switches, shown as simulation everywhere. false: real operating mode, such settings and such data are refused.', false),
+  ('training.enabled', 'true', 'Boolean', 'Automatic training: the platform registers, tests and releases the models devices train on their own readings, and trains models shared by devices of one kind with the same readings.', false),
+  ('training.auto_deploy_device_models', 'true', 'Boolean', 'A model a device trained on its own readings that passed its tests on the device and on the platform is rolled out to that device alone without a second person; the rollout keeps its health checks and automatic rollback. false: it waits on the Training page for a person to distribute it.', false),
+  ('training.min_samples', '1080', 'Integer', 'Readings a device dataset needs before it counts for a shared model (1,080 = 3 hours at one reading every 10 seconds).', false),
+  ('training.shared_min_devices', '2', 'Integer', 'Devices of one kind with the same readings needed before a shared model is trained.', false),
+  ('training.max_false_alarm_rate', '0.02', 'Decimal', 'Highest share of a device''s newest normal readings a shared model may flag; devices above it do not get the model.', false),
+  ('training.shared_retrain_growth', '0.25', 'Decimal', 'A shared model is trained again when its devices sent this much more data (0.25 = 25 percent) or another device joined.', false),
+  ('training.readings_retention_days', '14', 'Integer', 'Training readings older than this are deleted.', false),
   ('ca.issuer_ref',                       'pki/edgeai-devices', 'String', 'Vault PKI mount used to issue device certificates.', true)
 ON CONFLICT (key) DO UPDATE SET
   value_type = EXCLUDED.value_type,

@@ -48,6 +48,10 @@ public static class ApplicationServiceCollectionExtensions
         services.AddScoped<IPresenceService, PresenceService>();
         services.AddScoped<IEnvironmentService, EnvironmentService>();
         services.AddScoped<IAgentService, AgentService>();
+        services.AddScoped<Abstractions.ActorOverride>();
+        services.AddScoped<Training.ITrainingIngestService, Training.TrainingIngestService>();
+        services.AddScoped<Training.IAutomaticTrainingService, Training.AutomaticTrainingService>();
+        services.AddScoped<Training.ITrainingService, Training.TrainingService>();
         services.AddScoped<IDeploymentProgressHandler, DeploymentProgressService>();
         services.AddScoped<ICampaignService, CampaignService>();
         services.AddScoped<IRollbackQueryService, RollbackQueryService>();

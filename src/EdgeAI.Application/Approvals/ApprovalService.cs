@@ -67,11 +67,22 @@ public sealed class ApprovalService(IEdgeAiDbContext db, ISystemConfigReader con
 
     public async Task EnsureApprovedAsync(Guid campaignId, CancellationToken ct)
     {
-        if (await IsRequiredAsync(ct) && !await db.ApprovalRequests.AnyAsync(a => a.EntityId == campaignId && a.EntityType == ApprovalActions.CampaignEntity && a.Status == ApprovalStatus.Approved, ct))
+        if (await IsRequiredAsync(ct)
+            && !await IsAutomaticDeviceModelAsync(campaignId, ct)
+            && !await db.ApprovalRequests.AnyAsync(a => a.EntityId == campaignId && a.EntityType == ApprovalActions.CampaignEntity && a.Status == ApprovalStatus.Approved, ct))
         {
             throw new BusinessRuleException("approval_required", "This rollout must be approved by a second person before it can start.");
         }
     }
+
+    /// <summary>
+    /// The one exception to the second person: the rollout of a model a device trained on its own readings, to that device alone, after
+    /// it passed its tests on the device and on the platform, while training.auto_deploy_device_models is on. Health checks and automatic
+    /// rollback still apply. Shared models and anything a person prepares need the approval as usual.
+    /// </summary>
+    private async Task<bool> IsAutomaticDeviceModelAsync(Guid campaignId, CancellationToken ct) =>
+        await config.GetBoolAsync(SystemConfigKeys.TrainingAutoDeployDeviceModels, true, ct)
+        && await db.TrainingRuns.AnyAsync(r => r.CampaignId == campaignId && r.Scope == TrainingScope.Device && r.TrainedOn == TrainingLocation.Device, ct);
 
     public async Task InvalidateAsync(Guid campaignId, string reason, CancellationToken ct)
     {

@@ -186,6 +186,7 @@ builder.Services.AddHostedService<PresenceMonitor>();
 builder.Services.AddHostedService<RolloutWorker>();
 builder.Services.AddHostedService<MonitoringWorker>();
 builder.Services.AddHostedService<PlatformWorker>();
+builder.Services.AddHostedService<TrainingWorker>();
 builder.Services.AddSingleton<EdgeAI.Application.Registry.IAdapterSecrets, ConfigurationAdapterSecrets>();
 builder.Services.AddSingleton<AdapterHost>();
 builder.Services.AddHostedService<AdapterHostWorker>();

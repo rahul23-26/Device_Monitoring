@@ -1,6 +1,7 @@
 using EdgeAI.API.Authentication;
 using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Devices;
+using EdgeAI.Application.Training;
 using EdgeAI.Application.Models;
 using EdgeAI.Shared.Agent;
 using Microsoft.AspNetCore.Mvc;
@@ -95,6 +96,28 @@ public sealed class AgentController(IAgentService agent, ICommandMailbox mailbox
         await agent.ReportErrorsAsync(batch, ct);
         return NoContent();
     }
+
+    /// <summary>
+    /// Readings the agent recorded for automatic training (one every 10 seconds by default). Stored per device and feature set; a
+    /// re-sent batch adds nothing. Answers how many readings were new.
+    /// </summary>
+    [HttpPost("training/readings")]
+    [RequestSizeLimit(4 * 1024 * 1024)]
+    [ProducesResponseType<TrainingReadingsAck>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<TrainingReadingsAck>> TrainingReadings([FromBody] AgentReadingBatch batch, [FromServices] ITrainingIngestService training, CancellationToken ct) =>
+        Ok(new TrainingReadingsAck(await training.AddReadingsAsync(batch, ct)));
+
+    /// <summary>
+    /// What an automatic training on the device found. A model that passed its test and beats the one in use is attached; the platform
+    /// registers, signs, tests and releases it, then rolls it out to this device. Answers the run's status on the platform.
+    /// </summary>
+    [HttpPost("training/runs")]
+    [RequestSizeLimit(8 * 1024 * 1024)]
+    [ProducesResponseType<TrainingRunAck>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<TrainingRunAck>> TrainingRun([FromBody] AgentTrainingRun run, [FromServices] ITrainingIngestService training, CancellationToken ct) =>
+        Ok(new TrainingRunAck((await training.ReportRunAsync(run, ct)).ToString()));
 
     /// <summary>HTTP fallback for deployment progress (normally published on MQTT).</summary>
     [HttpPost("deployments/{campaignId:guid}/progress")]
