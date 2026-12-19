@@ -13,6 +13,7 @@ export const routes: Routes = [
 
       { path: 'models', title: 'Model Registry', canActivate: [requires('models.read')], loadComponent: () => import('./features/models/model-list').then((m) => m.ModelList) },
       { path: 'models/upload', title: 'Model Packaging', canActivate: [requires('models.manage')], loadComponent: () => import('./features/models/model-upload').then((m) => m.ModelUpload) },
+      { path: 'training', title: 'Automatic Training', canActivate: [requires('models.read')], loadComponent: () => import('./features/training/training').then((m) => m.Training) },
       { path: 'models/:id', title: 'Model', canActivate: [requires('models.read')], loadComponent: () => import('./features/models/model-detail').then((m) => m.ModelDetail) },
 
       { path: 'devices', title: 'Device Fleet', canActivate: [requires('devices.read')], loadComponent: () => import('./features/devices/device-list').then((m) => m.DeviceList) },

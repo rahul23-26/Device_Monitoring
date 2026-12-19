@@ -26,6 +26,7 @@ export const NAVIGATION: NavSection[] = [
     items: [
       { label: 'Model Registry', link: '/models', icon: 'box', permission: 'models.read', exact: true },
       { label: 'Model Packaging', link: '/models/upload', icon: 'package', permission: 'models.manage' },
+      { label: 'Automatic Training', link: '/training', icon: 'refresh', permission: 'models.read' },
       { label: 'Compatibility Checker', link: '/compatibility', icon: 'check-square', permission: 'models.read' },
     ],
   },
