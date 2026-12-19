@@ -8,9 +8,9 @@ that is specific to one of the two.
 | Folder | Content | Written by |
 |--------|---------|------------|
 | `01_database_setup/` | Login role and empty database, database defaults (UTC, lock timeout) | hand |
-| `02_tables/` | One file per subject, 58 tables in 32 files, columns and primary keys only | generated |
-| `03_indexes/` | 105 indexes, including the unique rules and the BRIN indexes on time columns | generated |
-| `04_constraints/` | 65 foreign keys and 3 check rules, added after all tables exist | generated |
+| `02_tables/` | One file per subject, 61 tables in 33 files, columns and primary keys only | generated |
+| `03_indexes/` | 163 indexes, including the unique rules and the BRIN indexes on time columns | generated |
+| `04_constraints/` | 111 foreign keys and 7 check rules, added after all tables exist | generated |
 | `06_views/` | `device_latest_telemetry`: newest resource sample of each device | generated |
 | `07_seed_data/` | `0xx`: permissions, roles, device classes, settings (needed everywhere). `1xx`: demo groups | hand |
 | `08_migrations/` | The EF Core migrations as SQL, for upgrading an existing database; `baseline/` for a new one | generated |

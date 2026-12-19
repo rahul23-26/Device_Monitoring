@@ -54,6 +54,7 @@ const FILES = [
   ['030_model_inspection', 'What the ONNX file of a model version contains, and the result of its validation.', ['model_metadata', 'model_inputs', 'model_outputs', 'model_validation_results']],
   ['031_model_device_compatibility', 'Result of the compatibility check of a model version for one device, with every reason.', ['model_device_compatibility']],
   ['032_device_input_mappings', 'How the readings of a device become the input of a model.', ['device_input_mappings']],
+  ['033_automatic_training', 'Automatic training: the readings each device sends for its dataset, and every training run with its test result and the model it produced.', ['training_datasets', 'training_readings', 'training_runs']],
 ];
 
 const columns = query(`

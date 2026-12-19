@@ -247,6 +247,25 @@ CREATE INDEX IF NOT EXISTS ix_rollback_history_to_version_id ON rollback_history
 -- system_configurations
 CREATE INDEX IF NOT EXISTS ix_system_configurations_updated_by ON system_configurations USING btree (updated_by);
 
+-- training_datasets
+CREATE UNIQUE INDEX IF NOT EXISTS ix_training_datasets_device_id_schema_key ON training_datasets USING btree (device_id, schema_key);
+CREATE INDEX IF NOT EXISTS ix_training_datasets_schema_key ON training_datasets USING btree (schema_key);
+
+-- training_readings
+CREATE INDEX IF NOT EXISTS brin_training_readings_ts ON training_readings USING brin (ts);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_training_readings_dataset_id_ts ON training_readings USING btree (dataset_id, ts);
+
+-- training_runs
+CREATE INDEX IF NOT EXISTS ix_training_runs_campaign_id ON training_runs USING btree (campaign_id);
+CREATE INDEX IF NOT EXISTS ix_training_runs_device_category_id ON training_runs USING btree (device_category_id);
+CREATE INDEX IF NOT EXISTS ix_training_runs_device_class_id ON training_runs USING btree (device_class_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_training_runs_device_id_agent_run_id ON training_runs USING btree (device_id, agent_run_id) WHERE (agent_run_id IS NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_training_runs_device_id_created_at ON training_runs USING btree (device_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_training_runs_model_id ON training_runs USING btree (model_id);
+CREATE INDEX IF NOT EXISTS ix_training_runs_model_version_id ON training_runs USING btree (model_version_id);
+CREATE INDEX IF NOT EXISTS ix_training_runs_scope_schema_key_created_at ON training_runs USING btree (scope, schema_key, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_training_runs_status ON training_runs USING btree (status);
+
 -- user_roles
 CREATE INDEX IF NOT EXISTS ix_user_roles_role_id ON user_roles USING btree (role_id);
 

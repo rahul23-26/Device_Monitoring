@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS model_versions (
     created_at         timestamp with time zone NOT NULL DEFAULT now(),
     updated_at         timestamp with time zone NOT NULL DEFAULT now(),
     released_at        timestamp with time zone NULL,
+    anomaly_threshold  double precision         NULL,
     CONSTRAINT pk_model_versions PRIMARY KEY (id)
 );
 

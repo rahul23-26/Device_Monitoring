@@ -104,6 +104,14 @@ BEGIN
         ('fk_rollback_history_model_versions_to_version_id'),
         ('fk_rollback_history_users_initiated_by'),
         ('fk_system_configurations_users_updated_by'),
+        ('fk_training_datasets_devices_device_id'),
+        ('fk_training_readings_training_datasets_dataset_id'),
+        ('fk_training_runs_deployment_campaigns_campaign_id'),
+        ('fk_training_runs_device_categories_device_category_id'),
+        ('fk_training_runs_device_classes_device_class_id'),
+        ('fk_training_runs_devices_device_id'),
+        ('fk_training_runs_model_versions_model_version_id'),
+        ('fk_training_runs_models_model_id'),
         ('fk_user_roles_roles_role_id'),
         ('fk_user_roles_users_user_id'),
         ('fk_users_organisations_organisation_id'),
@@ -114,5 +122,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing foreign keys: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 103 foreign keys exist';
+    RAISE NOTICE 'OK: all 111 foreign keys exist';
 END $$;

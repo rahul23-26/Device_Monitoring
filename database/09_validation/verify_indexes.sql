@@ -148,6 +148,19 @@ BEGIN
         ('ix_rollback_history_initiated_by'),
         ('ix_rollback_history_to_version_id'),
         ('ix_system_configurations_updated_by'),
+        ('ix_training_datasets_device_id_schema_key'),
+        ('ix_training_datasets_schema_key'),
+        ('brin_training_readings_ts'),
+        ('ix_training_readings_dataset_id_ts'),
+        ('ix_training_runs_campaign_id'),
+        ('ix_training_runs_device_category_id'),
+        ('ix_training_runs_device_class_id'),
+        ('ix_training_runs_device_id_agent_run_id'),
+        ('ix_training_runs_device_id_created_at'),
+        ('ix_training_runs_model_id'),
+        ('ix_training_runs_model_version_id'),
+        ('ix_training_runs_scope_schema_key_created_at'),
+        ('ix_training_runs_status'),
         ('ix_user_roles_role_id'),
         ('ix_users_email'),
         ('ix_users_organisation_id'),
@@ -161,5 +174,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing indexes: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 150 indexes exist';
+    RAISE NOTICE 'OK: all 163 indexes exist';
 END $$;

@@ -60,6 +60,9 @@ BEGIN
         ('roles'),
         ('rollback_history'),
         ('system_configurations'),
+        ('training_datasets'),
+        ('training_readings'),
+        ('training_runs'),
         ('user_roles'),
         ('users'),
         ('webhook_connectors'),
@@ -70,5 +73,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing tables and views: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 59 tables and views exist';
+    RAISE NOTICE 'OK: all 62 tables and views exist';
 END $$;

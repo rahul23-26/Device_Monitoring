@@ -13,6 +13,7 @@ a column or data.
 | `0005_device_data_source.sql` | `20261217160134_DeviceDataSource` | `devices.data_source`, `devices.last_heartbeat_at`, `devices.test_faults`, `inference_telemetry.data_source` (existing rows: `Unknown`, they are never counted as real); view `device_latest_telemetry` |
 | `0006_universal_device_registry.sql` | `20261218052731_UniversalDeviceRegistry` | 21 tables: projects and their devices, device categories, types and manufacturers, relationships (gateway, part of), capabilities with origin and time, protocols, adapter configurations and connections, gateways and their synchronisation, readings in the canonical envelope, health history, device and adapter errors, ONNX metadata with inputs, outputs and validation results, model-to-device compatibility; registry columns on `devices` (type, manufacturer, model number, serial number, firmware, integration mode, connection type). Existing devices keep their rows and get the mode `NativeEdgeAgent` |
 | `0007_device_input_mappings.sql` | `20261218055330_DeviceInputMappings` | Table `device_input_mappings`: which metric of a device fills which element of a model input, with scaling, unit and limits |
+| `0008_automatic_training.sql` | `20261219070045_AutomaticTraining` | 3 tables: `training_datasets` (one per device and set of readings), `training_readings` (a reading every 10 seconds, BRIN index on time), `training_runs` (every automatic training on a device or on the platform: inputs, test result, model version, rollout, status); `model_versions.anomaly_threshold` (the threshold a trained model was tested with, sent in its signed manifest) |
 
 `baseline/mark_migrations_applied.sql` belongs to a new database built from the numbered folders (`02_tables` to
 `06_views`): it records all of the above as applied.
@@ -21,7 +22,7 @@ a column or data.
 
 | Check | Where | Last result |
 |-------|-------|-------------|
-| Migrations apply to an empty database, nothing pending, 58 tables and 1 view | `SchemaIntegrityTests` | passed, PostgreSQL 17.5, 2026-12-18 |
+| Migrations apply to an empty database, nothing pending, 61 tables and 1 view | `SchemaIntegrityTests` | passed, PostgreSQL 17.5, 2026-12-19 |
 | Every script runs twice without error or change | `SchemaIntegrityTests`, `StructuredScriptsTests` | passed |
 | Numbered folders give the same columns, defaults, constraints, indexes, views and comments as the migrations | `StructuredScriptsTests` | passed |
 | Validation scripts pass on a complete schema and name a missing view, index and foreign key | `StructuredScriptsTests` | passed |

@@ -634,6 +634,54 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_datasets_devices_device_id' AND conrelid = 'training_datasets'::regclass) THEN
+        ALTER TABLE training_datasets ADD CONSTRAINT fk_training_datasets_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_readings_training_datasets_dataset_id' AND conrelid = 'training_readings'::regclass) THEN
+        ALTER TABLE training_readings ADD CONSTRAINT fk_training_readings_training_datasets_dataset_id FOREIGN KEY (dataset_id) REFERENCES training_datasets(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_runs_deployment_campaigns_campaign_id' AND conrelid = 'training_runs'::regclass) THEN
+        ALTER TABLE training_runs ADD CONSTRAINT fk_training_runs_deployment_campaigns_campaign_id FOREIGN KEY (campaign_id) REFERENCES deployment_campaigns(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_runs_device_categories_device_category_id' AND conrelid = 'training_runs'::regclass) THEN
+        ALTER TABLE training_runs ADD CONSTRAINT fk_training_runs_device_categories_device_category_id FOREIGN KEY (device_category_id) REFERENCES device_categories(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_runs_device_classes_device_class_id' AND conrelid = 'training_runs'::regclass) THEN
+        ALTER TABLE training_runs ADD CONSTRAINT fk_training_runs_device_classes_device_class_id FOREIGN KEY (device_class_id) REFERENCES device_classes(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_runs_devices_device_id' AND conrelid = 'training_runs'::regclass) THEN
+        ALTER TABLE training_runs ADD CONSTRAINT fk_training_runs_devices_device_id FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_runs_model_versions_model_version_id' AND conrelid = 'training_runs'::regclass) THEN
+        ALTER TABLE training_runs ADD CONSTRAINT fk_training_runs_model_versions_model_version_id FOREIGN KEY (model_version_id) REFERENCES model_versions(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
+    IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_training_runs_models_model_id' AND conrelid = 'training_runs'::regclass) THEN
+        ALTER TABLE training_runs ADD CONSTRAINT fk_training_runs_models_model_id FOREIGN KEY (model_id) REFERENCES models(id) ON DELETE SET NULL;
+    END IF;
+END $$;
+
+DO $$ BEGIN
     IF NOT EXISTS (SELECT FROM pg_constraint WHERE conname = 'fk_user_roles_roles_role_id' AND conrelid = 'user_roles'::regclass) THEN
         ALTER TABLE user_roles ADD CONSTRAINT fk_user_roles_roles_role_id FOREIGN KEY (role_id) REFERENCES roles(id) ON DELETE CASCADE;
     END IF;
