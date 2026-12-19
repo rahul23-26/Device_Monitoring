@@ -12,7 +12,7 @@ A function counts as finished when an automatic test proves it. CI runs everythi
 | AI services | Training, export to ONNX and TFLite with equal results, inference service | pytest | `ai-services` |
 | Console | Session, lists, formats, permissions of pages | Vitest | console `src/**/*.spec.ts` |
 | Browser | Every screen in light, dark, mobile and Hindi; the main work with two users | Playwright in Chrome | console `e2e/` |
-| Complete system | Installation as documented, demonstration with ten native agents, backup, restore, Kubernetes | GitHub Actions on x64 and ARM64 | `.github/workflows/ci.yml` |
+| Complete system | Installation as documented, demonstration with ten native agents on an empty platform, backup, restore, a second start from the demo snapshot with its ten gateways online again, Kubernetes | GitHub Actions on x64 and ARM64 | `.github/workflows/ci.yml` |
 | Load | Telemetry over mutual TLS while people use the console | Node | `scripts/load-test.mjs` |
 | Security | Refused access, tampered packages, limits; scan of packages, images and repository | xUnit, NuGet and npm audit, Trivy | API tests, CI |
 

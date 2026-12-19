@@ -61,6 +61,7 @@ never touched, so later starts and updates keep what you changed.
 | Administrator | `admin` with the password of **this** installation (`secrets/Bootstrap__AdminPassword`); the snapshot holds no password for it |
 | Other users of the snapshot | Keep their passwords from the demo platform. Sign in as `admin` and give them new ones under Users & Roles |
 | Devices of the snapshot | Show as offline: they belong to the demo platform. New devices register as usual (Devices > Add device) |
+| Simulated gateways of the snapshot (`demo-gw-001` to `demo-gw-010`) | Come online again with `docker compose --profile demo up -d`: the simulated fleet of this installation revokes their old certificates and enrols them under the same codes, so their history stays with them |
 | Models of the snapshot | Keep their signatures: the packages verify with the public key that comes with the snapshot; new packages are signed with the key of this installation |
 | Not in the snapshot | Private keys, secrets, sign-in sessions, open enrolment tokens |
 
