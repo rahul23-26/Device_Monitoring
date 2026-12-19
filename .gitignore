@@ -54,3 +54,7 @@ Thumbs.db
 # Local dev CA / local state
 .local/
 infrastructure/docker/demo-data/.snapshot-work/
+
+# Jenkins (infrastructure/jenkins): passwords and settings of one installation
+infrastructure/jenkins/secrets/
+infrastructure/jenkins/.env

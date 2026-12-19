@@ -1,0 +1,52 @@
+# Jenkins for EdgeAI: free CI and CD on any machine with Docker (a server, the deployment server, a PC). See README.md.
+#   ./setup.sh && docker compose up -d --build        then http://localhost:8090/  user admin, password in secrets/jenkins-admin-password
+name: edgeai-jenkins
+
+services:
+  # The Docker engine of the pipeline. Everything the pipeline builds and starts lives in here and not on the machine
+  # itself: the ports of the test installation (80, 443, 7443, 8883) never meet an installation that runs on the machine.
+  docker:
+    image: docker:29-dind
+    restart: unless-stopped
+    privileged: true
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    volumes:
+      - certs:/certs/client
+      - home:/var/jenkins_home # the same path as in Jenkins, so folders of the workspace can be mounted into containers
+      - engine:/var/lib/docker
+    networks:
+      default:
+        aliases: [docker, edgeai.test] # edgeai.test: the name under which the pipeline reaches the installation it tests
+    healthcheck:
+      test: ["CMD", "docker", "info"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  jenkins:
+    build: .
+    image: edgeai/jenkins:${EDGEAI_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      docker: { condition: service_healthy }
+    environment:
+      DOCKER_HOST: tcp://docker:2376
+      DOCKER_CERT_PATH: /certs/client
+      DOCKER_TLS_VERIFY: "1"
+      JENKINS_PUBLIC_URL: ${JENKINS_PUBLIC_URL:-http://localhost:8090/}
+      EDGEAI_REPO_URL: ${EDGEAI_REPO_URL:-https://github.com/rahul23-26/Device_Monitoring.git}
+      EDGEAI_REPO_BRANCH: ${EDGEAI_REPO_BRANCH:-developement-backend}
+      EDGEAI_REPO_USER: ${EDGEAI_REPO_USER:-none}
+      EDGEAI_REPO_CREDENTIALS: ${EDGEAI_REPO_CREDENTIALS:-}
+    secrets: [jenkins-admin-password, repository-token]
+    volumes:
+      - certs:/certs/client:ro
+      - home:/var/jenkins_home
+    ports: ["${JENKINS_BIND:-127.0.0.1}:${JENKINS_PORT:-8090}:8080"]
+
+volumes: { certs: , home: , engine: }
+
+secrets:
+  jenkins-admin-password: { file: ./secrets/jenkins-admin-password }
+  repository-token: { file: ./secrets/repository-token }

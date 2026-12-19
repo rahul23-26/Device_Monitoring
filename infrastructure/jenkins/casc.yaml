@@ -1,0 +1,47 @@
+# Jenkins configuration as code: one administrator, and the pipeline job "edgeai" that reads the Jenkinsfile of the repository.
+# Values come from the environment of the service "jenkins" (compose.yml) and from files in secrets/.
+jenkins:
+  systemMessage: "EdgeAI: the job \"edgeai\" builds, tests and installs the platform, and deploys it when asked to."
+  numExecutors: 1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: "${readFile:/run/secrets/jenkins-admin-password}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+credentials:
+  system:
+    domainCredentials:
+      - credentials:
+          # Only needed for a private repository: user name in .env (EDGEAI_REPO_USER), token in secrets/repository-token.
+          - usernamePassword:
+              scope: GLOBAL
+              id: repository
+              description: Read access to the repository
+              username: "${EDGEAI_REPO_USER:-none}"
+              password: "${readFile:/run/secrets/repository-token}"
+unclassified:
+  location:
+    url: "${JENKINS_PUBLIC_URL:-http://localhost:8090/}"
+jobs:
+  - script: |
+      pipelineJob('edgeai') {
+        description('Build, tests, complete installation with the five-step demonstration, scans, and the deployment. Defined by the Jenkinsfile of the repository.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('${EDGEAI_REPO_URL:-https://github.com/rahul23-26/Device_Monitoring.git}')
+                  credentials('${EDGEAI_REPO_CREDENTIALS:-}')
+                }
+                branch('${EDGEAI_REPO_BRANCH:-developement-backend}')
+              }
+            }
+            scriptPath('Jenkinsfile')
+          }
+        }
+      }

@@ -1,0 +1,13 @@
+# Addition for the deployment server: the stage "Deploy" then starts the platform with the Docker engine of the server
+# itself, from a folder that has the same path on the server and in Jenkins.
+#   docker compose -f compose.yml -f compose.server.yml up -d --build
+#   .env: EDGEAI_DEPLOY_DIR=/opt/edgeai   DOCKER_GID=<group id of /var/run/docker.sock on the server: stat -c %g /var/run/docker.sock>
+services:
+  jenkins:
+    group_add: ["${DOCKER_GID:?set DOCKER_GID in .env}"]
+    environment:
+      EDGEAI_DEPLOY_DOCKER_HOST: unix:///var/run/docker-server.sock
+      EDGEAI_DEPLOY_DIR: ${EDGEAI_DEPLOY_DIR:-/opt/edgeai}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker-server.sock
+      - ${EDGEAI_DEPLOY_DIR:-/opt/edgeai}:${EDGEAI_DEPLOY_DIR:-/opt/edgeai}
