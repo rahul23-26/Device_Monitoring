@@ -109,6 +109,7 @@ jobs:
         working-directory: infrastructure/docker
         run: |
           ./setup.sh edgeai.test
+          echo "EDGEAI_DEMO_DATA=none" >> .env # the demonstration measures an empty platform; the demo snapshot has its own step below
           echo "127.0.0.1 edgeai.test" | sudo tee -a /etc/hosts
           docker compose --profile demo --profile monitoring build -q
           docker compose up -d --wait --wait-timeout 300 || { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | sed 's/^/::error::/'; docker compose logs --tail 5 api gateway broker | sed 's/^/::error::/' | head -20; exit 1; }
@@ -159,6 +160,21 @@ jobs:
             echo "::notice::$image: no critical vulnerability with a fix"
           done
           docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:latest fs --quiet --scanners secret --skip-dirs infrastructure/docker/secrets --exit-code 1 /repo
+      - name: Start again from the demo snapshot
+        # What a fresh clone gets by default: the data of the demo platform. Its ten gateways hold certificates of that
+        # platform, so the simulated fleet of this installation enrols them again under their own codes.
+        working-directory: infrastructure/docker
+        run: |
+          docker compose --profile demo --profile monitoring down -v > /dev/null 2>&1
+          sed -i '/^EDGEAI_DEMO_DATA=/d' .env
+          docker compose up -d --wait --wait-timeout 300 || { docker compose ps -a --format '{{.Service}} {{.State}} {{.Health}}' | sed 's/^/::error::/'; docker compose logs --tail 5 demo-data api | sed 's/^/::error::/' | head -20; exit 1; }
+          count() { docker compose exec -T database psql -U edgeai -d edgeai -tAc "select count(*) from $1"; }
+          devices=$(count devices); versions=$(count model_versions); campaigns=$(count deployment_campaigns)
+          echo "::notice::snapshot: $devices devices, $versions model versions, $campaigns rollouts"
+          [ "$devices" -ge 10 ] && [ "$versions" -gt 0 ] && [ "$campaigns" -gt 0 ]
+          docker compose run --rm -T fleet --only-fleet 2>&1 | tee fleet.log; result=${PIPESTATUS[0]}
+          grep -E '^\| ' fleet.log | sed "s/^/::$([ $result = 0 ] && echo notice || echo error)::/" | head -5
+          [ $result = 0 ] || { docker compose logs --tail 8 api | sed 's/^/::error::/'; exit 1; }
       - name: Install with Helm on Kubernetes
         if: matrix.runner == 'ubuntu-24.04'
         run: |
