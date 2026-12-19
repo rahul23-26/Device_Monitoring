@@ -89,7 +89,25 @@ from the agent's log and the platform's tables. Nobody clicked anything.
 | 18:35:10 | Platform | Rollout successful after the health window; the run is marked Deployed at 18:35:30 |
 
 From the start of the training to the model running on the device: 57 seconds. In its first 15 minutes the model scored 2,330
-samples and flagged 1.
+samples and flagged 1; in its first hour 11,606 and 17 (0.15%).
+
+## The first shared models
+
+The same evening on the nine simulated gateways of the local demo (agent 0.3.1, 16 sensor inputs, model in use
+`vibration-anomaly-ae` 1.1.0). Six are of the class Industrial PC gateway (x86-64), three of Compact ARM gateway (arm64).
+
+- 19:17:39 to 19:18:16: each gateway trained on its 1,096 to 1,115 readings and scored the new model and the model in use on
+  its newest 219 to 223 readings. Neither flagged one, so every run is reported as Kept: "the model in use still fits (0.0 %
+  false alarms, the new one 0.0 %)". No model was sent.
+- 19:34: the platform's shared training, which runs every 30 minutes, found two groups: one per class, with the same inputs.
+
+| Shared model | Devices | Readings to train / held out | Threshold | Test on the held-out readings and 400 faults made from them |
+|--------------|---------|------------------------------|-----------|--------------------------------------------------------------|
+| `shared-gateway-arm64-c73eeeff7b11` 1.0.1 | 3 | 2,854 / 712 | 3.33 | No false alarm, 359 faults found (90%), AUC 1.000 |
+| `shared-gateway-x64-c73eeeff7b11` 1.0.1 | 6 | 5,726 / 1,427 | 3.42 | No false alarm, 349 faults found (87%), AUC 0.9999 |
+
+No input was left out: the gateways deliver the same 16 inputs at the same levels. Both models are released and wait on the
+Training page until a person distributes them.
 
 ## Settings
 
