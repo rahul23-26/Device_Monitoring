@@ -1,0 +1,107 @@
+# Automatic training on every device
+
+From agent version 0.3.0 and platform migration `20261219070045_AutomaticTraining`. Console: Models > Automatic Training (`/training`).
+
+A device that is connected and enrolled needs no model made for it by hand. Its agent keeps its readings, sends them to the
+platform and trains a model of its own readings. The platform signs that model, tests it and rolls it out back to the device,
+with health checks and automatic rollback. Devices of one kind that deliver the same readings also get one shared model,
+trained on the platform. A person distributes the shared model.
+
+Nothing assumes one model or one set of inputs for all devices. Each device trains on the readings it actually delivers,
+for example 12 system metrics of a PC or 4 values of a pump read over MQTT. A model is tied to that set of readings by its
+schema key. Devices are grouped for a shared model only when their class and their schema key are the same.
+
+## Words
+
+| Word | Meaning |
+|------|---------|
+| Reading | One sample of all values of a device, kept every 10 seconds (the sensor source delivers more often; the others are dropped) |
+| Inputs, feature set | The names of the values of a reading, in ordinal order. A model's input vector has this order |
+| Schema key | The first 12 hexadecimal digits of SHA-256 over the sorted input names. The same inputs give the same key on every device |
+| Dataset | The readings of one device for one schema key: on the device (CSV files) and on the platform (`training_readings`) |
+| Holdout | The newest 20% of the readings. A model is trained on the older ones and tested on these |
+| False-alarm rate | Share of the holdout readings (normal operation) that the model flags at its threshold |
+| Own model | `auto-<device code>`, trained on the device on its own readings, version `1.0.N` |
+| Shared model | `shared-<class>-<schema key>`, trained on the platform on the readings of several devices |
+
+## On each device (agent)
+
+| Step | What happens | Setting (`agent.json` / `EDGEAGENT_Agent__*`) |
+|------|--------------|----------------------------------------------|
+| Collect | Every sensor sample goes through the inference pipeline. One sample every 10 seconds is appended to `data/training/readings-yyyyMMdd-HHmmss.csv` (header `ts` and the input names). A new file starts each day and whenever the inputs change. Files older than 7 days are deleted | `TrainingReadingSeconds` 10, `TrainingKeepDays` 7 |
+| Send | Every 60 seconds the readings not sent yet go to `POST /api/agent/training/readings`, at most 500 per request. The time of the last reading sent is kept in `data/training/upload.position`, so a restart or a time without network sends exactly what is missing. A platform without the endpoint is asked again every 10 minutes | `TrainingUploadReadings` true |
+| Decide | Every 15 minutes: training is due when 1,080 readings (3 hours) are kept and no model was trained yet for these inputs, or when 8,640 new readings (one day) came in since the last training | `TrainingCheckMinutes` 15, `TrainingMinSamples` 1080, `TrainingRetrainSamples` 8640 |
+| Train | A linear auto-encoder (principal components that explain 80% of the variance, as ReLU pairs) on the older 80% of up to 7 days of readings. Threshold: 3 times the 99th percentile of the training scores, at least 1 | |
+| Test | The new model and the model in use are scored on the same newest 20%. The model in use runs in its own runtime with the threshold it runs with on the device | `TrainingMaxFalseAlarmRate` 0.02 |
+| Compare | The new model fails above 2% false alarms: run reported as rejected. It replaces the model in use when no model runs, when the model in use needs inputs the device does not deliver, when the model in use is above 2%, or when the new one has at least 0.5 percentage points fewer false alarms. Otherwise the model in use stays: run reported as kept | |
+| ONNX | A replacing model is written as ONNX (opset 13: standardise, MatMul and Relu, mean squared error as output `reconstruction_error`) and kept in `data/training/models/` (the newest 5) | |
+| Report | Every run goes to `POST /api/agent/training/runs` with inputs, sizes, components, threshold, both false-alarm rates and the version in use. A replacing model also carries its ONNX file (base64) and the statistics of its inputs. The report is kept in `data/training/pending-run.json` until the platform has it | |
+| Run | The device runs the model only when it arrives as a signed package through a rollout, like any other model. The threshold it was tested with travels in the signed manifest (`anomalyThreshold`) and replaces the device setting while this model runs | |
+
+Set `Training` to false to stop training on a device. It then still sends its readings unless `TrainingUploadReadings` is false.
+
+## On the platform
+
+| Step | What happens |
+|------|--------------|
+| Datasets | `POST /api/agent/training/readings` stores each reading once per device, schema key and time (to the microsecond), so a resent batch adds nothing. Readings with a wrong number of values, values that are not numbers, more than 5 minutes in the future or older than 30 days are skipped without an error. The readings stay 14 days (`training.readings_retention_days`) |
+| Own model | The training worker (every 30 s, job `training-register`) takes each reported model as the user `auto-training`, a system account that cannot sign in. Steps: register as the next version `1.0.N` of `auto-<device code>`; package, sign and verify; test it on the device's newest 2,000 readings on the platform, with faults made by moving a third of the inputs 4 to 8 standard deviations; release. Then a rollout to the group `Only <device code>` with 100% canary and automatic rollback |
+| Approval | A rollout of an own model trained on the device does not wait for approval (`training.auto_deploy_device_models`, true). The rollout still checks health and rolls back. Set the setting to false and these models wait on the Training page like shared models |
+| Same model | A model with exactly the same file as an earlier version (the same readings) is rejected as "Nothing new" |
+| Shared model | Every 30 minutes (job `training-shared`, or "Train Now" on the Training page) for each class and schema key with at least 2 devices (`training.shared_min_devices`) with at least 1,080 readings (`training.min_samples`). It runs again when a device joined, the readings grew by 25% (`training.shared_retrain_growth`) or a failed run is an hour old. Inputs that describe the machine rather than its behaviour are left out: an input whose level differs between devices by more than twice its spread on each device, such as disk use, installed memory or process count. The newest 20% of each device is held out. The model must keep the false alarms of at least 2 devices at or below 2% (`training.max_false_alarm_rate`). It is registered, signed, tested on the held-out readings of the devices it fits, and released. Then it waits for a person |
+| Distribute | "Distribute" on the Training page (`deployments.manage`) prepares a rollout of the shared model to the devices it fits. The rollout is started and, where required, approved like any other |
+| Follow | `training-register` also follows the rollouts: successful marks the run Deployed; failed, rolled back or cancelled marks it Rolled back (the device runs its previous model) |
+| Retention | Job `training-prune` deletes readings past the retention period and recounts the datasets |
+
+Statuses of a run: Received (the device sent a model), Kept (the model in use stays), Rejected (failed a test, or nothing new),
+Failed (could not be finished; the reason says why), Waiting for distribution, Rolling out, Deployed, Rolled back.
+
+Every model is tied to the device ID (own models), the device class and category, the input names and schema key, and the
+model version. The training run records these, the Training page and `GET /api/training/runs` show them, and the release notes
+of each version repeat them.
+
+## Settings
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `training.enabled` | true | The platform registers reported models and trains shared models |
+| `training.auto_deploy_device_models` | true | Own models of a device are rolled out to it without approval |
+| `training.min_samples` | 1080 | Readings a device needs before it counts for a shared model |
+| `training.shared_min_devices` | 2 | Devices a shared model must fit |
+| `training.max_false_alarm_rate` | 0.02 | Highest false-alarm rate of a shared model on each device's newest readings |
+| `training.shared_retrain_growth` | 0.25 | Growth of the readings after which a shared model is trained again |
+| `training.readings_retention_days` | 14 | Days the platform keeps training readings |
+
+## Why the platform's test uses real readings here
+
+The platform's usual model test (`EvaluationService`) draws each input of a "normal" sample on its own from the histogram of
+the training data. That keeps the spread of each input but not how inputs move together. A model of a real PC has learnt, for
+example, that network traffic follows CPU load, so it flags such random combinations. In the tests one such model flagged 17% of
+these samples, although it had passed its test on the device's real readings. For trained models the test therefore uses real
+readings: those of the device, or the held-out readings for a shared model. The faults are made from those readings. Uploads
+made by hand are tested as before.
+
+## Database
+
+Tables `training_datasets`, `training_readings` (BRIN index on time) and `training_runs`, and the column
+`model_versions.anomaly_threshold`. Scripts: `database/02_tables/033_automatic_training.sql`,
+`database/08_migrations/0008_automatic_training.sql`.
+
+## Limits
+
+- One model type: the linear auto-encoder for anomaly detection. Other tasks, such as classification or forecasting, are not
+  trained automatically.
+- A device that does not send its readings (`TrainingUploadReadings` false) has its model tested on the platform with
+  generated samples, which a model of correlated readings may fail.
+- Shared groups and shared runs are shown to platform users only. Users of an organisation see the datasets and runs of
+  their own devices.
+
+## Tests
+
+`TrainingTests` (agent): the computed score equals the ONNX Runtime output; holdout split; comparison rules; inputs left out
+of shared models; the reading log (one per 10 s, files per feature set, restart, retention); upload with retry and position;
+training when due, the report kept until sent, the model in use kept when the new one is not better, replaced when the
+device's behaviour changed. `TrainingApiTests` (platform, PostgreSQL): idempotent readings; a reported model registered,
+released and rolled out without approval although approval is required; rolled back when it fails on the device; "nothing new"
+for the same model; deployed; a shared model trained without the machine-specific input and distributed by a person; who may
+call what. Console: `features/training/training.spec.ts`.

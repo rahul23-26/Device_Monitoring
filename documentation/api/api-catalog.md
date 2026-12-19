@@ -106,6 +106,8 @@ Device identity comes only from the client certificate: chain to the device CA, 
 | GET | `/api/agent/commands` | mTLS:device | Commands waiting for the calling device, `?wait=0..25` seconds (long poll). Used when the device has no MQTT session; a command that arrives both ways runs once |
 | GET | `/api/agent/ping` | mTLS:device | Connectivity probe for the buffer's reconnect logic |
 | POST | `/api/agent/errors` | mTLS:device | The device's error log (agent 0.2.0): `{ errors: [{ component, code, category, severity, message, detail, firstAt, lastAt, count, fixed, fix }] }`, at most 100, `204`; `422` above 100. Open reports join the open `DeviceError` of the same device, component and code (count, last time) or open one, with a `device.error` alert from severity Error; `fixed: true` closes it as Resolved by nobody, shown as "Fixed automatically" (`fixedAutomatically` in `GET /api/errors`). Text is cleaned (names `[a-z0-9._-]`, lengths, control characters, future times). See `deployment/agent-background-and-self-healing.md` |
+| POST | `/api/agent/training/readings` | mTLS:device | Training readings of the device (agent 0.3.0), every 60 s: `{ features: [names in ordinal order, 2 to 64, `[A-Za-z0-9._:-]`], readings: [{ ts, values[] }] (at most 1000), deviceSampleCount }` -> `{ added }`. Stored once per device, schema key (SHA-256 of the names) and time to the microsecond; unusable readings (wrong length, not finite, more than 5 min ahead, older than 30 days) are skipped. `422` for invalid names or more than 1000 readings. 4 MB limit. See `modules/automatic-training.md` |
+| POST | `/api/agent/training/runs` | mTLS:device | Result of a training run on the device: `{ runId, startedAt, finishedAt, outcome: candidate\|kept\|rejected\|failed, reason, features, samples, trainingSamples, holdoutSamples, components, explainedVariance, threshold, falseAlarmRate, currentFalseAlarmRate, currentModelVersion, baseline, modelBase64 }` -> `{ status }`. A candidate needs `threshold` > 0 and the ONNX file (base64, at most 5 MB); it is registered, tested and rolled out by the training worker. The same `runId` again answers the stored status. 8 MB limit |
 
 ## 6. Deployments (DOM-04)
 
@@ -237,6 +239,18 @@ A field that nobody supplied is `null`, never an empty or guessed value. Adapter
 | GET | `/api/errors` | telemetry.read | Errors of devices and adapters in one form; `projectId`, `categoryId`, `deviceId`, `gatewayId`, `modelId`, `severity`, `errorCategory`, `resolution`, `kind`, `from`, `to`, `search` |
 | GET | `/api/errors/summary` | telemetry.read | Open errors by severity, acknowledged ones; `projectId` |
 | PUT | `/api/errors/{kind}/{id}/resolution` | devices.manage | `Open`, `Acknowledged` or `Resolved` |
+
+## 9c. Automatic training
+
+Shared groups and shared runs are visible to platform users only; users of an organisation see the datasets and runs of their own devices.
+
+| Method | Path | Access | Purpose |
+|--------|------|--------|---------|
+| GET | `/api/training/overview` | models.read | Settings, the dataset of every device (readings on the platform and on the device, inputs, schema key, last reading, model in use, whether it is its own), groups of devices that can share a model with their state, the 20 newest runs, counts |
+| GET | `/api/training/runs` | models.read | Training runs, newest first; `deviceId`, `scope` (`Device`, `Shared`), `status`, paging. Each run: where it was trained, devices, inputs and left-out inputs, sizes, components, threshold, false-alarm rates (new model, model in use, per device for a shared model), model and version, rollout, status and reason |
+| GET | `/api/training/runs/{id}` | models.read | One run |
+| POST | `/api/training/shared/{groupKey}/train` | models.manage | Trains the shared model of the group now (`groupKey` = `<class code>.<schema key>`). Platform users only. Audit `training.train_shared` |
+| POST | `/api/training/runs/{id}/distribute` | deployments.manage | A released model waiting for distribution: prepares a rollout (Draft) to the devices it fits, started and approved like any other. `422` when the run is not waiting. Audit `training.distribute` |
 
 ## 10. Permission catalog
 
