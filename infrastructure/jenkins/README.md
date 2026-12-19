@@ -74,8 +74,9 @@ The token stays in `secrets/`, which git ignores. It never belongs in `.env`, th
 
 ## Deployment (CD)
 
-**Rehearsal, anywhere.** Run the job with `DEPLOY` ticked. The platform starts inside the engine of the pipeline and
-the stage waits until `/health/ready` answers 200. Nothing is published on the machine.
+**Rehearsal, anywhere.** Run the job with `DEPLOY` ticked. The platform starts inside the engine of the pipeline, the
+stage waits until `/health/ready` answers 200, and then removes the platform again: nothing is published on the machine,
+so nobody could reach it, and it would take the memory of the next run.
 
 **On the deployment server.** Jenkins then starts the platform with the Docker engine of the server itself:
 
@@ -86,8 +87,8 @@ docker compose -f compose.yml -f compose.server.yml up -d --build
 ```
 
 Each run with `DEPLOY` copies the tested sources to `/opt/edgeai` and runs
-`docker compose -f docker-compose.prod.yml --profile prod up -d --build` there. The data of the platform is in volumes
-and stays; only the containers are renewed. The console is then on `http://<server>:<DEPLOY_PORT>/`.
+`docker compose -p edgeai-prod -f docker-compose.prod.yml --profile prod up -d --build` there. The data of the platform is
+in volumes and stays; only the containers are renewed. The console is then on `http://<server>:<DEPLOY_PORT>/`.
 
 To deploy every commit that passes, change the default of `DEPLOY` in the Jenkinsfile to `true`.
 
