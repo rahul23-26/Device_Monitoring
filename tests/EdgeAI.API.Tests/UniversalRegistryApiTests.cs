@@ -240,8 +240,16 @@ public sealed class UniversalRegistryApiTests(TestDatabase db) : IDisposable
         Assert.NotNull(current.Detail);
         Assert.Null(voltage.GatewayId); // read by the platform itself, so no gateway is named
 
-        await host.ReconcileAsync(CancellationToken.None);
-        var health = (await admin.GetFromJsonAsync<DeviceHealthViewDto>($"/api/registry/devices/{id}/health", ApiFactory.Json))!;
+        // The runner stores a read first and counts it afterwards, so the count can follow the readings by a moment.
+        DeviceHealthViewDto health;
+        for (var attempt = 0; ; attempt++)
+        {
+            await host.ReconcileAsync(CancellationToken.None);
+            health = (await admin.GetFromJsonAsync<DeviceHealthViewDto>($"/api/registry/devices/{id}/health", ApiFactory.Json))!;
+            if (health.Connection?.ReadingsPublished >= 3 || attempt >= 40) break;
+            await Task.Delay(250);
+        }
+
         Assert.Equal("Online", health.Status);
         Assert.Equal("Connected", health.Connection!.State);
         Assert.True(health.Connection.ReadingsPublished >= 3);
