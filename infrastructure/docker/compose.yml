@@ -64,7 +64,7 @@ services:
     image: edgeai/api:${EDGEAI_VERSION:-latest}
     build:
       context: ../..
-      dockerfile: infrastructure/docker/api.Dockerfile
+      dockerfile: backend/Dockerfile
     depends_on:
       database: { condition: service_healthy }
       broker: { condition: service_healthy }

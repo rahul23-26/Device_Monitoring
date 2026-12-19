@@ -54,7 +54,7 @@ images:
   script:
     - apk add --no-cache git
     - '[ -d frontend/edge-ai-dashboard ] || { git fetch --depth 1 origin "$CONSOLE_BRANCH" && git checkout FETCH_HEAD -- frontend; }'
-    - docker build -f infrastructure/docker/api.Dockerfile -t "$CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA" .
+    - docker build -f backend/Dockerfile -t "$CI_REGISTRY_IMAGE/api:$CI_COMMIT_SHORT_SHA" .
     - docker build -f infrastructure/docker/edge-agent.Dockerfile -t "$CI_REGISTRY_IMAGE/agent:$CI_COMMIT_SHORT_SHA" .
     - docker build -t "$CI_REGISTRY_IMAGE/console:$CI_COMMIT_SHORT_SHA" frontend/edge-ai-dashboard
     - for i in api agent console; do docker push "$CI_REGISTRY_IMAGE/$i:$CI_COMMIT_SHORT_SHA"; done
