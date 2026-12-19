@@ -4,8 +4,33 @@ namespace EdgeAI.Integration.Tests;
 
 internal sealed class Collector : ITelemetrySink, IErrorSink
 {
-    public List<TelemetryEnvelope> Envelopes { get; } = [];
-    public List<NormalizedError> Errors { get; } = [];
+    private readonly List<TelemetryEnvelope> _envelopes = [];
+    private readonly List<NormalizedError> _errors = [];
+
+    /// <summary>A copy: the runner under test keeps publishing while a test reads what has arrived so far.</summary>
+    public IReadOnlyList<TelemetryEnvelope> Envelopes
+    {
+        get
+        {
+            lock (_envelopes)
+            {
+                return [.. _envelopes];
+            }
+        }
+    }
+
+    /// <summary>A copy, for the same reason.</summary>
+    public IReadOnlyList<NormalizedError> Errors
+    {
+        get
+        {
+            lock (_errors)
+            {
+                return [.. _errors];
+            }
+        }
+    }
+
     public int PayloadsKept { get; private set; }
 
     public Task<string?> KeepPayloadAsync(SourceContext context, ReadOnlyMemory<byte> payload, string? format, CancellationToken ct)
@@ -16,9 +41,9 @@ internal sealed class Collector : ITelemetrySink, IErrorSink
 
     public Task PublishAsync(IReadOnlyList<TelemetryEnvelope> envelopes, CancellationToken ct)
     {
-        lock (Envelopes)
+        lock (_envelopes)
         {
-            Envelopes.AddRange(envelopes);
+            _envelopes.AddRange(envelopes);
         }
 
         return Task.CompletedTask;
@@ -26,9 +51,9 @@ internal sealed class Collector : ITelemetrySink, IErrorSink
 
     public Task ReportAsync(NormalizedError error, CancellationToken ct)
     {
-        lock (Errors)
+        lock (_errors)
         {
-            Errors.Add(error);
+            _errors.Add(error);
         }
 
         return Task.CompletedTask;
@@ -77,8 +102,9 @@ public class AdapterRunnerTests
 
         await device.DisposeAsync();
         await UntilAsync(() => sink.Errors.Count > 0 && runner.Health.State != ConnectionState.Connected);
-        Assert.All(sink.Errors, e => Assert.Equal(ErrorCategory.Connection, e.Category));
-        Assert.All(sink.Errors, e => Assert.Equal((context.DeviceId, context.GatewayId, "adapter.modbus-tcp"), (e.DeviceId, e.GatewayId, e.Component)));
+        var errors = sink.Errors;
+        Assert.All(errors, e => Assert.Equal(ErrorCategory.Connection, e.Category));
+        Assert.All(errors, e => Assert.Equal((context.DeviceId, context.GatewayId, "adapter.modbus-tcp"), (e.DeviceId, e.GatewayId, e.Component)));
         Assert.NotNull(runner.Health.LastErrorCode);
         Assert.True(runner.Health.BadReadings > 0);
 

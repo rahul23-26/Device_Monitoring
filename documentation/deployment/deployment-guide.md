@@ -180,6 +180,12 @@ the browser uses HTTPS. No MQTT broker: devices fetch their commands over HTTPS.
 real devices outside the server cannot connect; the simulated gateways run next to the platform and reach it inside the
 project network. No backup service and no monitoring profile. For a server of your own use section A.
 
+**What the Devices page shows there.** The ten simulated gateways come online within a minute. Those the demo snapshot knows
+(`demo-gw-002` to `demo-gw-010`) start with an empty disk, say so to the platform, and get back the model version of their
+last rollout: their model readings start about two minutes after the start. `demo-gw-001` is new to the snapshot and runs no
+model until a rollout sends it one. The real PCs of the snapshot (`WS-01`, `DEV-...`) stay offline: they report to the
+platform they were registered on, and a device outside the server cannot reach a portal deployment.
+
 **From the pipeline.** The Jenkins job runs the same command in its stage Deploy, with the version that passed all tests, on
 the server Jenkins runs on: [infrastructure/jenkins/README.md](../../infrastructure/jenkins/README.md), section "Deployment (CD)".
 
