@@ -4,6 +4,7 @@ using EdgeAI.EdgeAgent.Deployment;
 using EdgeAI.EdgeAgent.Sensors;
 using EdgeAI.EdgeAgent.Simulation;
 using EdgeAI.EdgeAgent.Telemetry;
+using EdgeAI.EdgeAgent.Training;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Manifest;
 using Microsoft.Extensions.Logging;
@@ -24,7 +25,8 @@ public sealed class InferencePipeline(
     SqliteBuffer buffer,
     FaultInjection faults,
     IOptions<AgentOptions> options,
-    ILogger<InferencePipeline> logger)
+    ILogger<InferencePipeline> logger,
+    ReadingLog? readings = null)
 {
     private readonly Random _faultRandom = new(99);
     private volatile bool _reload;
@@ -93,6 +95,7 @@ public sealed class InferencePipeline(
             await foreach (var sample in sensors.ReadAsync(reading))
             {
                 recorder?.Append(sample);
+                readings?.Append(sample);
                 if (_reload)
                 {
                     _reload = false;
@@ -148,7 +151,8 @@ public sealed class InferencePipeline(
                         continue;
                     }
 
-                    window.RecordSuccess(sample, output.LatencyMs, score, score > config.AnomalyThreshold, rawBytes);
+                    // A model that was tested with its own threshold (automatic training) is judged by it, not by the device setting.
+                    window.RecordSuccess(sample, output.LatencyMs, score, score > (manifest.AnomalyThreshold ?? config.AnomalyThreshold), rawBytes);
                 }
                 catch (InferenceException ex)
                 {

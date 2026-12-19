@@ -9,6 +9,7 @@ using EdgeAI.EdgeAgent.Platform;
 using EdgeAI.EdgeAgent.Problems;
 using EdgeAI.EdgeAgent.Simulation;
 using EdgeAI.EdgeAgent.Telemetry;
+using EdgeAI.EdgeAgent.Training;
 using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -34,6 +35,8 @@ public sealed class AgentWorker(
     ProblemUploader problems,
     WindowsEventLog eventLog,
     SelfHealer healer,
+    ReadingUploader readingUploader,
+    AutoTrainer trainer,
     AgentState state,
     IHostApplicationLifetime lifetime,
     ILogger<AgentWorker> logger) : BackgroundService
@@ -75,6 +78,8 @@ public sealed class AgentWorker(
             Guard("problems", problems.RunAsync(stoppingToken)),
             Guard("eventlog", eventLog.RunAsync(stoppingToken)),
             Guard("selfhealing", healer.RunAsync(stoppingToken)),
+            Guard("training-readings", readingUploader.RunAsync(stoppingToken)),
+            Guard("training", trainer.RunAsync(stoppingToken)),
             stopWatch,
         };
         await Task.WhenAll(tasks);

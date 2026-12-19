@@ -8,6 +8,7 @@ using EdgeAI.EdgeAgent.Problems;
 using EdgeAI.EdgeAgent.Sensors;
 using EdgeAI.EdgeAgent.Simulation;
 using EdgeAI.EdgeAgent.Telemetry;
+using EdgeAI.EdgeAgent.Training;
 using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -86,6 +87,9 @@ public static class AgentServices
         services.AddSingleton<CommandDispatcher>();
         services.AddSingleton<HttpCommandPoller>();
         services.AddSingleton<TargetPoller>();
+        services.AddSingleton<ReadingLog>();
+        services.AddSingleton<ReadingUploader>();
+        services.AddSingleton<AutoTrainer>();
         services.AddSingleton<InferencePipeline>();
         services.AddSingleton<TelemetryUploader>();
         services.AddSingleton<ProblemUploader>();

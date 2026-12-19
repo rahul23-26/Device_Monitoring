@@ -151,6 +151,24 @@ public sealed class PlatformApiClient : IDisposable
         await EnsureSuccessAsync(response, ct);
     }
 
+    /// <summary>Training readings of this device for its dataset on the platform (POST /api/agent/training/readings); returns how many were new.</summary>
+    public async Task<int> SendTrainingReadingsAsync(AgentReadingBatch batch, CancellationToken ct)
+    {
+        using var response = await Client.PostAsJsonAsync("/api/agent/training/readings", batch, AgentJsonContext.Default.AgentReadingBatch, ct);
+        await EnsureSuccessAsync(response, ct);
+        var ack = await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.TrainingReadingsAck, ct);
+        return ack?.Added ?? 0;
+    }
+
+    /// <summary>Result of a training run on this device, with the new model when it should replace the one in use (POST /api/agent/training/runs).</summary>
+    public async Task<string> ReportTrainingRunAsync(AgentTrainingRun run, CancellationToken ct)
+    {
+        using var response = await Client.PostAsJsonAsync("/api/agent/training/runs", run, AgentJsonContext.Default.AgentTrainingRun, ct);
+        await EnsureSuccessAsync(response, ct);
+        var ack = await response.Content.ReadFromJsonAsync(AgentJsonContext.Default.TrainingRunAck, ct);
+        return ack?.Status ?? string.Empty;
+    }
+
     /// <summary>The command that brings this device to the model the platform expects it to run (GET /api/agent/target); null when it runs it already.</summary>
     public async Task<DeviceCommand?> GetTargetAsync(CancellationToken ct)
     {

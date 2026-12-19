@@ -72,9 +72,29 @@ public sealed class AgentOptions
     /// <summary>Renew the device certificate when fewer than this many days remain (platform default certificates.renew_before_days = 14).</summary>
     public int CertificateRenewBeforeDays { get; set; } = 14;
 
+    /// <summary>
+    /// Automatic training: the agent keeps a reading every <see cref="TrainingReadingSeconds"/> seconds in data/training (7 days), sends
+    /// them to the platform, and trains a model of this device's own readings once it has enough new ones. A model that passes its test on
+    /// the newest readings and beats the one in use is sent to the platform, which signs, tests and rolls it out back to this device.
+    /// </summary>
+    public bool Training { get; set; } = true;
+    public int TrainingReadingSeconds { get; set; } = 10;
+    /// <summary>How often the agent checks whether it has enough new readings to train.</summary>
+    public int TrainingCheckMinutes { get; set; } = 15;
+    /// <summary>Readings needed for the first model (1,080 = 3 hours at one every 10 seconds).</summary>
+    public int TrainingMinSamples { get; set; } = 1080;
+    /// <summary>New readings needed before the model is trained again (8,640 = one day).</summary>
+    public int TrainingRetrainSamples { get; set; } = 8640;
+    public int TrainingKeepDays { get; set; } = 7;
+    /// <summary>Share of the newest readings a model may flag in its test; above it, the model is rejected.</summary>
+    public double TrainingMaxFalseAlarmRate { get; set; } = 0.02;
+    /// <summary>Send the training readings to the platform (its dataset of this device, for shared models).</summary>
+    public bool TrainingUploadReadings { get; set; } = true;
+
     public string IdentityDirectory => Path.Combine(DataDirectory, "identity");
     public string ModelsDirectory => Path.Combine(DataDirectory, "models");
     public string DownloadsDirectory => Path.Combine(DataDirectory, "downloads");
     public string BufferFile => Path.Combine(DataDirectory, "buffer.db");
     public string LogDirectory => Path.Combine(DataDirectory, "logs");
+    public string TrainingDirectory => Path.Combine(DataDirectory, "training");
 }
