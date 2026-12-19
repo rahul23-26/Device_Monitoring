@@ -32,9 +32,10 @@ using Serilog.Formatting.Compact;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ---- Configuration: appsettings (no secrets) < environment < container secrets < Vault KV (when configured)
+// ---- Configuration: appsettings (no secrets) < environment < container secrets < settings folder (assistant only) < Vault KV (when configured)
 builder.Configuration.AddEnvironmentVariables("EDGEAI_");
 builder.Configuration.AddKeyPerFile(builder.Configuration["SecretsDirectory"] ?? "/run/secrets", optional: true); // file Jwt__SigningKey -> Jwt:SigningKey
+builder.Configuration.AddSettingsDirectory(builder.Configuration[SettingsDirectory.ConfigurationKey]); // file Assistant__ApiKey, put there after the installation
 builder.Configuration.AddVaultKvIfConfigured();
 
 // ---- Logging: structured JSON in production, readable console in development

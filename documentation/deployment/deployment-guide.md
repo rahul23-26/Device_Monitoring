@@ -186,6 +186,22 @@ last rollout: their model readings start about two minutes after the start. `dem
 model until a rollout sends it one. The real PCs of the snapshot (`WS-01`, `DEV-...`) stay offline: they report to the
 platform they were registered on, and a device outside the server cannot reach a portal deployment.
 
+**AI assistant.** The chat and the assistant's cards appear only when the backend has an API key, and no key belongs in
+the repository the portal builds from. To switch the assistant on, open a shell in the container of the backend (on the
+portal: Your Containers, the backend container, Shell) and run:
+
+```bash
+mkdir -p /var/lib/edgeai/settings
+bash -c 'read -rs KEY && printf %s "$KEY" > /var/lib/edgeai/settings/Assistant__ApiKey'   # paste the key, press Enter: it is not shown
+chmod 600 /var/lib/edgeai/settings/Assistant__ApiKey
+kill 1                                                                                    # the backend stops; Docker starts it again, now with the key
+```
+
+The console shows the chat after the backend is healthy again (about one minute) and the page is loaded again. The key stays in
+the volume `platform`: a new deployment that keeps the volumes keeps it, one that removes them needs these steps again. Only
+settings of the assistant (`Assistant__...`) are read from this folder, so a file there cannot change the signing key, the
+database address or anything else. The server must reach `api.anthropic.com` or `api.openai.com` on port 443.
+
 **From the pipeline.** The Jenkins job runs the same command in its stage Deploy, with the version that passed all tests, on
 the server Jenkins runs on: [infrastructure/jenkins/README.md](../../infrastructure/jenkins/README.md), section "Deployment (CD)".
 
