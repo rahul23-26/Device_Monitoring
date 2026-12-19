@@ -70,6 +70,27 @@ Every model is tied to the device ID (own models), the device class and category
 model version. The training run records these, the Training page and `GET /api/training/runs` show them, and the release notes
 of each version repeat them.
 
+## The first run on a real PC
+
+WS-01 is a Windows PC that had no model. Its first run on 19 Dec 2026 (agent 0.3.1; started as 0.3.0 and updated at 15:32),
+from the agent's log and the platform's tables. Nobody clicked anything.
+
+| Time | Where | What |
+|------|-------|------|
+| 15:19:55 | Device | The agent starts to keep one reading every 10 seconds (10 inputs: CPU, memory, disk, network, processes) |
+| 18:33:09 | Device | Training starts on the 1,102 readings kept: 882 to train, the newest 220 to test |
+| 18:33:17 | Device | Model ready: 4 components explain 86% of the variance, threshold 4.08, 2 of the 220 test readings flagged (0.9%). No model runs on the device, so the new one replaces |
+| 18:33:25 | Platform | The run and its ONNX file (1,504 bytes) have arrived: Received |
+| 18:33:33 | Platform | Registered as `auto-ws-01` 1.0.1, packaged and signed |
+| 18:33:44 | Platform | Tested on 1,100 readings of the device and 400 faults made from them: 6 false alarms (0.55%), 341 faults found (85%), AUC 0.995, p95 0.05 ms. Passed, released a second later |
+| 18:33:47 | Platform | Rollout `auto-ws-01 1.0.1 to WS-01` started, without approval |
+| 18:34:03 | Device | Package (3,527 bytes) downloaded, verified and installed |
+| 18:34:06 | Device | Health check passed (0.2 ms); the model runs |
+| 18:35:10 | Platform | Rollout successful after the health window; the run is marked Deployed at 18:35:30 |
+
+From the start of the training to the model running on the device: 57 seconds. In its first 15 minutes the model scored 2,330
+samples and flagged 1.
+
 ## Settings
 
 | Key | Default | Meaning |
