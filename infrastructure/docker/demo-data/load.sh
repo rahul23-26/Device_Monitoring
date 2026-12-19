@@ -30,9 +30,4 @@ chown -R "${APP_UID:-1654}:${APP_UID:-1654}" /platform # the user of the API ima
 
 echo "Demo snapshot: database"
 pg_restore --no-owner --no-acl --exit-on-error --single-transaction --dbname=edgeai /demo-data/edgeai-demo.dump
-
-# The device certificates in the snapshot were issued by the authority of the installation it was taken from. This installation
-# has its own authority, so none of them can ever be presented here. Revoked, so that the same device codes can register again
-# (the simulated gateways do); without this the platform answers "already holds an active certificate".
-psql -X -q -v ON_ERROR_STOP=1 -c "update device_certificates set status = 'Revoked', revoked_at = now(), revocation_reason = 'Issued by the installation the demo snapshot was taken from' where status = 'Active'"
 echo "Demo snapshot: loaded"
