@@ -32,6 +32,7 @@ ai-services/anomaly-detection/models/
 *.env
 .env*
 !.env.example
+!.env.prod
 telerik-license.txt
 infrastructure/docker/vault/data/
 infrastructure/docker/**/certs/

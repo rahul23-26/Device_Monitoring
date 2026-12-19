@@ -1,0 +1,142 @@
+# EdgeAI on a deployment portal: one command, one published port, nothing prepared by hand.
+#
+#   PORT=8080 docker compose -f docker-compose.prod.yml --profile prod up -d --build
+#   console: http://localhost:8080/      user: admin      password: see .env.prod
+#
+# What the portal expects, and where it is met:
+#   - exactly one service publishes ${PORT}: "frontend" (plain HTTP; it serves the console and passes /api on to "backend")
+#   - no fixed host port anywhere: database, backend and the simulated gateways talk inside the network of this project
+#   - every service is in the profile "prod"
+#   - no secret in the repository: the service "secrets" creates passwords, keys and certificates on the first start
+#     (backend/first-start.sh) in a volume; the database starts with the demo snapshot (infrastructure/docker/demo-data)
+#   - "/" answers as soon as the frontend container runs; it does not wait for the database or the backend
+#
+# The full installation for a server of your own (HTTPS, devices from outside on 7443, MQTT, backups, monitoring) is
+# docker-compose.yml with infrastructure/docker/setup.sh. This file leaves those parts out because a portal publishes one port.
+# Real devices outside the server therefore cannot connect here; the simulated gateways run next to the platform instead.
+
+x-defaults: &defaults
+  profiles: [prod]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+  security_opt: ["no-new-privileges:true"]
+
+# One image for "secrets" (first-start script) and "backend" (the API).
+x-backend-image: &backend-image
+  image: edgeai/backend:${EDGEAI_VERSION:-latest}
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+
+services:
+  # One-shot: creates the secrets of this installation if they do not exist yet.
+  secrets:
+    <<: [*defaults, *backend-image]
+    restart: "no"
+    entrypoint: ["bash", "/app/first-start.sh"]
+    environment:
+      EDGEAI_ADMIN_PASSWORD: ${EDGEAI_ADMIN_PASSWORD:-}
+      EDGEAI_HOST: ${EDGEAI_HOST:-}
+    volumes: ["secrets:/run/edgeai-secrets"]
+    healthcheck: { disable: true }
+
+  database:
+    <<: *defaults
+    image: postgres:18
+    depends_on:
+      secrets: { condition: service_completed_successfully }
+    environment:
+      POSTGRES_USER: edgeai
+      POSTGRES_DB: edgeai
+      POSTGRES_PASSWORD_FILE: /run/edgeai-secrets/database-password
+    volumes:
+      - secrets:/run/edgeai-secrets:ro
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U edgeai -d edgeai"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # One-shot, before the backend: loads the demo snapshot into an EMPTY database, otherwise does nothing.
+  # A snapshot that cannot be loaded must not keep the platform from starting: it then starts with the reference data only.
+  demo-data:
+    <<: *defaults
+    restart: "no"
+    image: postgres:18
+    depends_on:
+      database: { condition: service_healthy }
+    entrypoint: ["bash", "-c", "bash /demo-data/load.sh || echo 'Demo snapshot: NOT loaded (see above); the platform starts without it'"]
+    environment:
+      EDGEAI_DEMO_DATA: ${EDGEAI_DEMO_DATA:-snapshot}
+    volumes:
+      - secrets:/run/secrets:ro
+      - ./infrastructure/docker/demo-data:/demo-data:ro
+      - platform:/platform
+
+  backend:
+    <<: [*defaults, *backend-image]
+    depends_on:
+      database: { condition: service_healthy }
+      demo-data: { condition: service_completed_successfully }
+    environment:
+      SecretsDirectory: /run/edgeai-secrets # a file whose name is a setting (A__B) is read as configuration
+      # 8080: console and API, reached through "frontend". 7443: devices, with their own client certificate. 9464: metrics.
+      Kestrel__Endpoints__Gateway__Url: http://*:8080
+      Kestrel__Endpoints__Metrics__Url: http://*:9464
+      Kestrel__Endpoints__Devices__Url: https://*:7443
+      Kestrel__Endpoints__Devices__ClientCertificateMode: AllowCertificate
+      Kestrel__Certificates__Default__Path: /run/edgeai-secrets/server.crt
+      Kestrel__Certificates__Default__KeyPath: /run/edgeai-secrets/server.key
+      Metrics__Port: "9464"
+      Https__Redirect: "false" # the published port is plain HTTP by contract
+      # Only "frontend" reaches port 8080, from the private network of this project (whatever range Docker gives it).
+      ForwardedHeaders__TrustedNetworks__0: 10.0.0.0/8
+      ForwardedHeaders__TrustedNetworks__1: 172.16.0.0/12
+      ForwardedHeaders__TrustedNetworks__2: 192.168.0.0/16
+      Database__MigrateOnStartup: "true"
+      Database__SeedOnStartup: "true"
+      Agent__ApiBaseUrl: https://backend:7443 # where a registered device is told to connect
+      Agent__MqttHost: "" # no broker here: devices fetch their commands over HTTPS
+      Mqtt__Enabled: "false"
+      Storage__Provider: FileSystem
+      Storage__FileSystem__Root: /var/lib/edgeai/storage
+      Signing__Local__KeyDirectory: /var/lib/edgeai/keys
+      RateLimiting__LoginPerMinute: ${EDGEAI_LOGINS_PER_MINUTE:-20}
+      RateLimiting__EnrollmentPerMinute: "60"
+    volumes:
+      - secrets:/run/edgeai-secrets:ro
+      - platform:/var/lib/edgeai
+
+  # The only published port. Starts at once, so "/" answers while the backend is still loading the demo data.
+  frontend:
+    <<: *defaults
+    image: edgeai/frontend:${EDGEAI_VERSION:-latest}
+    build:
+      context: ./frontend/edge-ai-dashboard
+      args: { NGINX_CONF: nginx.portal.conf }
+    ports:
+      - "${PORT}:8080"
+
+  # Simulated gateways: the agent that real gateways run, with synthetic sensors. They register with the backend over its
+  # device port inside this network, so a deployment can be rolled out, checked and rolled back on the portal as well.
+  fleet:
+    <<: *defaults
+    image: edgeai/fleet:${EDGEAI_VERSION:-latest}
+    build:
+      context: .
+      dockerfile: infrastructure/docker/fleet.Dockerfile
+    depends_on:
+      backend: { condition: service_healthy }
+    environment:
+      EDGEAI_API: https://backend:7443
+      EDGEAI_MQTT: ""
+      EDGEAI_DEVICES: ${EDGEAI_DEVICES:-10}
+    command: ["--only-fleet", "--keep"]
+    volumes:
+      - secrets:/run/secrets:ro
+      - fleet:/var/lib/edgeai-fleet
+
+volumes: { secrets: , database: , platform: , fleet: }
