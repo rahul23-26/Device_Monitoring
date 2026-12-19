@@ -85,6 +85,12 @@ public sealed class AgentOptions
     public int TrainingMinSamples { get; set; } = 1080;
     /// <summary>New readings needed before the model is trained again (8,640 = one day).</summary>
     public int TrainingRetrainSamples { get; set; } = 8640;
+    /// <summary>
+    /// New readings needed after a training that gave no model, because the new model failed its test or the training failed (360 = one
+    /// hour). The usual reason is a device that changed shortly before: the newest readings, which test the model, are unlike the ones
+    /// it learnt, and an hour later the older readings include them. Without this a new device would wait a day for its first model.
+    /// </summary>
+    public int TrainingRetrySamples { get; set; } = 360;
     public int TrainingKeepDays { get; set; } = 7;
     /// <summary>Share of the newest readings a model may flag in its test; above it, the model is rejected.</summary>
     public double TrainingMaxFalseAlarmRate { get; set; } = 0.02;

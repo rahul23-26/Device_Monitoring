@@ -41,6 +41,19 @@ The first start loads the demo snapshot (`infrastructure/docker/demo-data/`): de
 and users of the demo platform. No secret is in the repository; `setup.sh` creates them for each installation.
 Details, Windows notes and how to start empty: [deployment guide, section A](documentation/deployment/deployment-guide.md#a-docker-compose).
 
+## Deploy it on a portal that publishes one port
+
+`docker-compose.prod.yml` is for a deployment portal that clones the repository and starts it itself: profile `prod`, one
+service publishes `${PORT}` over plain HTTP, and nothing is prepared by hand. The same command works on any machine with Docker:
+
+```bash
+PORT=8080 docker compose --env-file .env.prod -f docker-compose.prod.yml --profile prod up -d --build
+```
+
+Console: `http://localhost:8080/`, user `admin`. The first start creates the secrets of the installation, loads the demo
+snapshot and starts ten simulated gateways. Sign-in and what differs from the full installation:
+[deployment guide, section D](documentation/deployment/deployment-guide.md#d-deployment-portal-one-published-port).
+
 ## Run it locally with a real database and a real device
 
 No Docker needed: your PostgreSQL server, the API with the console, an MQTT broker, and the edge agent on the same
