@@ -79,6 +79,10 @@ export function autostartName(code: string): string {
  * that starts it again after a crash: the window may be closed, and the agent runs whenever the device is on and the user signed in. It
  * ends when Windows shuts down. The other ways to run it: /console (in the window), /status, /stop, /remove (stop, and no longer with Windows).
  * Only labels and goto: a block in brackets would break on a folder such as "Program Files (x86)".
+ *
+ * No window is left behind: the one of the first run closes by itself after its message, and the one Windows opens at sign-in ends with
+ * "exit" (it is started with "start", which keeps a window open after "exit /b"). A file saved next to the extracted package instead of
+ * into it (the usual place: Downloads) uses that package.
  */
 export function startFile(o: StartFileOptions): { name: string; text: string } {
   const settings: [string, string][] = [
@@ -92,6 +96,10 @@ export function startFile(o: StartFileOptions): { name: string; text: string } {
       name: 'start-agent.cmd',
       text: [
         '@echo off', 'chcp 65001 >nul', 'setlocal', 'set "HERE=%~dp0"',
+        'rem Saved next to the extracted agent package instead of into it: use that package.',
+        'if exist "%HERE%bin\\edgeai-agent.exe" goto here',
+        'for /d %%D in ("%HERE%edgeai-agent-win-*") do if exist "%%D\\bin\\edgeai-agent.exe" set "HERE=%%D\\"',
+        ':here',
         'rem EdgeAI agent of one device. Run it once: from then on the agent runs in the background and starts by itself with Windows.',
         'rem   start-agent.cmd /console   runs it in this window instead, to watch it',
         'rem   start-agent.cmd /status    says whether it runs and shows the end of its log',
@@ -127,12 +135,13 @@ export function startFile(o: StartFileOptions): { name: string; text: string } {
         'echo You can close this window: the agent keeps running in the background and stops when the device shuts down.',
         'echo Its log is in "%HERE%data\\logs". Problems it finds, and what it repaired, appear in the Error Center of the platform.',
         'echo Other ways to run this file: /status  /stop  /remove  /console',
-        'pause',
+        'echo This window closes by itself.',
+        'timeout /t 20 >nul',
         'exit /b 0',
         '',
         ':autostart',
         '"%AGENT%" --background --quiet',
-        'exit /b',
+        'exit',
         '',
         ':console',
         '"%AGENT%"',
@@ -166,7 +175,9 @@ export function startFile(o: StartFileOptions): { name: string; text: string } {
         'exit /b 1',
         '',
         ':missing',
-        'echo Put this file into the folder of the agent package, next to the folder bin.',
+        'echo The agent program was not found: "%AGENT%"',
+        'echo Extract the agent package (edgeai-agent-win-x64-....zip) and put this file into the extracted folder, next to the folder bin.',
+        'echo Then run this file again.',
         'pause',
         'exit /b 1',
         '',

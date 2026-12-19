@@ -51,9 +51,18 @@ describe('onboarding', () => {
     expect(lines).toContain('set "AUTOSTART=%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\EdgeAI agent DEV-1.cmd"');
     expect(lines).toContain('>> "%AUTOSTART%" echo start "" /min "%~f0" /autostart');
     expect(lines.indexOf('"%AGENT%" --background')).toBeGreaterThan(lines.indexOf('>> "%AUTOSTART%" echo start "" /min "%~f0" /autostart'));
-    // Started with Windows: in the background, without waiting and without a pause.
+    // Started with Windows: in the background, without waiting and without a pause. "exit" and not "exit /b": Windows runs the
+    // file through "start", which would keep an empty window open at every sign-in.
     const autostart = lines.indexOf(':autostart');
-    expect(lines.slice(autostart, autostart + 3)).toEqual([':autostart', '"%AGENT%" --background --quiet', 'exit /b']);
+    expect(lines.slice(autostart, autostart + 3)).toEqual([':autostart', '"%AGENT%" --background --quiet', 'exit']);
+    // The window of the first run closes by itself instead of waiting for a key.
+    const background = lines.indexOf('"%AGENT%" --background');
+    expect(lines.slice(background, lines.indexOf(':autostart'))).toContain('timeout /t 20 >nul');
+    expect(lines.slice(background, lines.indexOf(':autostart'))).not.toContain('pause');
+    // Saved next to the extracted package (Downloads) instead of into it: the package is found, before any setting uses its folder.
+    const found = lines.indexOf(':here');
+    expect(lines.slice(found - 2, found)).toEqual(['if exist "%HERE%bin\\edgeai-agent.exe" goto here', 'for /d %%D in ("%HERE%edgeai-agent-win-*") do if exist "%%D\\bin\\edgeai-agent.exe" set "HERE=%%D\\"']);
+    expect(found).toBeLessThan(lines.findIndex((l) => l.includes('DataDirectory=%HERE%data')));
     // Every way to run it has its label, and /remove takes the entry away again.
     for (const mode of ['autostart', 'console', 'status', 'stop', 'remove']) {
       expect(lines).toContain(`if /i "%~1"=="/${mode}" goto ${mode}`);
