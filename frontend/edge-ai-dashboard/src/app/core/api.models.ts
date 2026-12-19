@@ -26,6 +26,8 @@ export interface AgentConfiguration {
   sensorSource: string;
   sensorRateHz: number;
   simulation?: SimulationSwitches | null;
+  /** While in the future, the device uploads its readings for training (started from the Training Data tab). */
+  collectTrainingUntil?: string | null;
 }
 
 export interface AgentEndpoints {
@@ -513,6 +515,9 @@ export interface DeviceDetailDto {
   lastHeartbeatAt?: string | null;
   dataSource?: DeviceDataSource;
   testFaults?: boolean;
+  hostname?: string | null;
+  project?: string | null;
+  decommissionedAt?: string | null;
 }
 
 export interface DeviceGroupDto {
@@ -582,7 +587,8 @@ export interface DeviceSample {
   modelVersionId?: string | null;
 }
 
-export type DeviceStatus = 'Online' | 'Offline' | 'Maintenance' | 'DeploymentInProgress' | 'Error';
+/** Registered: added in the console, agent never connected. Provisioning: agent enrolled, first heartbeat pending. Decommissioned: retired (soft delete). */
+export type DeviceStatus = 'Online' | 'Offline' | 'Maintenance' | 'DeploymentInProgress' | 'Error' | 'Registered' | 'Provisioning' | 'Decommissioned';
 
 export interface DeviceSummaryDto {
   id: string;
@@ -605,6 +611,9 @@ export interface DeviceSummaryDto {
   dataSource?: DeviceDataSource;
   testFaults?: boolean;
   usage?: DeviceUsageDto | null;
+  hostname?: string | null;
+  project?: string | null;
+  decommissionedAt?: string | null;
 }
 
 export type DeviceDataSource = 'Unknown' | 'System' | 'Mqtt' | 'Simulated';

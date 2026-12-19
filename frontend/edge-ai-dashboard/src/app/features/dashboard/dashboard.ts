@@ -39,6 +39,9 @@ function cellOf(d: DeviceSummaryDto): Cell {
     Offline: { tone: 'critical', icon: 'wifi-off', note: `Offline, last seen ${d.lastSeenAt ? relative(d.lastSeenAt) : 'never'}` },
     Maintenance: { tone: 'warning', icon: 'wrench', note: 'In maintenance' },
     Error: { tone: 'critical', icon: 'x', note: 'Reports an error' },
+    Registered: { tone: 'neutral', icon: 'clock', note: 'Waiting for its agent to connect' },
+    Provisioning: { tone: 'info', icon: 'dot', note: 'Agent enrolled, connecting' },
+    Decommissioned: { tone: 'neutral', icon: 'minus', note: 'Retired' },
   };
   const state = states[d.status] ?? { tone: 'neutral' as Tone, icon: 'minus', note: 'Not connected yet' };
   return { id: d.id, name: d.name, link: `/devices/${d.id}`, ...state };

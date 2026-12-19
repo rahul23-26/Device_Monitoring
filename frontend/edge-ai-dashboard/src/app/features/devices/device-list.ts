@@ -30,7 +30,7 @@ import { Kpi, LIST_UI } from '../../shared/ui';
       }
       <section class="card">
         <app-toolbar [list]="list" placeholder="Search by name or code">
-          <app-filter [list]="list" name="status" label="Status" [options]="['Online', 'Offline', 'DeploymentInProgress', 'Maintenance', 'Error']" />
+          <app-filter [list]="list" name="status" label="Status" [options]="['Online', 'Offline', 'DeploymentInProgress', 'Maintenance', 'Error', 'Registered', 'Provisioning', 'Decommissioned']" />
           <app-filter [list]="list" name="health" label="Health" [options]="['Healthy', 'Degraded', 'Unhealthy', 'Unknown']" />
           <app-filter [list]="list" name="classId" label="Device Type" [options]="classOptions()" />
           <app-filter [list]="list" name="groupId" label="Group" [options]="groupOptions()" />

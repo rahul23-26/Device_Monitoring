@@ -11,14 +11,14 @@ export type Tone = 'good' | 'warning' | 'critical' | 'info' | 'canary' | 'neutra
 
 const TONES: Record<string, Tone> = {
   Online: 'good', Healthy: 'good', Active: 'good', Released: 'good', Successful: 'good', Completed: 'good', Verified: 'good', Success: 'good', Pass: 'good', Approved: 'good', Stable: 'good', Delivered: 'good', None: 'good', Normal: 'good', Valid: 'good',
-  Degraded: 'warning', Warning: 'warning', Maintenance: 'warning', Paused: 'warning', RollingBack: 'warning', RolledBack: 'warning', PartiallyCompleted: 'warning', Deprecated: 'neutral', Denied: 'warning', Late: 'warning', Suspended: 'warning', Open: 'warning', Pending: 'neutral',
+  Degraded: 'warning', Warning: 'warning', Maintenance: 'warning', Paused: 'warning', RollingBack: 'warning', RolledBack: 'warning', PartiallyCompleted: 'warning', Deprecated: 'neutral', Registered: 'neutral', Decommissioned: 'neutral', Denied: 'warning', Late: 'warning', Suspended: 'warning', Open: 'warning', Pending: 'neutral',
   Error: 'critical', Unhealthy: 'critical', Failed: 'critical', Revoked: 'critical', Critical: 'critical', Fail: 'critical', Offline: 'critical', Rejected: 'critical', Expired: 'critical',
-  DeploymentInProgress: 'info', InProgress: 'info', Canary: 'canary', Notified: 'info', Downloading: 'info', Verifying: 'info', Installing: 'info', Installed: 'info', Uploaded: 'info', Signed: 'info', Packaged: 'info', Scheduled: 'info', Undecided: 'info',
+  DeploymentInProgress: 'info', InProgress: 'info', Canary: 'canary', Notified: 'info', Downloading: 'info', Verifying: 'info', Installing: 'info', Installed: 'info', Uploaded: 'info', Signed: 'info', Packaged: 'info', Scheduled: 'info', Undecided: 'info', Provisioning: 'info', Collecting: 'info',
 };
 
 const ICONS: Record<Tone, string> = { good: 'check', warning: 'warning', critical: 'x', info: 'dot', canary: 'flask', neutral: 'minus' };
-const SPECIAL: Record<string, string> = { RollingBack: 'undo', RolledBack: 'undo', Paused: 'pause', Scheduled: 'clock', Pending: 'clock', Maintenance: 'wrench', Offline: 'wifi-off', Draft: 'pencil' };
-const BUSY = new Set(['InProgress', 'DeploymentInProgress', 'Downloading', 'Verifying', 'Installing', 'Undecided']);
+const SPECIAL: Record<string, string> = { RollingBack: 'undo', RolledBack: 'undo', Paused: 'pause', Scheduled: 'clock', Pending: 'clock', Maintenance: 'wrench', Offline: 'wifi-off', Draft: 'pencil', Registered: 'clock', Decommissioned: 'minus' };
+const BUSY = new Set(['InProgress', 'DeploymentInProgress', 'Downloading', 'Verifying', 'Installing', 'Undecided', 'Provisioning', 'Collecting']);
 
 export const toneOf = (state: string): Tone => TONES[state] ?? 'neutral';
 

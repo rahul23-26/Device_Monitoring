@@ -52,6 +52,7 @@ export function sensor(name: string): string {
 const LABELS: Record<string, string> = {
   DeploymentInProgress: 'Updating', InProgress: 'Rolling out', Canary: 'Canary running', Pass: 'Passed', Fail: 'Failed', Undecided: 'Checking', None: 'Normal',
   Uploaded: 'Needs packaging', Packaged: 'Needs signing', Signed: 'Needs verification', Verified: 'Ready to release', Released: 'Ready to deploy', Deprecated: 'Retired',
+  Registered: 'Waiting for agent', Provisioning: 'Connecting', Decommissioned: 'Retired',
   Onnx: 'ONNX', Tflite: 'TensorFlow Lite',
 };
 

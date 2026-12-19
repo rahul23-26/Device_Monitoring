@@ -104,6 +104,8 @@ export class DeviceGroups {
     if (s['DeploymentInProgress']) list.push({ name: 'Updating', value: s['DeploymentInProgress'], tone: 'info' });
     if (s['Maintenance']) list.push({ name: 'Maintenance', value: s['Maintenance'], tone: 'warning' });
     if (s['Error']) list.push({ name: 'Error', value: s['Error'], tone: 'critical' });
+    if (s['Provisioning']) list.push({ name: 'Connecting', value: s['Provisioning'], tone: 'info' });
+    if (s['Registered']) list.push({ name: 'Waiting for agent', value: s['Registered'], tone: 'neutral' });
     return list;
   }
 
