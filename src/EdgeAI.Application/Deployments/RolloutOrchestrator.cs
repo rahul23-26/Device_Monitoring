@@ -64,6 +64,8 @@ public static class DeploymentEvents
     public const string TargetProgress = "target.progress";
     /// <summary>A device skipped while offline asked for its target after the campaign succeeded and is installing the version now.</summary>
     public const string TargetCatchUp = "target.catch_up";
+    /// <summary>A device that had installed the version reports that it runs no model any more and is sent the version again.</summary>
+    public const string TargetRestore = "target.restore";
 }
 
 public sealed class RolloutOrchestrator(

@@ -1,6 +1,6 @@
 # Test execution report
 
-Date: 2026-12-17. Every figure was measured on this day. Times are UTC.
+Date: 2026-12-17. Every figure was measured on this day, except in the sections that name their own date. Times are UTC.
 
 ## Summary
 
@@ -61,9 +61,42 @@ processor cores. Every device sent without a pause, which a real one never does.
 No call was refused or failed. The platform stored 807 result windows per second. One device sends one window every ten seconds, so
 this equals the traffic of about 8,000 devices. It does not prove that 8,000 connections work at the same time.
 
-## Complete installation in CI
+## Complete installation in the pipeline (19 Dec 2026)
 
-GitHub Actions run [50041206170](https://github.com/rahul23-26/Device_Monitoring/actions/runs/50041206170), 17 Dec 2026:
+Since 19 Dec 2026 the pipeline runs on Jenkins (`Jenkinsfile`, [infrastructure/jenkins](../../infrastructure/jenkins/README.md)).
+GitHub Actions is switched off in both repositories. Its last run is listed here as well, because only that workflow
+covers ARM64 machines and the installation on Kubernetes.
+
+### Jenkins, job `edgeai`, run 1
+
+Commit 539a685, 11:11 to 12:29, result SUCCESS. Jenkins ran in Docker on a developer PC with its own Docker engine.
+The run took 77 min 30 s because no image and no package was cached; most of the time went into downloads and image builds.
+
+| Stage | What ran | Result | Time |
+|-------|----------|--------|-----:|
+| Backend | Build with 0 warnings; 402 tests in six test projects, on PostgreSQL 18; no package with a known vulnerability | Passed | 16 min 48 s |
+| Agent | Image of the native agent for linux-x64 built and started; the agent names its version, 0.3.1 | Passed | 6 min 8 s |
+| AI services | Training, ONNX and TFLite export, 6 tests of the inference service | Passed | 14 min 53 s |
+| Console | 80 tests, production build, no package with a known vulnerability | Passed | 5 min 55 s |
+| Platform | The installation as documented, see the next table | Passed | 32 min 32 s |
+| Deploy | Not run. It runs only when a run is started with the parameter `DEPLOY` | - | - |
+
+Steps of the stage Platform:
+
+| Step | Measured | Result |
+|------|----------|--------|
+| Install | Three images built, every service healthy | Passed |
+| Browser and device entry | Six checks: redirect to HTTPS, console, readiness, and three refusals without sign-in or certificate | Passed |
+| Demonstration | Five of five steps. 10 of 10 gateways in 37 s; faulty version found after 18 s and rolled back in 0.1 s; 0.19 ms mean latency over 26,485 requests; drift found after 55 s; 91.9% less data than the raw sensor data | Passed |
+| Devices used the broker | 11 device sessions | Passed |
+| Backup and monitoring | Backup written; Prometheus reads the API and the gateway | Passed |
+| Restore | 10 devices, 3 rollouts and 30 rollout targets back after the rows were deleted | Passed |
+| Scan images and repository | No critical vulnerability with a fix in the images `api`, `console` and `fleet`; no secret in the repository | Passed |
+| Start again from the demo snapshot | 12 devices, 39 model versions, 27 rollouts loaded; 10 gateways online in 2 classes, nine of them enrolled again under the code the snapshot knows | Passed |
+
+### GitHub Actions, last run before it was switched off
+
+Run [50478603810](https://github.com/rahul23-26/Device_Monitoring/actions/runs/50478603810), commit 0bfc3fc, 10:53 to 11:05: all seven jobs passed.
 
 | Job | Result |
 |-----|--------|
@@ -71,10 +104,13 @@ GitHub Actions run [50041206170](https://github.com/rahul23-26/Device_Monitoring
 | python (training, export, inference service) | Passed |
 | agent, linux-x64 and linux-arm64 (Native AOT build, agent tests) | Passed |
 | console (unit tests, build, browser checks) | Passed |
-| platform, arm64 (Docker Compose installation, demo, backup and restore) | Passed |
-| platform, x64 | Failed at the step "Install with Helm on Kubernetes"; every step before it (Compose installation, demo, backup, restore) passed |
+| platform, x64 (Docker Compose installation, demo, backup, restore, scans, start from the demo snapshot, Helm on Kubernetes) | Passed |
+| platform, arm64 (the same steps without Helm; the workflow runs the Helm step only on x64) | Passed |
 
-Open: the Helm step on the x64 runner. The chart installs on the arm64 runner, so the chart itself is not the cause; the step log must be read on the next run.
+The step "Install with Helm on Kubernetes" failed in run [50041206170](https://github.com/rahul23-26/Device_Monitoring/actions/runs/50041206170) of 17 Dec 2026. It passed in this run.
+Four runs before it failed at the step "Demonstration": a fresh installation loads the demo snapshot, whose ten gateways
+already held certificates, so the simulated fleet could not register. Since commit 233b184 the fleet enrols such gateways again,
+and the step "Start again from the demo snapshot" tests this in both pipelines.
 
 ## Real database and real device (18 Dec 2026)
 
@@ -99,6 +135,8 @@ All migrations and seed files were searched for comparisons with a bare `NULL` a
 ## Not tested
 
 - Installation on the target server.
+- The stage Deploy of the Jenkins pipeline, and Jenkins on the deployment server: the run of 19 Dec 2026 was on a developer PC.
+- ARM64 and Kubernetes in Jenkins: its pipeline builds for x64 and installs with Docker Compose only.
 - Vault, MinIO and the cosign tool; the GitLab pipeline.
 - TFLite on an agent in the fleet. The inference service that runs it has its own tests.
 - Real sensors in the runs of 17 Dec 2026: all data there is generated. The run of 18 Dec 2026 used one real device

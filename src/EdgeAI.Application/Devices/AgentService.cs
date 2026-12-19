@@ -30,8 +30,10 @@ public interface IAgentService
     /// The latest campaign that included the device decides. While it runs, a device that was sent the command gets it again
     /// (lost message, platform restart). Once it has succeeded, a device that was skipped because it stayed offline past the
     /// grace period gets its target reopened and installs the version now, as long as that version is still Released.
+    /// <paramref name="runsNoModel"/>: the device says it runs nothing. If its last successful rollout made it run a version that
+    /// is still Released, it gets that version again; the target stays Healthy and the history notes the restore.
     /// </summary>
-    Task<DeviceCommand?> GetTargetAsync(Func<Guid, Uri> apiStreamUrl, CancellationToken ct);
+    Task<DeviceCommand?> GetTargetAsync(Func<Guid, Uri> apiStreamUrl, bool runsNoModel, CancellationToken ct);
     /// <summary>
     /// Problems the calling device reports: one open error per device and code, repeats counted. A report the agent marks as fixed
     /// closes the open error of its code (Resolved, nobody named as resolver) and keeps what the agent did in the message.
@@ -108,7 +110,7 @@ public sealed class AgentService(
         await presence.MarkSeenAsync(id, new PresenceUpdate(true, null, null, actor.IpAddress), ct);
     }
 
-    public async Task<DeviceCommand?> GetTargetAsync(Func<Guid, Uri> apiStreamUrl, CancellationToken ct)
+    public async Task<DeviceCommand?> GetTargetAsync(Func<Guid, Uri> apiStreamUrl, bool runsNoModel, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(apiStreamUrl);
         var id = DeviceId;
@@ -119,23 +121,31 @@ public sealed class AgentService(
             .Where(t => t.DeviceId == id && t.Campaign.StartedAt != null)
             .OrderByDescending(t => t.Campaign.StartedAt)
             .FirstOrDefaultAsync(ct);
-        if (target is null)
+        var deliver = false;
+        if (target is not null)
+        {
+            var commanded = DeviceMapping.CommandedTargetStatuses.Contains(target.Status);
+            deliver = target.Campaign.Status switch
+            {
+                CampaignStatus.InProgress or CampaignStatus.Canary => commanded,
+                CampaignStatus.Successful => (commanded || IsMissedWhileOffline(target)) && target.Campaign.ModelVersion.Status == ModelVersionStatus.Released,
+                _ => false,
+            };
+        }
+
+        var restore = false;
+        if (!deliver && runsNoModel)
+        {
+            target = await FindLostModelAsync(id, ct);
+            restore = deliver = target is not null;
+        }
+
+        if (!deliver || target is null)
         {
             return null;
         }
 
         var campaign = target.Campaign;
-        var commanded = DeviceMapping.CommandedTargetStatuses.Contains(target.Status);
-        var deliver = campaign.Status switch
-        {
-            CampaignStatus.InProgress or CampaignStatus.Canary => commanded,
-            CampaignStatus.Successful => (commanded || IsMissedWhileOffline(target)) && campaign.ModelVersion.Status == ModelVersionStatus.Released,
-            _ => false,
-        };
-        if (!deliver)
-        {
-            return null;
-        }
 
         var package = await db.ModelPackages.AsNoTracking().SingleOrDefaultAsync(p => p.ModelVersionId == campaign.ModelVersionId && p.IsCurrent, ct);
         if (package is null)
@@ -166,6 +176,23 @@ public sealed class AgentService(
             });
             await db.SaveChangesAsync(ct);
         }
+        else if (restore && !await db.DeploymentHistory.AnyAsync(h => h.TargetId == target.Id && h.EventType == DeploymentEvents.TargetRestore && h.OccurredAt > now - RestoreNoteInterval, ct))
+        {
+            // The device asks every minute until the model runs: one note per attempt, not one per question.
+            db.DeploymentHistory.Add(new DeploymentHistoryEntry
+            {
+                CampaignId = campaign.Id,
+                TargetId = target.Id,
+                EventType = DeploymentEvents.TargetRestore,
+                FromStatus = nameof(TargetStatus.Healthy),
+                ToStatus = nameof(TargetStatus.Healthy),
+                ActorType = ActorType.Device,
+                ActorId = id,
+                Details = JsonDefaults.Serialize(new { Reason = "The device reports that it runs no model; the version of its last successful rollout is sent again.", campaign.ModelVersionId }),
+                OccurredAt = now,
+            });
+            await db.SaveChangesAsync(ct);
+        }
 
         var ttl = TimeSpan.FromSeconds(Math.Max(300, await config.GetIntAsync(SystemConfigKeys.PackageDownloadUrlTtlSeconds, 300, ct)));
         var url = await storage.TryGetPresignedDownloadUrlAsync(package.PackageObjectKey, ttl, ct) ?? apiStreamUrl(package.Id);
@@ -177,6 +204,30 @@ public sealed class AgentService(
     /// Sent the command but never answered before the grace period ran out, and not running the version some other way. A target
     /// skipped without a command (device in maintenance at the start) stays skipped: that was an operator's choice.
     /// </summary>
+    private static readonly TimeSpan RestoreNoteInterval = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// The target of the last successful rollout that made this device run the version the platform still records for it, when
+    /// that version is still Released. Not while the device is in maintenance or has an open target in a running campaign: then
+    /// the campaign decides what it installs.
+    /// </summary>
+    private async Task<DeploymentTarget?> FindLostModelAsync(Guid deviceId, CancellationToken ct)
+    {
+        if (await db.DeploymentTargets.AnyAsync(t => t.DeviceId == deviceId && DeviceMapping.OpenTargetStatuses.Contains(t.Status) && DeviceMapping.ActiveCampaignStatuses.Contains(t.Campaign.Status), ct))
+        {
+            return null;
+        }
+
+        return await db.DeploymentTargets
+            .Include(t => t.Campaign).ThenInclude(c => c.ModelVersion)
+            .Include(t => t.Device)
+            .Where(t => t.DeviceId == deviceId && t.Status == TargetStatus.Healthy && t.Campaign.Status == CampaignStatus.Successful
+                && t.Device.Status != DeviceStatus.Maintenance && t.Device.CurrentModelVersionId == t.Campaign.ModelVersionId
+                && t.Campaign.ModelVersion.Status == ModelVersionStatus.Released)
+            .OrderByDescending(t => t.Campaign.StartedAt)
+            .FirstOrDefaultAsync(ct);
+    }
+
     private static bool IsMissedWhileOffline(DeploymentTarget target) =>
         target.Status == TargetStatus.Skipped
         && target.NotifiedAt is not null
@@ -294,12 +345,15 @@ public sealed class AgentService(
     {
         var id = DeviceId;
         var package = await db.ModelPackages.AsNoTracking().SingleOrDefaultAsync(p => p.Id == packageId, ct) ?? throw new NotFoundException("ModelPackage", packageId);
-        // A running campaign, or a target reopened by a late device (catch-up) of a campaign that has succeeded.
+        // A running campaign, a target reopened by a late device (catch-up) of a campaign that has succeeded, or the version
+        // this device runs according to its last successful rollout (a device that lost its model fetches it again).
         var allowed = await db.DeploymentTargets.AsNoTracking().AnyAsync(t =>
             t.DeviceId == id
             && t.Campaign.ModelVersionId == package.ModelVersionId
             && ((DeviceMapping.ActiveCampaignStatuses.Contains(t.Campaign.Status) && t.Status != TargetStatus.Skipped)
-                || (t.Campaign.Status == CampaignStatus.Successful && DeviceMapping.CommandedTargetStatuses.Contains(t.Status))), ct);
+                || (t.Campaign.Status == CampaignStatus.Successful && DeviceMapping.CommandedTargetStatuses.Contains(t.Status))
+                || (t.Campaign.Status == CampaignStatus.Successful && t.Status == TargetStatus.Healthy && t.Device.CurrentModelVersionId == package.ModelVersionId
+                    && t.Campaign.ModelVersion.Status == ModelVersionStatus.Released)), ct);
         if (!allowed)
         {
             throw new ForbiddenException("The device has no deployment target for this package.");

@@ -83,6 +83,9 @@ services:
       demo-data: { condition: service_completed_successfully }
     environment:
       SecretsDirectory: /run/edgeai-secrets # a file whose name is a setting (A__B) is read as configuration
+      # Settings given after the installation, in the platform's own volume: the file Assistant__ApiKey switches the AI
+      # assistant on (deployment guide, section D). Only settings of the assistant are read from there.
+      SettingsDirectory: /var/lib/edgeai/settings
       # 8080: console and API, reached through "frontend". 7443: devices, with their own client certificate. 9464: metrics.
       Kestrel__Endpoints__Gateway__Url: http://*:8080
       Kestrel__Endpoints__Metrics__Url: http://*:9464

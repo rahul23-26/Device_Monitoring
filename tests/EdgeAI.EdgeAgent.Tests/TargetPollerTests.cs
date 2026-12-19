@@ -19,6 +19,7 @@ public sealed class TargetPollerTests : IDisposable
     private readonly RecordingReporter _reporter = new();
     private readonly FaultInjection _faults = new();
     private readonly Queue<Func<HttpResponseMessage>> _targetAnswers = new();
+    private readonly List<string> _targetQueries = [];
     private int _targetCalls;
 
     public void Dispose()
@@ -47,6 +48,9 @@ public sealed class TargetPollerTests : IDisposable
 
             Assert.False(await poller.CheckOnceAsync(CancellationToken.None));
             Assert.Equal(2, _targetCalls);
+
+            // Without a model the device says so, and the platform can send the version of its last rollout again; with one it only asks.
+            Assert.Equal(["?running=none", string.Empty], _targetQueries);
         }
     }
 
@@ -72,6 +76,7 @@ public sealed class TargetPollerTests : IDisposable
             if (request.RequestUri!.AbsolutePath == "/api/agent/target")
             {
                 _targetCalls++;
+                _targetQueries.Add(request.RequestUri.Query);
                 return _targetAnswers.Dequeue()();
             }
 

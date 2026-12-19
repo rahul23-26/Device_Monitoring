@@ -170,9 +170,10 @@ public sealed class PlatformApiClient : IDisposable
     }
 
     /// <summary>The command that brings this device to the model the platform expects it to run (GET /api/agent/target); null when it runs it already.</summary>
-    public async Task<DeviceCommand?> GetTargetAsync(CancellationToken ct)
+    /// <param name="runsNoModel">Told to the platform: a device that was set up again or lost its storage gets the version of its last rollout back.</param>
+    public async Task<DeviceCommand?> GetTargetAsync(bool runsNoModel, CancellationToken ct)
     {
-        using var response = await Client.GetAsync("/api/agent/target", ct);
+        using var response = await Client.GetAsync(runsNoModel ? $"/api/agent/target?{TargetQuery.Running}={TargetQuery.NoModel}" : "/api/agent/target", ct);
         if (response.StatusCode == HttpStatusCode.NoContent)
         {
             return null;
