@@ -12,7 +12,8 @@ using Microsoft.Extensions.Options;
 namespace EdgeAI.EdgeAgent.Platform;
 
 /// <summary>
-/// HTTP client for the platform: anonymous registration, then mTLS for everything else. Telemetry uploads are
+/// HTTP client for the platform: anonymous registration, then mTLS for everything else. Every request with the device
+/// identity is also signed with the device key, for a platform behind a proxy that ends TLS. Telemetry uploads are
 /// idempotent (client batch ids + Idempotency-Key) so retries after a lost acknowledgement never duplicate data.
 /// </summary>
 public sealed class PlatformApiClient : IDisposable
@@ -193,10 +194,16 @@ public sealed class PlatformApiClient : IDisposable
     public async Task DownloadToFileAsync(string url, string destination, long expectedSize, long chunkBytes, IProgress<long>? progress, CancellationToken ct)
     {
         var absolute = Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri : new Uri(BaseUrl + "/" + url.TrimStart('/'));
-        // The platform's own download endpoint needs the device certificate even when the platform announces itself under another
-        // name than the one in agent.json (its public address); a presigned object-storage URL is fetched anonymously.
+        // The platform's own download endpoint needs the device identity; a presigned object-storage URL is fetched anonymously.
+        // The platform may name itself differently than this device reaches it (inside its own network, or behind a proxy):
+        // its own endpoint is then fetched at the address this device uses for everything else.
         var platform = absolute.Host.Equals(new Uri(BaseUrl).Host, StringComparison.OrdinalIgnoreCase)
                        || absolute.AbsolutePath.StartsWith("/api/agent/", StringComparison.OrdinalIgnoreCase);
+        if (platform && Uri.Compare(absolute, new Uri(BaseUrl), UriComponents.SchemeAndServer, UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) != 0)
+        {
+            absolute = new Uri(BaseUrl + absolute.PathAndQuery);
+        }
+
         var client = platform ? Client : Anonymous;
         await using var output = new FileStream(destination, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None, 81920, useAsync: true);
         var offset = output.Length;
@@ -311,13 +318,16 @@ public sealed class PlatformApiClient : IDisposable
         }
 
         var handler = new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5), AutomaticDecompression = DecompressionMethods.All };
+        HttpMessageHandler pipeline = handler;
         if (withClientCertificate && _store.HasIdentity)
         {
             handler.SslOptions.ClientCertificates = [_store.LoadClientCertificate()];
+            var (certificate, key) = _store.LoadSigningIdentity();
+            pipeline = new RequestSigningHandler(certificate, key, handler);
         }
 
         ConfigureServerTrust(handler);
-        var client = new HttpClient(handler, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(_options.DownloadTimeoutSeconds) };
+        var client = new HttpClient(pipeline, disposeHandler: true) { Timeout = TimeSpan.FromSeconds(_options.DownloadTimeoutSeconds) };
         if (!absoluteOnly && !string.IsNullOrEmpty(_baseUrl))
         {
             client.BaseAddress = new Uri(_baseUrl + "/");

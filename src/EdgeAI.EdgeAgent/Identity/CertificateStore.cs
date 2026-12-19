@@ -55,6 +55,15 @@ public sealed class CertificateStore(IOptions<AgentOptions> options, ILogger<Cer
         return cert;
     }
 
+    /// <summary>The device certificate (DER) and its private key, for signing requests (<see cref="Platform.RequestSigningHandler"/>). The caller disposes the key.</summary>
+    public (byte[] Certificate, ECDsa Key) LoadSigningIdentity()
+    {
+        using var cert = X509Certificate2.CreateFromPem(File.ReadAllText(CertificatePath));
+        var key = ECDsa.Create();
+        key.ImportFromPem(File.ReadAllText(KeyPath));
+        return (cert.RawData, key);
+    }
+
     public X509Certificate2Collection LoadCaChain()
     {
         var collection = new X509Certificate2Collection();

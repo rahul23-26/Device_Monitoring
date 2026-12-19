@@ -1,6 +1,8 @@
 # The agent on a Windows device: in the background, its error log, its own repairs
 
 From agent version 0.2.0. Package: `edgeai-agent-win-x64-<date>.zip`; start file: console, Devices > Add device, `start-agent.cmd`.
+The start file belongs into the extracted package, next to `bin`. Saved next to the extracted folder instead (both in Downloads),
+it uses that package.
 
 ## Start once, then it runs by itself
 
@@ -8,9 +10,11 @@ The first run of `start-agent.cmd` (double-click, no administrator needed):
 
 1. writes `EdgeAI agent <device code>.cmd` into the user's Startup folder
    (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`). At every sign-in it runs
-   `start "" /min "<folder>\start-agent.cmd" /autostart`, which starts the agent with `--background --quiet` and closes at once;
+   `start "" /min "<folder>\start-agent.cmd" /autostart`, which starts the agent with `--background --quiet` and closes at once
+   (the part ends with `exit`: after `exit /b` the window that `start` opened would stay, one more at every sign-in);
 2. runs `edgeai-agent.exe --background`: the agent starts a supervisor (`--supervise`) as a process without a window
-   (`CREATE_NO_WINDOW`) and returns as soon as the agent holds its lock. The window of the start file may be closed;
+   (`CREATE_NO_WINDOW`) and returns as soon as the agent holds its lock. The window of the start file closes by itself
+   after 20 seconds;
 3. the supervisor runs the agent and starts it again when it ends unexpectedly: after 10, 30, 60, 120, then 300 seconds for
    crashes in a row; after 10 minutes of running the next crash waits 10 seconds again. Exit code 0 (stopped on request,
    Windows shutting down) and 3 (another agent runs for the folder) end the supervisor; 2 (cannot start, for example no

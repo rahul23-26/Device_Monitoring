@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
@@ -6,9 +7,11 @@ using EdgeAI.Application.Abstractions;
 using EdgeAI.Application.Devices;
 using EdgeAI.Domain.Enums;
 using EdgeAI.Infrastructure.Security;
+using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
 
 namespace EdgeAI.API.Authentication;
@@ -24,6 +27,14 @@ public sealed class DeviceAuthOptions
     /// inbound requests, otherwise any client could impersonate a device.
     /// </summary>
     public string? ForwardedCertificateHeader { get; set; }
+
+    /// <summary>
+    /// Accepts a device that signs its requests instead of presenting its certificate in the TLS handshake
+    /// (<see cref="DeviceRequestSignature"/>). For an installation behind one HTTPS address whose proxy ends TLS and forwards
+    /// no client certificate, so devices outside the server can connect at all. Off by default: with a device port of its
+    /// own (7443) the TLS handshake is the proof.
+    /// </summary>
+    public bool SignedRequests { get; set; }
 }
 
 public static class DevicePolicies
@@ -57,19 +68,36 @@ public sealed class DeviceCertificateAuthHandler(
     UrlEncoder encoder,
     ICertificateAuthority ca,
     IDeviceCertificateService certificates,
+    IOptions<DeviceAuthOptions> deviceAuth,
     TimeProvider clock) : AuthenticationHandler<DeviceCertificateOptions>(options, loggerFactory, encoder)
 {
     private const string RevokedItem = "edgeai.device_cert.revoked";
 
     protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
+        var now = clock.GetUtcNow();
         var cert = Context.Connection.ClientCertificate;
+        if (cert is null && deviceAuth.Value.SignedRequests)
+        {
+            var (signedBy, refusal) = await SignedDeviceRequest.ReadAsync(Request, now, Context.RequestAborted);
+            if (refusal is not null)
+            {
+                Logger.LogWarning("Signed device request {Method} {Path} refused: {Reason}", Request.Method, Request.Path, refusal);
+                return AuthenticateResult.Fail(refusal);
+            }
+
+            if (signedBy is not null)
+            {
+                Response.RegisterForDispose(signedBy);
+                cert = signedBy;
+            }
+        }
+
         if (cert is null)
         {
             return AuthenticateResult.NoResult();
         }
 
-        var now = clock.GetUtcNow();
         if (now < cert.NotBefore.ToUniversalTime() || now > cert.NotAfter.ToUniversalTime())
         {
             return AuthenticateResult.Fail("The client certificate is outside its validity period.");
@@ -132,6 +160,68 @@ public sealed class DeviceCertificateAuthHandler(
     {
         Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
+    }
+}
+
+/// <summary>
+/// Reads the certificate of a device that signed its request (<see cref="DeviceRequestSignature"/>) and checks the signature.
+/// The certificate itself is checked by the caller like one from a TLS handshake: issued by the device CA, valid, registered,
+/// not revoked. Without the private key nobody can produce the signature, so the certificate header alone is worth nothing.
+/// </summary>
+public static class SignedDeviceRequest
+{
+    /// <summary>The certificate when the request is signed correctly; a refusal when it is signed wrongly; neither when it is not signed.</summary>
+    public static async Task<(X509Certificate2? Certificate, string? Refusal)> ReadAsync(HttpRequest request, DateTimeOffset now, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var headers = request.Headers;
+        if (!headers.TryGetValue(DeviceRequestSignature.CertificateHeader, out var certificateValue)
+            || !headers.TryGetValue(DeviceRequestSignature.SignatureHeader, out var signatureValue)
+            || !headers.TryGetValue(DeviceRequestSignature.TimeHeader, out var timeValue))
+        {
+            return (null, null);
+        }
+
+        if (!long.TryParse(timeValue.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return (null, "The time of the signed request is not a number.");
+        }
+
+        if (Math.Abs(now.ToUnixTimeSeconds() - seconds) > DeviceRequestSignature.ValidSeconds)
+        {
+            return (null, "The signed request is more than five minutes old or ahead: check the clock of the device.");
+        }
+
+        X509Certificate2 certificate;
+        byte[] signature;
+        try
+        {
+            signature = Convert.FromBase64String(signatureValue.ToString());
+            certificate = X509CertificateLoader.LoadCertificate(Convert.FromBase64String(certificateValue.ToString()));
+        }
+        catch (Exception ex) when (ex is FormatException or CryptographicException)
+        {
+            return (null, "The certificate or the signature of the signed request cannot be read.");
+        }
+
+        // The body is part of what was signed. It is read here and handed on unchanged.
+        request.EnableBuffering();
+        var bodyHash = await SHA256.HashDataAsync(request.Body, ct);
+        request.Body.Position = 0;
+        var target = request.HttpContext.Features.Get<IHttpRequestFeature>()?.RawTarget;
+        if (string.IsNullOrEmpty(target))
+        {
+            target = request.PathBase.Add(request.Path).ToUriComponent() + request.QueryString.ToUriComponent();
+        }
+
+        using var key = certificate.GetECDsaPublicKey();
+        if (key is null || !key.VerifyData(DeviceRequestSignature.SignedText(request.Method, target, seconds, bodyHash), signature, HashAlgorithmName.SHA256))
+        {
+            certificate.Dispose();
+            return (null, "The signature of the request does not belong to the certificate it names.");
+        }
+
+        return (certificate, null);
     }
 }
 

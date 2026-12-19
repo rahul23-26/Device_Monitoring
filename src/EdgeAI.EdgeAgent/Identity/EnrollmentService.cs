@@ -46,12 +46,8 @@ public sealed class EnrollmentService(IOptions<AgentOptions> options, Certificat
                 state.DeviceId = response.DeviceId;
                 state.Configuration = response.Configuration;
                 state.SigningKeys = response.SigningKeys;
-                if (!string.IsNullOrWhiteSpace(response.Endpoints.ApiBaseUrl))
-                {
-                    api.BaseUrl = response.Endpoints.ApiBaseUrl;
-                }
-
                 api.ResetIdentity();
+                await UseAnnouncedAddressAsync(response.Endpoints.ApiBaseUrl, ct);
                 if (File.Exists(_options.EnrollmentTokenFile))
                 {
                     File.Delete(_options.EnrollmentTokenFile); // single use
@@ -71,6 +67,38 @@ public sealed class EnrollmentService(IOptions<AgentOptions> options, Certificat
                 logger.LogWarning("Enrollment attempt {Attempt} failed ({Error}); retrying in {Delay}", attempt, ex.Message, delay);
                 await Task.Delay(delay, ct);
             }
+        }
+    }
+
+    /// <summary>
+    /// The platform names the address devices should use from now on. This device takes it only when it can reach the platform
+    /// there. A platform behind a deployment portal names an address of its own network, which a device outside cannot
+    /// resolve: that device keeps the address it registered at, which is also the one it uses after every restart.
+    /// </summary>
+    private async Task UseAnnouncedAddressAsync(string? announced, CancellationToken ct)
+    {
+        var configured = api.BaseUrl;
+        if (string.IsNullOrWhiteSpace(announced) || string.Equals(announced.TrimEnd('/'), configured, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        api.BaseUrl = announced;
+        var reachable = false;
+        try
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(TimeSpan.FromSeconds(15));
+            reachable = await api.PingAsync(limit.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+        }
+
+        if (!reachable)
+        {
+            api.BaseUrl = configured;
+            logger.LogWarning("The platform announced the address {Announced}, which this device cannot reach; it keeps using {Configured}", announced, configured);
         }
     }
 

@@ -13,7 +13,8 @@
 #
 # The full installation for a server of your own (HTTPS, devices from outside on 7443, MQTT, backups, monitoring) is
 # docker-compose.yml with infrastructure/docker/setup.sh. This file leaves those parts out because a portal publishes one port.
-# Real devices outside the server therefore cannot connect here; the simulated gateways run next to the platform instead.
+# The simulated gateways run next to the platform. A real device outside the server comes in through the published address
+# and signs its requests, because no client certificate passes the proxy of a portal (DeviceAuth__SignedRequests below).
 
 x-defaults: &defaults
   profiles: [prod]
@@ -95,6 +96,9 @@ services:
       Kestrel__Certificates__Default__KeyPath: /run/edgeai-secrets/server.key
       Metrics__Port: "9464"
       Https__Redirect: "false" # the published port is plain HTTP by contract
+      # Devices outside this server reach the platform through the one published address, whose proxy ends TLS: no client
+      # certificate arrives. They sign every request with the key of their device certificate instead.
+      DeviceAuth__SignedRequests: "true"
       # Only "frontend" reaches port 8080, from the private network of this project (whatever range Docker gives it).
       ForwardedHeaders__TrustedNetworks__0: 10.0.0.0/8
       ForwardedHeaders__TrustedNetworks__1: 172.16.0.0/12
