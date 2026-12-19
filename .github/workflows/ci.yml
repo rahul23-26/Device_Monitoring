@@ -156,7 +156,7 @@ jobs:
       - name: Scan images and repository
         run: |
           for image in edgeai/api edgeai/console edgeai/fleet; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 $image > scan.log 2>&1 || { grep -oE "[a-z0-9.+-]+ +│ CVE-[0-9-]+" scan.log | sort -u | head -5 | sed "s/^/::error::$image: /"; exit 1; }
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --quiet --severity CRITICAL --ignore-unfixed --exit-code 1 $image > scan.log 2>&1 || { grep -oE "[a-z0-9.+-]+ +│ CVE-[0-9-]+" scan.log | sort -u | head -5 | sed "s|^|::error::$image: |"; exit 1; }
             echo "::notice::$image: no critical vulnerability with a fix"
           done
           docker run --rm -v "$PWD:/repo:ro" aquasec/trivy:latest fs --quiet --scanners secret --skip-dirs infrastructure/docker/secrets --exit-code 1 /repo
