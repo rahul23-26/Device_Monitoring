@@ -209,8 +209,13 @@ app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
-    // Probes and Prometheus call from the internal network without TLS.
-    app.UseWhen(c => !c.Request.Path.StartsWithSegments("/health") && !c.Request.Path.StartsWithSegments("/metrics"), b => b.UseHttpsRedirection());
+    // Https:Redirect=false is for a host whose published port is plain HTTP by contract (docker-compose.prod.yml): there is
+    // no HTTPS address to send a browser to, and the redirect would point at the device port.
+    if (app.Configuration.GetValue("Https:Redirect", true))
+    {
+        // Probes and Prometheus call from the internal network without TLS.
+        app.UseWhen(c => !c.Request.Path.StartsWithSegments("/health") && !c.Request.Path.StartsWithSegments("/metrics"), b => b.UseHttpsRedirection());
+    }
 }
 
 app.UseConsole();
