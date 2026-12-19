@@ -58,8 +58,8 @@ public sealed class AutoTrainer(
             return;
         }
 
-        logger.LogInformation("Automatic training on: a model of this device's readings after {Min} readings, again after {Retrain} new ones (checked every {Minutes} min)",
-            o.TrainingMinSamples, o.TrainingRetrainSamples, o.TrainingCheckMinutes);
+        logger.LogInformation("Automatic training on: a model of this device's readings after {Min} readings, again after {Retrain} new ones, or after {Retry} when a training gave no model (checked every {Minutes} min)",
+            o.TrainingMinSamples, o.TrainingRetrainSamples, Math.Min(o.TrainingRetrySamples, o.TrainingRetrainSamples), o.TrainingCheckMinutes);
         var every = TimeSpan.FromMinutes(Math.Max(1, o.TrainingCheckMinutes));
         var wait = TimeSpan.FromMinutes(1);
         while (!ct.IsCancellationRequested)
@@ -97,15 +97,20 @@ public sealed class AutoTrainer(
             return $"{readings.Count} of {min} readings";
         }
 
-        var (lastReading, schemaKey) = ReadState();
+        var (lastReading, schemaKey, outcome) = ReadState();
         if (lastReading is null || schemaKey != ModelTraining.SchemaKey(readings.Features))
         {
             return null;
         }
 
+        // A training that gave no model is tried again soon: what it lacked are older readings of what the device does now.
+        var gaveNoModel = GaveNoModel(outcome);
+        var wanted = Math.Max(1, gaveNoModel ? Math.Min(o.TrainingRetrySamples, o.TrainingRetrainSamples) : o.TrainingRetrainSamples);
         var fresh = readings.Times.Count(t => t > lastReading.Value);
-        return fresh < Math.Max(1, o.TrainingRetrainSamples) ? $"{fresh} of {o.TrainingRetrainSamples} new readings since the last training" : null;
+        return fresh < wanted ? $"{fresh} of {wanted} new readings since the last training{(gaveNoModel ? ", which gave no model" : "")}" : null;
     }
+
+    private static bool GaveNoModel(string? outcome) => outcome is AgentTrainingOutcomes.Rejected or AgentTrainingOutcomes.Failed;
 
     /// <summary>Trains when it is due; returns the report (also kept until the platform has it), or null when nothing was due.</summary>
     public async Task<AgentTrainingRun?> CheckAsync(CancellationToken ct)
@@ -119,7 +124,13 @@ public sealed class AutoTrainer(
 
         var run = await TrainAsync(readings, ct);
         SavePending(run);
-        WriteState(readings.Times[^1], ModelTraining.SchemaKey(readings.Features));
+        WriteState(readings.Times[^1], ModelTraining.SchemaKey(readings.Features), run.Outcome);
+        if (GaveNoModel(run.Outcome))
+        {
+            var o = options.Value;
+            logger.LogInformation("No model from this training; the next one follows after {Count} new readings", Math.Max(1, Math.Min(o.TrainingRetrySamples, o.TrainingRetrainSamples)));
+        }
+
         return run;
     }
 
@@ -292,28 +303,29 @@ public sealed class AutoTrainer(
         }
     }
 
-    private (DateTimeOffset? LastReading, string? SchemaKey) ReadState()
+    /// <summary>The last training: its newest reading, the readings it used and how it ended (no third line: written before 0.3.1, a model).</summary>
+    private (DateTimeOffset? LastReading, string? SchemaKey, string? Outcome) ReadState()
     {
         try
         {
             if (!File.Exists(StateFile))
             {
-                return (null, null);
+                return (null, null, null);
             }
 
             var lines = File.ReadAllLines(StateFile);
             return lines.Length >= 2 && DateTimeOffset.TryParse(lines[0], CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var ts)
-                ? (ts, lines[1].Trim())
-                : (null, null);
+                ? (ts, lines[1].Trim(), lines.Length >= 3 ? lines[2].Trim() : null)
+                : (null, null, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return (null, null);
+            return (null, null, null);
         }
     }
 
-    private void WriteState(DateTimeOffset lastReading, string schemaKey) =>
-        WriteAtomic(StateFile, lastReading.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) + "\n" + schemaKey + "\n");
+    private void WriteState(DateTimeOffset lastReading, string schemaKey, string outcome) =>
+        WriteAtomic(StateFile, lastReading.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) + "\n" + schemaKey + "\n" + outcome + "\n");
 
     private AgentTrainingRun? ReadPending()
     {

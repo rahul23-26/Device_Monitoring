@@ -343,6 +343,41 @@ public sealed class TrainingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_training_that_gave_no_model_is_tried_again_after_an_hour_and_not_after_a_day()
+    {
+        using var log = Log();
+        var (trainer, platform, store, cleanup) = Trainer(log);
+        using var _ = cleanup;
+        _kit.Options.TrainingRetrySamples = 60;
+
+        // The PC got a new workload shortly before its first training: the newest readings, which test the model, are unlike the ones it learnt.
+        static double[] Busy(double[] r) => [r[0] + 45, r[1], r[2] + 20, r[3] + 900, r[4] + 300];
+        Fill(log, Normal(520), Start);
+        Fill(log, [.. Normal(80, seed: 11).Select(Busy)], Start.AddSeconds(5200));
+        var first = await trainer.CheckAsync(CancellationToken.None);
+        Assert.NotNull(first);
+        Assert.Equal(AgentTrainingOutcomes.Rejected, first.Outcome);
+        Assert.True(first.FalseAlarmRate > 0.02, $"false alarms {first.FalseAlarmRate}");
+        Assert.Null(first.ModelBase64);
+        Assert.Equal("0 of 60 new readings since the last training, which gave no model", trainer.NotDue(log.ReadAll()));
+
+        // Before the hour is over nothing happens; after it the older readings include the new workload and the model passes.
+        Fill(log, [.. Normal(59, seed: 12).Select(Busy)], Start.AddSeconds(6000));
+        Assert.Equal("59 of 60 new readings since the last training, which gave no model", trainer.NotDue(log.ReadAll()));
+        Assert.Null(await trainer.CheckAsync(CancellationToken.None));
+        Fill(log, [.. Normal(141, seed: 13).Select(Busy)], Start.AddSeconds(6590));
+        var second = await trainer.CheckAsync(CancellationToken.None);
+        Assert.NotNull(second);
+        Assert.Equal(AgentTrainingOutcomes.Candidate, second.Outcome);
+        Assert.Equal(800, second.Samples);
+        Assert.NotNull(second.ModelBase64);
+
+        // A model: back to the usual wait.
+        Assert.Equal("0 of 300 new readings since the last training", trainer.NotDue(log.ReadAll()));
+        Assert.Empty(platform.Runs); // CheckAsync keeps the result; SendPendingAsync sends it
+    }
+
+    [Fact]
     public async Task A_new_model_that_is_not_better_leaves_the_working_one_in_place()
     {
         using var log = Log();
