@@ -94,7 +94,7 @@ Steps of the stage Platform:
 | Scan images and repository | No critical vulnerability with a fix in the images `api`, `console` and `fleet`; no secret in the repository | Passed |
 | Start again from the demo snapshot | 12 devices, 39 model versions, 27 rollouts loaded; 10 gateways online in 2 classes, nine of them enrolled again under the code the snapshot knows | Passed |
 
-### Jenkins, job `edgeai`, runs 2 to 8
+### Jenkins, job `edgeai`, runs 2 to 9
 
 All on 19 Dec 2026, on the same developer PC. The images and packages were cached from run 1 on, so a run takes 18 to 32 minutes.
 
@@ -107,18 +107,19 @@ All on 19 Dec 2026, on the same developer PC. The images and packages were cache
 | 6 | ad95449 | 19:25 | Passed, with the stage Deploy | 24 min 7 s | Started with the parameter `DEPLOY`, see below |
 | 7 | 329ed1f | 19:49 | Passed | 21 min 45 s | 408 tests |
 | 8 | be0c9a9 | 20:11 | Failed in Backend | 11 min 43 s | One test of 408 failed, see below |
+| 9 | c223699 | 20:27 | Passed, with the stage Deploy | 21 min 20 s | 408 tests; started with the parameter `DEPLOY` |
 
 The two failed runs. In both, the product was not at fault: a test looked at a value a moment too early, and this showed only while the PC was busy.
 
 | Run | Test | What happened | Correction |
 |----:|------|---------------|------------|
 | 3 | `AdapterRunnerTests`, a device that disappears and returns | The test read its list of received readings while the runner added to it: "Collection was modified" | The test hands out a copy of the list (commit ad95449). Run 4 passed on the unchanged product code |
-| 8 | `UniversalRegistryApiTests`, an adapter reads a device | The runner stores a read first and counts it afterwards. The test asked for the count right after the readings were stored and got a count below 3 | The test waits for the count, up to 10 s |
+| 8 | `UniversalRegistryApiTests`, an adapter reads a device | The runner stores a read first and counts it afterwards. The test asked for the count right after the readings were stored and got a count below 3 | The test waits for the count, up to 10 s (commit c223699). Run 9 passed |
 
 The stage Deploy in run 6 was a rehearsal: no deployment server was configured, so the stage installed `docker-compose.prod.yml` in the Docker engine of Jenkins itself.
 It took 40 s and ended with "Platform ready: http://docker:8080/health/ready answers with 200".
 After that run the deploy script was changed (commit be0c9a9): a deployment has its own Compose project, `edgeai-prod`, and a rehearsal removes itself after the check.
-Run 8 was to test that version and stopped before it in the stage Backend, so the changed script has not run yet.
+Run 9 ran that version: the stage took 39 s, the platform answered with 200, and afterwards no container and no volume of `edgeai-prod` was left in the engine.
 
 ### GitHub Actions, last run before it was switched off
 
@@ -162,7 +163,7 @@ All migrations and seed files were searched for comparisons with a bare `NULL` a
 
 - Installation on the target server.
 - The stage Deploy of the Jenkins pipeline against a deployment server, and Jenkins on that server: every run of 19 Dec 2026 was on a developer PC,
-  and the stage ran once, as a rehearsal in the Docker engine of Jenkins (run 6). The deploy script as changed after run 6 has not run.
+  and the stage ran only as a rehearsal in the Docker engine of Jenkins (runs 6 and 9).
 - ARM64 and Kubernetes in Jenkins: its pipeline builds for x64 and installs with Docker Compose only.
 - Vault, MinIO and the cosign tool; the GitLab pipeline.
 - TFLite on an agent in the fleet. The inference service that runs it has its own tests.
