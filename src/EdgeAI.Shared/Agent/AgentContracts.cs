@@ -187,6 +187,58 @@ public sealed record AgentErrorReport(
 /// <summary>POST /api/agent/errors: at most 100 reports.</summary>
 public sealed record AgentErrorBatch(IReadOnlyList<AgentErrorReport> Errors);
 
+/// <summary>One reading of the agent's training dataset: one value per feature of the batch, in the batch's order.</summary>
+public sealed record AgentReading(DateTimeOffset Ts, IReadOnlyList<double> Values);
+
+/// <summary>
+/// Readings the agent recorded for training (one every 10 seconds by default) since its last batch. Features in ordinal order of
+/// their names. <paramref name="DeviceSampleCount"/>: readings the agent holds on the device for its own training.
+/// </summary>
+public sealed record AgentReadingBatch(IReadOnlyList<string> Features, IReadOnlyList<AgentReading> Readings, long DeviceSampleCount);
+
+/// <summary>How many readings of a batch were new on the platform.</summary>
+public sealed record TrainingReadingsAck(int Added);
+
+/// <summary>The status a reported training run has on the platform (Received, Kept, Rejected, Failed, ...).</summary>
+public sealed record TrainingRunAck(string Status);
+
+/// <summary>What became of an automatic training on the device.</summary>
+public static class AgentTrainingOutcomes
+{
+    /// <summary>The new model passed its test and is better than the one in use: the ONNX file is attached.</summary>
+    public const string Candidate = "candidate";
+    /// <summary>The model in use still fits as well; nothing is sent.</summary>
+    public const string Kept = "kept";
+    /// <summary>The new model failed its test.</summary>
+    public const string Rejected = "rejected";
+    /// <summary>The training failed.</summary>
+    public const string Failed = "failed";
+}
+
+/// <summary>
+/// One automatic training on the device. The newest readings were held out: <paramref name="FalseAlarmRate"/> is the share of them
+/// the new model flagged at its own <paramref name="Threshold"/>, <paramref name="CurrentFalseAlarmRate"/> the same for the model the
+/// device ran. <paramref name="ModelBase64"/> is the ONNX file of a <see cref="AgentTrainingOutcomes.Candidate"/>.
+/// </summary>
+public sealed record AgentTrainingRun(
+    Guid RunId,
+    DateTimeOffset StartedAt,
+    DateTimeOffset FinishedAt,
+    string Outcome,
+    string Reason,
+    IReadOnlyList<string> Features,
+    int Samples,
+    int TrainingSamples,
+    int HoldoutSamples,
+    int? Components = null,
+    double? ExplainedVariance = null,
+    double? Threshold = null,
+    double? FalseAlarmRate = null,
+    double? CurrentFalseAlarmRate = null,
+    string? CurrentModelVersion = null,
+    IReadOnlyDictionary<string, Manifest.FeatureBaseline>? Baseline = null,
+    string? ModelBase64 = null);
+
 // ---- telemetry
 
 public sealed record FeatureStats(int Count, double Mean, double Std, double Min, double Max, IReadOnlyList<long> HistogramCounts);
@@ -280,6 +332,10 @@ public sealed record LocalInferResponse(IReadOnlyList<float> Output, IReadOnlyLi
 [JsonSerializable(typeof(TelemetryAck))]
 [JsonSerializable(typeof(TelemetrySync))]
 [JsonSerializable(typeof(AgentErrorBatch))]
+[JsonSerializable(typeof(AgentReadingBatch))]
+[JsonSerializable(typeof(AgentTrainingRun))]
+[JsonSerializable(typeof(TrainingReadingsAck))]
+[JsonSerializable(typeof(TrainingRunAck))]
 [JsonSerializable(typeof(SensorSample))]
 [JsonSerializable(typeof(LocalInferLoadRequest))]
 [JsonSerializable(typeof(LocalInferRequest))]

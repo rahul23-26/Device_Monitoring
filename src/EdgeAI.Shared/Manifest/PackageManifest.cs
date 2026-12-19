@@ -23,7 +23,8 @@ public sealed record PackageManifest(
     HealthCheckSpec HealthCheck,
     IReadOnlyDictionary<string, FeatureBaseline>? BaselineStats,
     DateTimeOffset CreatedAt,
-    string CreatedBy)
+    string CreatedBy,
+    double? AnomalyThreshold = null)
 {
     public const string CurrentSchemaVersion = "1.0";
     public const string ManifestFileName = "manifest.json";
