@@ -101,6 +101,12 @@ Tables `training_datasets`, `training_readings` (BRIN index on time) and `traini
 
 - One model type: the linear auto-encoder for anomaly detection. Other tasks, such as classification or forecasting, are not
   trained automatically.
+- A first model knows only the hours it was trained on, also when it passed its test. On the recording of WS-01 (see "A first
+  model that fails its test"), models trained in the evening with someone at work on the PC (started 20:09 and 21:10) flagged
+  0.2% of all readings until 11:00 the next day. Models trained on the quiet night (eight starts, 22:11 to 05:16) flagged 19% to
+  72% of the readings that followed, nearly all of them in the working morning. The device keeps such a model until its next
+  training, one day of new readings later; by then the readings hold both kinds of hours. A new device is best started while it
+  does its usual work.
 - A device that does not send its readings (`TrainingUploadReadings` false) has its model tested on the platform with
   generated samples, which a model of correlated readings may fail.
 - Shared groups and shared runs are shown to platform users only. Users of an organisation see the datasets and runs of
