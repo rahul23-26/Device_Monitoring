@@ -149,9 +149,10 @@ Tables `training_datasets`, `training_readings` (BRIN index on time) and `traini
 - The platform's input-drift check compares the last 10 minutes (`drift.window_minutes`) with the readings a model was trained
   on. It is made for sensors with a steady level. The inputs of a PC change by the hour, so a model of a PC is reported with
   critical drift within minutes: `auto-ws-01` 1.0.1 three minutes after it started, led by the disk level (59% used; 32% to 55%
-  while the model was trained), although the model flagged 1 of 2,330 samples. The models made by hand for the same PC were
-  reported the same way. For a PC the alert means "the PC does something else than in the training hours", not "the model is
-  wrong".
+  while the model was trained), although the model flagged 1 of 2,330 samples. An alert is sent each time the level of an
+  input rises: 14 alerts in the model's first hour, 13 of them critical, led in turn by the CPU, memory and network inputs. The
+  models made by hand for the same PC were reported the same way. For a PC the alert means "the PC does something else than
+  in the training hours", not "the model is wrong".
 - A device that does not send its readings (`TrainingUploadReadings` false) has its model tested on the platform with
   generated samples, which a model of correlated readings may fail.
 - Shared groups and shared runs are shown to platform users only. Users of an organisation see the datasets and runs of
