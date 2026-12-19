@@ -1,13 +1,12 @@
 # Deployment guide
 
-Four ways to install, with the same program. Choose one.
+Three ways to install, with the same program. Choose one.
 
 | Way | Use it when | Section |
 |-----|-------------|---------|
 | Docker Compose on one Linux server | Normal case. Contains gateway, broker, backup and monitoring | A |
 | One process and PostgreSQL | Docker is not allowed, or the server runs Windows | B |
 | Helm on Kubernetes | A cluster exists | C |
-| A deployment portal that publishes one port | The portal clones the repository and runs `docker compose` itself | D |
 
 For a developer's machine, with your own PostgreSQL and the machine itself as a real device, see
 [local installation with a real database and a real device](local-real-environment.md).
@@ -62,7 +61,6 @@ never touched, so later starts and updates keep what you changed.
 | Administrator | `admin` with the password of **this** installation (`secrets/Bootstrap__AdminPassword`); the snapshot holds no password for it |
 | Other users of the snapshot | Keep their passwords from the demo platform. Sign in as `admin` and give them new ones under Users & Roles |
 | Devices of the snapshot | Show as offline: they belong to the demo platform. New devices register as usual (Devices > Add device) |
-| Simulated gateways of the snapshot (`demo-gw-001` to `demo-gw-010`) | Come online again with `docker compose --profile demo up -d`: the simulated fleet of this installation revokes their old certificates and enrols them under the same codes, so their history stays with them |
 | Models of the snapshot | Keep their signatures: the packages verify with the public key that comes with the snapshot; new packages are signed with the key of this installation |
 | Not in the snapshot | Private keys, secrets, sign-in sessions, open enrolment tokens |
 
@@ -142,43 +140,6 @@ helm install edgeai infrastructure/helm/edgeai -n edgeai --wait \
 
 One installation per namespace. `values.yaml` explains every setting. `database.enabled=false` uses an existing PostgreSQL server.
 Backups are the task of the cluster: include the volumes `platform` and `data-database-0`.
-
-## D. Deployment portal, one published port
-
-For a portal that clones the repository, runs one Compose command and publishes a single port that it chooses itself
-(for example the SARJAN deployment portal). Nobody runs `setup.sh` there, so `docker-compose.prod.yml` prepares itself.
-
-```bash
-PORT=8080 docker compose --env-file .env.prod -f docker-compose.prod.yml --profile prod up -d --build
-curl -i http://localhost:8080/          # any HTTP answer: the check of the portal passes
-```
-
-| What the portal expects | Where it is met |
-|-------------------------|-----------------|
-| `docker-compose.prod.yml` and the folders `backend/`, `frontend/`, `database/` in the root | `backend/` holds the Dockerfile of the API; its sources are in `src/` |
-| Exactly one service publishes `${PORT}`, no fixed host port | `frontend`: `"${PORT}:8080"`. Database, backend and gateways talk inside the project network |
-| Profile `prod` | Every service is in it |
-| The application listens on 0.0.0.0 | nginx in `frontend` and Kestrel in `backend` listen on all addresses |
-| Settings in `.env.prod`, no secret in the repository | `.env.prod` holds settings only. The service `secrets` creates passwords, keys and certificates on the first start (`backend/first-start.sh`) |
-| Every Dockerfile: a non-root `USER` and a `HEALTHCHECK` | All six Dockerfiles of the repository |
-| `/` answers within a minute | `frontend` starts at once and does not wait for the database or the backend |
-
-**Services.** `secrets` (one-shot), `database` (PostgreSQL 18), `demo-data` (one-shot: loads the demo snapshot into an empty
-database), `backend` (API), `frontend` (console, and the only public entry: it passes `/api`, `/openapi`, `/swagger` and
-`/health` on to the backend), `fleet` (ten simulated gateways).
-
-**How long it takes** (measured on 4 cores, 8 GB): the first build about 11 minutes, 9 of them the native build of the agent for
-the simulated gateways. After the start `/` answers within 5 seconds, the backend is ready after about 40 seconds (it loads the
-demo snapshot first), and the ten gateways are online after about 2 minutes.
-
-**Sign-in.** User `admin`. Its first password is `EDGEAI_ADMIN_PASSWORD` in `.env.prod`. If that is empty, a random password is
-created on the first start and shown once: `docker compose -f docker-compose.prod.yml --profile prod logs secrets`.
-The password is set on the first start only; later change it under "My account".
-
-**What is different from section A.** One plain HTTP port instead of HTTPS on 443, so the address of the portal decides whether
-the browser uses HTTPS. No MQTT broker: devices fetch their commands over HTTPS. The device port 7443 is not published, so
-real devices outside the server cannot connect; the simulated gateways run next to the platform and reach it inside the
-project network. No backup service and no monitoring profile. For a server of your own use section A.
 
 ## Check after the installation
 
