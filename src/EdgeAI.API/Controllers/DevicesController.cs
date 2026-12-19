@@ -64,6 +64,22 @@ public sealed class DevicesController(IDeviceService devices, IEnrollmentTokenSe
     [ProducesResponseType<PagedResult<DeviceSummaryDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<DeviceSummaryDto>>> List([FromQuery] DeviceListQuery query, CancellationToken ct) => Ok(await devices.ListAsync(query, ct));
 
+    /// <summary>
+    /// Creates a device as Registered and returns its one-time registration key, usable only by this device code. The
+    /// device becomes Provisioning when its agent registers with the key and Online with its first heartbeat. Repeating
+    /// it for a device that never connected, or one that was decommissioned, hands out a new key and voids the old one.
+    /// </summary>
+    [HttpPost]
+    [RequirePermission(PermissionCodes.DevicesManage)]
+    [ProducesResponseType<DeviceRegistrationDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<DeviceRegistrationDto>> Create([FromBody] CreateDeviceRequest request, CancellationToken ct)
+    {
+        var created = await devices.CreateAsync(request, ct);
+        return Created($"/api/devices/{created.Device.Id}", created);
+    }
+
     [HttpGet("{id:guid}")]
     [RequirePermission(PermissionCodes.DevicesRead)]
     [ProducesResponseType<DeviceDetailDto>(StatusCodes.Status200OK)]
@@ -75,7 +91,7 @@ public sealed class DevicesController(IDeviceService devices, IEnrollmentTokenSe
     [ProducesResponseType<DeviceDetailDto>(StatusCodes.Status200OK)]
     public async Task<ActionResult<DeviceDetailDto>> Update(Guid id, [FromBody] UpdateDeviceRequest request, CancellationToken ct) => Ok(await devices.UpdateAsync(id, request, ct));
 
-    /// <summary>Decommissions the device: revokes its certificates and removes it from the registry.</summary>
+    /// <summary>Decommissions the device: revokes its certificates, takes it out of its groups and keeps it with its history (list it with status=Decommissioned).</summary>
     [HttpDelete("{id:guid}")]
     [RequirePermission(PermissionCodes.DevicesManage)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]

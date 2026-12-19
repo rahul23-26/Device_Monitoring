@@ -5,6 +5,7 @@ using EdgeAI.Application.Common;
 using EdgeAI.Application.SystemConfig;
 using EdgeAI.Domain.Entities;
 using EdgeAI.Domain.Enums;
+using EdgeAI.Domain.Exceptions;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using Microsoft.EntityFrameworkCore;
@@ -16,7 +17,9 @@ public interface IDeviceService
     Task<PagedResult<DeviceSummaryDto>> ListAsync(DeviceListQuery query, CancellationToken ct);
     Task<DeviceDetailDto> GetAsync(Guid id, CancellationToken ct);
     Task<DeviceDetailDto> UpdateAsync(Guid id, UpdateDeviceRequest request, CancellationToken ct);
-    /// <summary>Revokes the device's certificates and removes it from the registry (history cascades).</summary>
+    /// <summary>Creates the device as Registered and returns its one-time registration key (see <see cref="CreateDeviceRequest"/>).</summary>
+    Task<DeviceRegistrationDto> CreateAsync(CreateDeviceRequest request, CancellationToken ct);
+    /// <summary>Revokes the device's certificates, takes it out of its groups and marks it Decommissioned; the row and its history stay.</summary>
     Task DecommissionAsync(Guid id, CancellationToken ct);
     Task<DeviceHealthDto> GetHealthAsync(Guid id, CancellationToken ct);
     /// <summary>Stores the configuration and pushes a Config command to the device.</summary>
@@ -25,7 +28,7 @@ public interface IDeviceService
     Task<IReadOnlyList<DeviceDeploymentDto>> ListDeploymentsAsync(Guid id, CancellationToken ct);
 }
 
-public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher commands, ISystemConfigReader config, IAuditWriter audit, TimeProvider clock) : IDeviceService
+public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher commands, ISystemConfigReader config, IAuditWriter audit, IEnrollmentTokenService tokens, ICurrentActor actor, TimeProvider clock) : IDeviceService
 {
     private static readonly IReadOnlyDictionary<string, Expression<Func<Device, object>>> Sortable = new Dictionary<string, Expression<Func<Device, object>>>(StringComparer.OrdinalIgnoreCase)
     {
@@ -41,7 +44,9 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
     public async Task<PagedResult<DeviceSummaryDto>> ListAsync(DeviceListQuery query, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(query);
-        var q = db.Devices.AsNoTracking()
+        // Decommissioned devices only when asked for by status.
+        var devices = query.Status == DeviceStatus.Decommissioned ? db.Devices.WithDecommissioned() : db.Devices;
+        var q = devices.AsNoTracking()
             .Include(d => d.DeviceClass)
             .Include(d => d.CurrentModelVersion).ThenInclude(v => v!.Model)
             .Include(d => d.GroupMappings).ThenInclude(m => m.Group)
@@ -58,10 +63,16 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
         if (query.Health is { } health) q = q.Where(d => d.Health == health);
         if (query.DataSource is { } source) q = q.Where(d => d.DataSource == source);
         if (query.ModelVersionId is { } versionId) q = q.Where(d => d.CurrentModelVersionId == versionId);
+        if (!string.IsNullOrWhiteSpace(query.Project))
+        {
+            var project = query.Project.Trim().ToUpperInvariant();
+            q = q.Where(d => d.Project != null && d.Project.ToUpper() == project);
+        }
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var s = query.Search.Trim().ToUpperInvariant();
-            q = q.Where(d => d.Name.ToUpper().Contains(s) || d.DeviceCode.ToUpper().Contains(s) || (d.Location != null && d.Location.ToUpper().Contains(s)));
+            q = q.Where(d => d.Name.ToUpper().Contains(s) || d.DeviceCode.ToUpper().Contains(s) || (d.Location != null && d.Location.ToUpper().Contains(s))
+                || (d.Hostname != null && d.Hostname.ToUpper().Contains(s)) || (d.Project != null && d.Project.ToUpper().Contains(s)));
         }
 
         var page = await q.ApplySort(query, Sortable, x => x.OrderBy(d => d.Name).ThenBy(d => d.Id)).ToPagedResultAsync(query, ct);
@@ -72,26 +83,94 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
 
     public async Task<DeviceDetailDto> GetAsync(Guid id, CancellationToken ct)
     {
-        var device = await LoadDetailAsync(id, tracking: false, ct);
+        // A decommissioned device can still be looked at; changing it is refused (the other loads do not see it).
+        var device = await LoadDetailAsync(id, tracking: false, ct, withDecommissioned: true);
         return await ToDetailAsync(device, ct);
+    }
+
+    public async Task<DeviceRegistrationDto> CreateAsync(CreateDeviceRequest request, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var code = request.DeviceCode.Trim();
+        if (!await db.DeviceClasses.AnyAsync(c => c.Id == request.DeviceClassId, ct))
+        {
+            throw new NotFoundException("DeviceClass", request.DeviceClassId);
+        }
+
+        var now = clock.GetUtcNow();
+        var device = await db.Devices.WithDecommissioned().Include(d => d.GroupMappings).SingleOrDefaultAsync(d => d.DeviceCode == code, ct);
+        var from = device?.Status;
+        if (device is not null && device.Status is not (DeviceStatus.Registered or DeviceStatus.Decommissioned))
+        {
+            throw new ConflictException($"The device code {code} is already in use by {device.Name}. Choose another code.");
+        }
+
+        var groupOrganisation = request.DeviceGroupId is { } gid
+            ? await db.DeviceGroups.Where(g => g.Id == gid).Select(g => new { g.OrganisationId }).SingleOrDefaultAsync(ct) ?? throw new NotFoundException("DeviceGroup", gid)
+            : null;
+        if (device is null)
+        {
+            device = new Device
+            {
+                DeviceCode = code,
+                Name = request.Name.Trim(),
+                DeviceClassId = request.DeviceClassId,
+                // Same rule as the registration key: the group's organisation, else the administrator's.
+                OrganisationId = groupOrganisation?.OrganisationId ?? actor.OrganisationId,
+                Status = DeviceStatus.Registered,
+                Health = DeviceHealth.Unknown,
+                Configuration = DeviceMapping.SerializeConfiguration(AgentConfiguration.Default),
+                RegisteredAt = now,
+            };
+            db.Devices.Add(device);
+        }
+
+        // Registered again (new key) or brought back from decommissioning: it has no certificate, so its class may change.
+        device.Name = request.Name.Trim();
+        device.DeviceClassId = request.DeviceClassId;
+        device.Location = string.IsNullOrWhiteSpace(request.Location) ? device.Location : request.Location.Trim();
+        device.Project = string.IsNullOrWhiteSpace(request.Project) ? device.Project : request.Project.Trim();
+        device.Status = DeviceStatus.Registered;
+        device.DecommissionedAt = null;
+        device.UpdatedAt = now;
+        if (request.DeviceGroupId is { } groupId && device.GroupMappings.All(m => m.GroupId != groupId))
+        {
+            device.GroupMappings.Add(new DeviceGroupMapping { GroupId = groupId, AddedAt = now });
+        }
+
+        // An older key for the same code must not register the device after this one was handed out.
+        await db.DeviceEnrollmentTokens
+            .Where(t => t.DeviceCode == code && t.UsedAt == null && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        await db.SaveChangesAsync(ct);
+        var enrollment = await tokens.CreateAsync(new CreateEnrollmentTokenRequest(request.DeviceClassId, request.DeviceGroupId, $"Registration of {code}", request.TtlHours, code), ct);
+        await audit.WriteAsync(new AuditEntry("device.create", "Device", device.Id, AuditOutcome.Success,
+            new { device.DeviceCode, From = from, To = device.Status, device.Project, TokenId = enrollment.Id }), ct);
+        var detail = await LoadDetailAsync(device.Id, tracking: false, ct);
+        return new DeviceRegistrationDto(await ToDetailAsync(detail, ct), enrollment);
     }
 
     public async Task<DeviceDetailDto> UpdateAsync(Guid id, UpdateDeviceRequest request, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(request);
         var device = await LoadDetailAsync(id, tracking: true, ct);
-        var before = new { device.Name, device.Location };
+        var before = new { device.Name, device.Location, device.Project };
         device.Name = request.Name.Trim();
         device.Location = string.IsNullOrWhiteSpace(request.Location) ? null : request.Location.Trim();
+        if (request.Project is not null)
+        {
+            device.Project = string.IsNullOrWhiteSpace(request.Project) ? null : request.Project.Trim();
+        }
+
         device.UpdatedAt = clock.GetUtcNow();
         await db.SaveChangesAsync(ct);
-        await audit.WriteAsync(new AuditEntry("device.update", "Device", id, AuditOutcome.Success, new { Before = before, After = new { device.Name, device.Location } }), ct);
+        await audit.WriteAsync(new AuditEntry("device.update", "Device", id, AuditOutcome.Success, new { Before = before, After = new { device.Name, device.Location, device.Project } }), ct);
         return await ToDetailAsync(device, ct);
     }
 
     public async Task DecommissionAsync(Guid id, CancellationToken ct)
     {
-        var device = await db.Devices.Include(d => d.Certificates).SingleOrDefaultAsync(d => d.Id == id, ct) ?? throw new NotFoundException("Device", id);
+        var device = await db.Devices.Include(d => d.Certificates).Include(d => d.GroupMappings).SingleOrDefaultAsync(d => d.Id == id, ct) ?? throw new NotFoundException("Device", id);
         var openTarget = await db.DeploymentTargets.AnyAsync(t => t.DeviceId == id && DeviceMapping.OpenTargetStatuses.Contains(t.Status) && DeviceMapping.ActiveCampaignStatuses.Contains(t.Campaign.Status), ct);
         if (openTarget)
         {
@@ -108,10 +187,19 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
             revoked++;
         }
 
+        // Out of every group, so no rollout reaches it; its telemetry, deployments and audit trail stay.
+        var from = device.Status;
+        var groups = device.GroupMappings.Count;
+        device.GroupMappings.Clear();
+        device.Status = DeviceStatus.Decommissioned;
+        device.Health = DeviceHealth.Unknown;
+        device.DecommissionedAt = now;
+        device.UpdatedAt = now;
+        await db.DeviceEnrollmentTokens
+            .Where(t => t.DeviceCode == device.DeviceCode && t.UsedAt == null && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
         await db.SaveChangesAsync(ct);
-        db.Devices.Remove(device);
-        await db.SaveChangesAsync(ct);
-        await audit.WriteAsync(new AuditEntry("device.decommission", "Device", id, AuditOutcome.Success, new { device.DeviceCode, CertificatesRevoked = revoked }), ct);
+        await audit.WriteAsync(new AuditEntry("device.decommission", "Device", id, AuditOutcome.Success, new { device.DeviceCode, From = from, CertificatesRevoked = revoked, GroupsLeft = groups }), ct);
     }
 
     public async Task<DeviceHealthDto> GetHealthAsync(Guid id, CancellationToken ct)
@@ -156,6 +244,11 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
         var device = await LoadDetailAsync(id, tracking: true, ct);
         var now = clock.GetUtcNow();
         var from = device.Status;
+        if (device.Status == DeviceStatus.Registered)
+        {
+            throw new BusinessRuleException("The device has not registered yet: maintenance applies to a device with an agent.");
+        }
+
         if (request.Maintenance)
         {
             device.Status = DeviceStatus.Maintenance;
@@ -188,9 +281,9 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
 
     // ------------------------------------------------------------------ helpers
 
-    private async Task<Device> LoadDetailAsync(Guid id, bool tracking, CancellationToken ct)
+    private async Task<Device> LoadDetailAsync(Guid id, bool tracking, CancellationToken ct, bool withDecommissioned = false)
     {
-        var q = db.Devices
+        var q = (withDecommissioned ? db.Devices.WithDecommissioned() : db.Devices)
             .Include(d => d.DeviceClass)
             .Include(d => d.CurrentModelVersion).ThenInclude(v => v!.Model)
             .Include(d => d.GroupMappings).ThenInclude(m => m.Group)
@@ -223,7 +316,10 @@ public sealed class DeviceService(IEdgeAiDbContext db, ICommandPublisher command
             d.UpdatedAt,
             d.LastHeartbeatAt,
             d.DataSource,
-            d.TestFaults);
+            d.TestFaults,
+            d.Hostname,
+            d.Project,
+            d.DecommissionedAt);
     }
 
     private async Task<DeviceResourceSnapshotDto?> LastTelemetryAsync(Guid deviceId, CancellationToken ct)

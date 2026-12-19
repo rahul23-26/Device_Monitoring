@@ -176,8 +176,13 @@ public sealed class RolloutOrchestrator(
                 DeviceId = device.Id,
                 PreviousVersionId = device.CurrentModelVersionId,
                 Wave = DeploymentWave.Full,
-                Status = device.Status == DeviceStatus.Maintenance ? TargetStatus.Skipped : TargetStatus.Pending,
-                LastError = device.Status == DeviceStatus.Maintenance ? "Device in maintenance when the campaign started." : null,
+                Status = device.Status is DeviceStatus.Maintenance or DeviceStatus.Registered ? TargetStatus.Skipped : TargetStatus.Pending,
+                LastError = device.Status switch
+                {
+                    DeviceStatus.Maintenance => "Device in maintenance when the campaign started.",
+                    DeviceStatus.Registered => "Device has not connected yet: its agent was never started.",
+                    _ => null,
+                },
                 UpdatedAt = now,
             };
             campaign.Targets.Add(target);

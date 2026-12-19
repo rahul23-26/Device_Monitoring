@@ -40,6 +40,12 @@ public class Device : Entity
     public string? AgentVersion { get; set; }
     public string? OsVersion { get; set; }
     public string? IpAddress { get; set; }
+    /// <summary>Network name the agent reported at registration.</summary>
+    public string? Hostname { get; set; }
+    /// <summary>Project or line the device serves; free text set by an administrator.</summary>
+    public string? Project { get; set; }
+    /// <summary>Set with <see cref="DeviceStatus.Decommissioned"/>; the row and its history stay.</summary>
+    public DateTimeOffset? DecommissionedAt { get; set; }
     public Guid? CurrentModelVersionId { get; set; }
     /// <summary>JSON agent configuration pushed via ConfigCommand.</summary>
     public string Configuration { get; set; } = "{}";
@@ -114,6 +120,8 @@ public class DeviceEnrollmentToken : Entity
     /// <summary>Organisation the new device will belong to.</summary>
     public Guid? OrganisationId { get; set; }
     public string? Description { get; set; }
+    /// <summary>When set, the token registers only the device an administrator created with this code (status Registered).</summary>
+    public string? DeviceCode { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
     public DateTimeOffset? UsedAt { get; set; }
     public Guid? UsedByDeviceId { get; set; }

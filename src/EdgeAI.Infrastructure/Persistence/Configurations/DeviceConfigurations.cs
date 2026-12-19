@@ -47,6 +47,8 @@ internal sealed class DeviceConfiguration : IEntityTypeConfiguration<Device>
         b.Property(x => x.AgentVersion).HasMaxLength(32);
         b.Property(x => x.OsVersion).HasMaxLength(128);
         b.Property(x => x.IpAddress).HasMaxLength(64);
+        b.Property(x => x.Hostname).HasMaxLength(253);
+        b.Property(x => x.Project).HasMaxLength(128);
         b.Property(x => x.Configuration).HasColumnType(ConfigurationExtensions.Jsonb).HasDefaultValueSql("'{}'::jsonb").IsRequired();
         b.Property(x => x.HardwareInfo).HasColumnType(ConfigurationExtensions.Jsonb).HasDefaultValueSql("'{}'::jsonb").IsRequired();
         b.Property(x => x.RegisteredAt).HasDefaultValueSql(ConfigurationExtensions.Now);
@@ -58,6 +60,7 @@ internal sealed class DeviceConfiguration : IEntityTypeConfiguration<Device>
         b.HasIndex(x => x.DeviceClassId);
         b.HasIndex(x => x.LastSeenAt);
         b.HasIndex(x => x.Location);
+        b.HasIndex(x => x.Project);
         b.HasIndex(x => x.CurrentModelVersionId);
     }
 }
@@ -116,6 +119,7 @@ internal sealed class DeviceEnrollmentTokenConfiguration : IEntityTypeConfigurat
         b.HasUuidKey();
         b.Property(x => x.TokenHash).Sha256Hex();
         b.Property(x => x.Description).HasMaxLength(256);
+        b.Property(x => x.DeviceCode).HasMaxLength(64);
         b.Property(x => x.CreatedAt).HasDefaultValueSql(ConfigurationExtensions.Now);
         b.HasOne(x => x.DeviceClass).WithMany().HasForeignKey(x => x.DeviceClassId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.DeviceGroup).WithMany().HasForeignKey(x => x.DeviceGroupId).OnDelete(DeleteBehavior.SetNull);

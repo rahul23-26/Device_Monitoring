@@ -146,6 +146,7 @@ CREATE INDEX IF NOT EXISTS ix_devices_last_seen_at ON devices USING btree (last_
 CREATE INDEX IF NOT EXISTS ix_devices_location ON devices USING btree (location);
 CREATE INDEX IF NOT EXISTS ix_devices_manufacturer_id ON devices USING btree (manufacturer_id);
 CREATE INDEX IF NOT EXISTS ix_devices_organisation_id ON devices USING btree (organisation_id);
+CREATE INDEX IF NOT EXISTS ix_devices_project ON devices USING btree (project);
 CREATE INDEX IF NOT EXISTS ix_devices_status ON devices USING btree (status);
 
 -- documents

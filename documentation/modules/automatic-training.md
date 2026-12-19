@@ -85,7 +85,7 @@ made by hand are tested as before.
 
 Tables `training_datasets`, `training_readings` (BRIN index on time) and `training_runs`, and the column
 `model_versions.anomaly_threshold`. Scripts: `database/02_tables/033_automatic_training.sql`,
-`database/08_migrations/0008_automatic_training.sql`.
+`database/08_migrations/0009_automatic_training.sql`.
 
 ## Limits
 
