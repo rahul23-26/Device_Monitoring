@@ -186,6 +186,10 @@ namespace EdgeAI.DemoRunner
         private async Task StartFleetAsync(string groupId, CancellationToken ct)
         {
             var classes = (await api.GetAsync("/api/device-classes", ct)).AsArray().ToDictionary(c => (string)c!["code"]!, c => (string)c!["id"]!);
+            // A platform that started from the demo snapshot already knows these gateways, with certificates whose keys never
+            // left the machine they came from. A fleet without an identity for such a gateway takes it over: the old
+            // certificate is revoked and the gateway enrols again under its code and device class, so its history stays with it.
+            var known = (await api.GetAsync("/api/devices?search=demo-gw&pageSize=200", ct))["items"]!.AsArray().ToDictionary(d => (string)d!["deviceCode"]!, d => d!);
             for (var i = 1; i <= options.Devices; i++)
             {
                 var deviceClass = i % 3 == 0 ? "GATEWAY_ARM64" : "GATEWAY_X64";
@@ -193,6 +197,13 @@ namespace EdgeAI.DemoRunner
                 string? token = null;
                 if (!fleet.IsEnrolled(code))
                 {
+                    if (known.TryGetValue(code, out var device))
+                    {
+                        deviceClass = (string?)device["deviceClassCode"] is { } registered && classes.ContainsKey(registered) ? registered : deviceClass;
+                        await api.PostAsync($"/api/devices/{device["id"]}/certificates/revoke", new { reason = "The simulated fleet of this installation enrols the gateway again" }, ct);
+                        Console.WriteLine($"{code} is known to the platform: it enrols again with a new certificate.");
+                    }
+
                     token = (string)(await api.PostAsync("/api/devices/enrollment-tokens", new { deviceClassId = classes[deviceClass], deviceGroupId = groupId, description = "demo fleet", ttlHours = 1 }, ct))["token"]!;
                 }
 
