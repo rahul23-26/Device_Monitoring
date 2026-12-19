@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace EdgeAI.ModelForge;
+namespace EdgeAI.Shared.Training;
 
 /// <summary>Weights of a trained auto-encoder in the layout <see cref="OnnxModelBuilder"/> encodes: z = (x - Mean) / Scale; h = relu(z W1 + B1); z_hat = h W2 + B2.</summary>
 public sealed record AutoencoderWeights(float[] Mean, float[] Scale, int Hidden, float[] W1, float[] B1, float[] W2, float[] B2);

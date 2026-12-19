@@ -1,6 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
-using EdgeAI.ModelForge;
+using EdgeAI.Shared.Training;
 
 // Usage: EdgeAI.ModelForge train <samples.csv> <output-directory> [--name system-health] [--version 1.0.0] [--components K] [--ignore col1,col2]
 //   Trains an auto-encoder on real samples recorded by the agent (EDGEAGENT_Agent__SampleLogFile) and writes

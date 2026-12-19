@@ -8,7 +8,7 @@ using EdgeAI.API.Workers;
 using EdgeAI.Application.Common;
 using EdgeAI.Application.Models;
 using EdgeAI.Application.Registry;
-using EdgeAI.ModelForge;
+using EdgeAI.Shared.Training;
 using EdgeAI.Shared.Agent;
 using Microsoft.Extensions.DependencyInjection;
 

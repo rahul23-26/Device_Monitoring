@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
-namespace EdgeAI.ModelForge;
+namespace EdgeAI.Shared.Training;
 
 /// <summary>
 /// Hand-encodes an ONNX ModelProto (protobuf wire format, no library) for a dense auto-encoder:

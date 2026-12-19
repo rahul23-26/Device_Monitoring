@@ -2,7 +2,10 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>EdgeAI.ModelForge</RootNamespace>
-    <Description>Builds small, real ONNX auto-encoder models (and a deliberately faulty variant) for tests and the demo without a Python toolchain.</Description>
+    <Description>Builds small, real ONNX auto-encoder models (and a deliberately faulty variant) for tests and the demo without a Python toolchain. The trainer itself lives in EdgeAI.Shared/Training, so the agent and the platform train with the same code.</Description>
     <NoWarn>$(NoWarn);CA1303</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\EdgeAI.Shared\EdgeAI.Shared.csproj" />
+  </ItemGroup>
 </Project>

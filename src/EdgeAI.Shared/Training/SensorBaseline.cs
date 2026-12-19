@@ -1,4 +1,4 @@
-namespace EdgeAI.ModelForge;
+namespace EdgeAI.Shared.Training;
 
 /// <summary>
 /// Reference statistics of the agent's simulated sensor signal (SimulatedSensorSource without drift or anomalies),

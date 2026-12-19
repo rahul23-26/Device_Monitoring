@@ -22,7 +22,7 @@ using EdgeAI.Application.Telemetry;
 using EdgeAI.Application.Users;
 using EdgeAI.Domain.Enums;
 using EdgeAI.Infrastructure.Messaging;
-using EdgeAI.ModelForge;
+using EdgeAI.Shared.Training;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Constants;
 using Microsoft.AspNetCore.Mvc.Testing;

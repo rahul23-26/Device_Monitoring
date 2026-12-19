@@ -1,7 +1,7 @@
 using System.Globalization;
 using EdgeAI.EdgeAgent.Inference;
 using EdgeAI.EdgeAgent.Sensors;
-using EdgeAI.ModelForge;
+using EdgeAI.Shared.Training;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Manifest;
 using EdgeAI.Shared.Security;

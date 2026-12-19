@@ -3,7 +3,7 @@ using System.Text.Json;
 using EdgeAI.EdgeAgent;
 using EdgeAI.EdgeAgent.Commands;
 using EdgeAI.EdgeAgent.Configuration;
-using EdgeAI.ModelForge;
+using EdgeAI.Shared.Training;
 using EdgeAI.Shared.Agent;
 using EdgeAI.Shared.Manifest;
 using EdgeAI.Shared.Packaging;

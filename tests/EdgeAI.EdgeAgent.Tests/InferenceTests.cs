@@ -153,7 +153,7 @@ public sealed class InferenceTests : IDisposable
     [Fact]
     public void Demo_baseline_matches_the_simulated_signal_and_reveals_drift()
     {
-        var baseline = EdgeAI.ModelForge.SensorBaseline.Create(SimulatedSensorSource.FeatureNames);
+        var baseline = EdgeAI.Shared.Training.SensorBaseline.Create(SimulatedSensorSource.FeatureNames);
         using var faults = new FaultInjection();
         Assert.All(Psi(), p => Assert.True(p.Value < 0.1, $"{p.Key}: {p.Value}"));
         faults.Apply(new SimulationSwitches(false, false, 0, FeatureDrift: 0.25, AnomalyRate: 0));

@@ -1,5 +1,5 @@
 using EdgeAI.Application.Models;
-using EdgeAI.ModelForge;
+using EdgeAI.Shared.Training;
 
 namespace EdgeAI.Application.Tests;
 
