@@ -24,20 +24,25 @@ if [ ! -s Bootstrap__AdminPassword ]; then
   fi
 fi
 
+# A certificate authority with exactly these extensions. From a settings file of its own and not with -addext: some OpenSSL
+# versions keep the Basic Constraints of their default settings next to the requested one, and devices reject an authority
+# that states them twice.
+authority() { # <key> <certificate> <common name>
+  printf '[req]\ndistinguished_name=dn\nx509_extensions=ca\nprompt=no\n[dn]\nO=EdgeAI\nCN=%s\n[ca]\nbasicConstraints=critical,CA:TRUE,pathlen:0\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n' "$3" > authority.cnf
+  openssl req -x509 -new -key "$1" -sha256 -days 3650 -config authority.cnf -out "$2"
+  rm authority.cnf
+}
+
 # Certificate authority for devices. Losing its key means that every device must register again.
 [ -s Ca__Local__PrivateKeyPem ] || openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out Ca__Local__PrivateKeyPem 2>/dev/null
-if [ ! -s Ca__Local__CertificatePem ]; then
-  openssl req -x509 -new -key Ca__Local__PrivateKeyPem -sha256 -days 3650 -subj "/O=EdgeAI/CN=EdgeAI Device CA" \
-    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" -out Ca__Local__CertificatePem
-fi
+[ -s Ca__Local__CertificatePem ] || authority Ca__Local__PrivateKeyPem Ca__Local__CertificatePem "EdgeAI Device CA"
 
 # Server certificate of the device port (7443) from a private authority. Devices in this compose project reach the API as "backend".
 if [ ! -s server.crt ]; then
   SAN="DNS:backend,DNS:localhost,IP:127.0.0.1"
   case "${EDGEAI_HOST:-}" in "") ;; *[!0-9.]*) SAN="$SAN,DNS:$EDGEAI_HOST" ;; *) SAN="$SAN,IP:$EDGEAI_HOST" ;; esac
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out platform-ca.key 2>/dev/null
-  openssl req -x509 -new -key platform-ca.key -sha256 -days 3650 -subj "/O=EdgeAI/CN=EdgeAI Platform CA" \
-    -addext "basicConstraints=critical,CA:TRUE,pathlen:0" -addext "keyUsage=critical,keyCertSign,cRLSign" -out platform-ca.crt
+  authority platform-ca.key platform-ca.crt "EdgeAI Platform CA"
   openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out server.key 2>/dev/null
   openssl req -new -key server.key -subj "/CN=backend" -out server.csr
   printf 'basicConstraints=CA:FALSE\nkeyUsage=digitalSignature\nextendedKeyUsage=serverAuth\nsubjectAltName=%s\n' "$SAN" > server.ext
