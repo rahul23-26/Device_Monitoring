@@ -77,7 +77,30 @@ The token stays in `secrets/`, which git ignores. It never belongs in `.env`, th
 **Rehearsal, anywhere.** Run the job with `DEPLOY` ticked. The platform starts inside the engine of the pipeline and
 the stage waits until `/health/ready` answers 200. Nothing is published on the machine.
 
-**On the deployment server.** Jenkins then starts the platform with the Docker engine of the server itself:
+**On the deployment server, full installation (`DEPLOY_TARGET=server`, the default).** For a server that real devices
+connect to: devices on 7443, MQTT on 8883, agent packages on the Add Device page. Prepare the installation once, then
+every run with `DEPLOY` updates it:
+
+```bash
+# once, on the server (the folder may be an installation that exists already, such as ~/edgeai)
+git clone https://github.com/rahul23-26/Device_Monitoring.git /opt/edgeai && cd /opt/edgeai/infrastructure/docker
+./setup.sh <public address of the server>          # passwords, keys, certificates, .env; kept on later runs
+docker compose up -d --wait && ./agent-packages.sh # first start, and the agent packages for Add Device
+sudo chown -R 1000:1000 /opt/edgeai                # 1000: the user of Jenkins in its container
+
+# Jenkins on the same server, with its Docker engine
+cd /opt/edgeai/infrastructure/jenkins && ./setup.sh
+printf 'EDGEAI_DEPLOY_DIR=/opt/edgeai\nDOCKER_GID=%s\n' "$(stat -c %g /var/run/docker.sock)" >> .env
+docker compose -f compose.yml -f compose.server.yml up -d --build
+```
+
+A run with `DEPLOY` (target `server`) then calls `infrastructure/docker/update.sh` for `EDGEAI_DEPLOY_DIR`: a backup of
+the database, the tested sources copied in (secrets, `.env`, backups and the agent packages stay), new images, a start
+that waits for every health check, and the agent packages of this version (`agent-packages.sh`: Windows x64, Linux x64,
+Linux ARM64, with the certificate authority and the address of this server). Open the firewall of the server for 443
+(console) and 7443 (devices), and 8883 for MQTT.
+
+**On the deployment server, portal (`DEPLOY_TARGET=portal`).** Jenkins then starts the platform with the Docker engine of the server itself:
 
 ```bash
 sudo mkdir -p /opt/edgeai && sudo chown 1000:1000 /opt/edgeai   # 1000: the user of Jenkins in its container

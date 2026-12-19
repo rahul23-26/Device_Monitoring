@@ -218,6 +218,7 @@ if (!app.Environment.IsDevelopment())
     }
 }
 
+app.UseAgentDownloads();
 app.UseConsole();
 app.UseSerilogRequestLogging();
 app.UseCors();

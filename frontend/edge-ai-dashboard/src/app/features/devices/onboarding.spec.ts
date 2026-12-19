@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { AuthResponse, CampaignDto, ModelVersionDto } from '../../core/api.models';
 import { AuthService } from '../../core/auth.service';
 import { AddDevice } from './add-device';
-import { Onboarding, StartFileOptions, autostartName, isDeviceAddress, packageLink, platformAddress, sensorSourceFor, startFile, suggestedCode } from './onboarding';
+import { Onboarding, StartFileOptions, autostartName, isDeviceAddress, packageFor, packageLink, platformAddress, sensorSourceFor, serviceName, startFile, suggestedCode } from './onboarding';
 
 const version = (width: number) => ({ id: 'v1', modelName: 'pump', version: '1.0.0', status: 'Released', inputs: [{ name: 'input', dtype: 'float32', shape: [-1, width] }], targetDeviceClasses: [{ id: 'x64', code: 'GATEWAY_X64' }] }) as unknown as ModelVersionDto;
 const options: StartFileOptions = { system: 'windows', platformUrl: 'https://10.0.0.1:7443', code: 'DEV-1', name: 'Press', classCode: 'GATEWAY_X64', token: 'eat_abc', sensorSource: 'system' };
@@ -63,6 +63,60 @@ describe('onboarding', () => {
     // No block in brackets: a folder like "Program Files (x86)" in %~dp0 would end it early.
     expect(lines.filter((l) => /^\s*if .*\($|^\s*\)/.test(l))).toEqual([]);
   });
+
+  it('makes the agent a Windows service when the file runs as administrator', () => {
+    const lines = startFile({ ...options, name: 'Press*A' }).text.split('\r\n');
+    // fltmc answers only an administrator: then the service, before the Startup folder is touched.
+    expect(lines.indexOf('if not errorlevel 1 goto service')).toBe(lines.indexOf('fltmc >nul 2>&1') + 1);
+    expect(lines.indexOf('fltmc >nul 2>&1')).toBeLessThan(lines.indexOf('> "%AUTOSTART%" echo @echo off'));
+    expect(lines).toContain('set "SERVICE=edgeai-agent-DEV-1"');
+    expect(lines).toContain('sc.exe create "%SERVICE%" binPath= "\\"%AGENT%\\"" start= delayed-auto DisplayName= "EdgeAI agent DEV-1" >nul');
+    expect(lines).toContain('sc.exe failure "%SERVICE%" reset= 86400 actions= restart/10000/restart/30000/restart/60000 >nul');
+    // The settings of the device are the environment of the service, separated by "*", which no value may contain.
+    const environment = lines.find((l) => l.startsWith('set "ENVIRONMENT=EDGEAGENT_'))!;
+    expect(environment.split('*')).toContain('EDGEAGENT_Agent__DeviceName=Press A');
+    expect(environment.split('*')).toContain('EDGEAGENT_Agent__MqttHost=');
+    expect(environment).toContain('*EDGEAGENT_Agent__DataDirectory=%HERE%data*');
+    expect(lines).toContain('reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\%SERVICE%" /v Environment /t REG_MULTI_SZ /s * /d "%ENVIRONMENT%" /f >nul');
+    // A service replaces an agent of an earlier start; /status, /stop and /remove know the service.
+    expect(lines.slice(lines.indexOf(':service'), lines.indexOf(':service') + 4)).toContain('if exist "%AUTOSTART%" del "%AUTOSTART%"');
+    expect(lines).toContain('sc.exe delete "%SERVICE%" >nul');
+    // Every label that is jumped to exists, and still no block in brackets.
+    const targets = new Set(lines.flatMap((l) => [...l.matchAll(/goto (\w+)/g)].map((m) => m[1])));
+    expect([...targets].filter((t) => !lines.includes(`:${t}`))).toEqual([]);
+    expect(lines.filter((l) => /^\s*if .*\($|^\s*\)/.test(l))).toEqual([]);
+  });
+
+  it('makes the agent a systemd service on Linux with sudo, and starts it with the machine without', () => {
+    const text = startFile({ ...options, system: 'linux' }).text;
+    expect(text.startsWith('#!/bin/sh\n')).toBe(true);
+    expect(text).toContain('SERVICE=edgeai-agent-DEV-1\n');
+    // A zip made on Windows loses the executable bit.
+    expect(text).toContain('chmod a+x "$AGENT" "$HERE/bin/createdump" 2>/dev/null\n');
+    // With sudo and systemd: a unit that restarts the agent, with the settings in a file only root can read.
+    expect(text).toContain('if is_root && has_systemd; then\n');
+    expect(text).toContain('chmod 600 "$SETTINGS"');
+    expect(text).toContain('EnvironmentFile=$SETTINGS\n');
+    expect(text).toContain('Restart=always\n');
+    expect(text).toContain('systemctl daemon-reload && systemctl enable "$SERVICE" && systemctl restart "$SERVICE" || exit 1\n');
+    // Without: in the background, and again after a restart through the crontab.
+    expect(text).toContain(`echo "@reboot sh '$HERE/start-agent.sh' boot # $SERVICE"`);
+    expect(text).toContain('  boot) exec "$AGENT" --background --quiet ;;\n');
+    for (const mode of ['console', 'status', 'stop', 'remove']) {
+      expect(text).toContain(`  ${mode})`);
+    }
+  });
+
+  it('offers the package of the system and the architecture of the device', () => {
+    const downloads = { windows: 'w.zip', linux: 'l.zip', linuxArm64: 'a.zip' };
+    expect(packageFor(downloads, 'windows', 'x64')).toBe('w.zip');
+    expect(packageFor(downloads, 'linux', 'x64')).toBe('l.zip');
+    expect(packageFor(downloads, 'linux', 'ARM64')).toBe('a.zip');
+    // No ARM package: none, rather than one that does not run on the device.
+    expect(packageFor({ linux: 'l.zip' }, 'linux', 'arm64')).toBeUndefined();
+  });
+
+  it('names the service after the device', () => expect(serviceName('line 2/press:A')).toBe('edgeai-agent-line-2-press-A'));
 
   it('names the Startup entry after the device, in characters a file name may hold', () => {
     expect(autostartName('DEV-172-20-0-246')).toBe('EdgeAI agent DEV-172-20-0-246.cmd');

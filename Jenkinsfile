@@ -15,7 +15,8 @@ pipeline {
     }
     parameters {
         booleanParam(name: 'PLATFORM', defaultValue: true, description: 'Install the complete platform and run the five-step demonstration, backup, restore and scans (about 25 minutes)')
-        booleanParam(name: 'DEPLOY', defaultValue: false, description: 'After every stage passed: start this version with docker-compose.prod.yml')
+        booleanParam(name: 'DEPLOY', defaultValue: false, description: 'After every stage passed: install this version (see DEPLOY_TARGET)')
+        choice(name: 'DEPLOY_TARGET', choices: ['server', 'portal'], description: 'server: the full installation of setup.sh in EDGEAI_DEPLOY_DIR (devices on 7443, MQTT, agent packages for Add Device), updated with update.sh after a backup. portal: docker-compose.prod.yml, one port, no real devices')
         string(name: 'DEPLOY_PORT', defaultValue: '8080', description: 'Port the deployed console is published on')
         string(name: 'CONSOLE_BRANCH', defaultValue: 'devlopment-frontend', description: 'Branch that holds the console when the checked-out branch has no frontend folder')
     }

@@ -12,7 +12,7 @@ public static class ConsoleHosting
     /// <summary>Component styles and bindings need inline styles; scripts come only from this origin.</summary>
     private const string ContentSecurityPolicy = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
-    private static readonly string[] _platformPaths = ["/api", "/openapi", "/swagger", "/health", "/metrics"];
+    private static readonly string[] _platformPaths = ["/api", "/openapi", "/swagger", "/health", "/metrics", AgentDownloads.Path];
 
     public static void UseConsole(this WebApplication app)
     {

@@ -94,6 +94,8 @@ services:
       Signing__Local__KeyDirectory: /var/lib/edgeai/keys
       RateLimiting__LoginPerMinute: ${EDGEAI_LOGINS_PER_MINUTE:-20}
       RateLimiting__EnrollmentPerMinute: "60"
+      # Agent packages for the "Add Device" page (agent-packages.sh builds them into ./downloads; empty folder: no download).
+      Downloads__Root: /srv/edgeai-downloads
     # A secret whose name is a setting (A__B) is read as configuration by the API.
     secrets:
       - ConnectionStrings__EdgeAi
@@ -105,7 +107,7 @@ services:
       - Ca__Local__PrivateKeyPem
       - server.crt
       - server.key
-    volumes: ["platform:/var/lib/edgeai"]
+    volumes: ["platform:/var/lib/edgeai", "./downloads:/srv/edgeai-downloads:ro"]
     ports: ["7443:7443"]
 
   console:

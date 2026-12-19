@@ -456,4 +456,12 @@ export const REGISTRY_HINDI: Record<string, string> = {
   'What happened': 'क्या हुआ',
   'No problems reported': 'कोई समस्या नहीं बताई गई',
   'Problems the agent finds on this device, and what it repaired by itself, appear here.': 'इस डिवाइस पर एजेंट को मिली समस्याएँ, और जो उसने स्वयं ठीक किया, यहाँ दिखाई देती हैं।',
+  // the agent as a Windows service or a systemd service
+  'Run it as administrator for a server: the agent then becomes a Windows service that runs from the start of Windows, also when nobody signs in.':
+    'सर्वर के लिए इसे व्यवस्थापक के रूप में चलाएँ: तब एजेंट एक Windows सेवा बन जाता है जो Windows शुरू होते ही चलती है, तब भी जब कोई साइन इन न करे।',
+  'Run the start file once on the device, best with sudo:': 'डिवाइस पर स्टार्ट फ़ाइल एक बार चलाएँ, बेहतर है sudo के साथ:',
+  'With sudo the agent becomes a systemd service: it starts with the machine and is started again after a crash. Without sudo it runs in the background and starts with the machine through the crontab of the user.':
+    'sudo के साथ एजेंट एक systemd सेवा बन जाता है: यह मशीन के साथ शुरू होता है और क्रैश के बाद फिर से शुरू होता है। sudo के बिना यह बैकग्राउंड में चलता है और उपयोगकर्ता के crontab के ज़रिए मशीन के साथ शुरू होता है।',
+  'The log of the agent in its folder data/logs shows the reason; sh start-agent.sh status says whether it runs. If it cannot connect, the firewall of the platform must allow connections to':
+    'एजेंट के फ़ोल्डर data/logs में उसका लॉग कारण दिखाता है; sh start-agent.sh status बताता है कि वह चल रहा है या नहीं। यदि वह जुड़ नहीं पाता, तो प्लेटफ़ॉर्म के फ़ायरवॉल को इस पते पर कनेक्शन की अनुमति देनी होगी:',
 };

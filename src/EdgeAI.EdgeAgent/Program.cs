@@ -45,5 +45,9 @@ builder.Logging.AddProvider(new ProblemLoggerProvider(journal));
 
 builder.Services.AddEdgeAgent(builder.Configuration);
 
+// Installed as a Windows service by start-agent.cmd (run as administrator): runs from the start of Windows, before anybody signs in, and
+// Windows starts it again after a crash. Started any other way (window, --background, systemd on Linux) this changes nothing.
+builder.Services.AddWindowsService(o => o.ServiceName = "EdgeAI agent");
+
 await builder.Build().RunAsync();
 return Environment.ExitCode;

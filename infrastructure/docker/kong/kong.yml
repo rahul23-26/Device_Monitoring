@@ -6,7 +6,7 @@ services:
     read_timeout: 3600000 # live updates keep a response open
     routes:
       - name: api
-        paths: [/api, /openapi, /swagger, /health]
+        paths: [/api, /openapi, /swagger, /health, /downloads]
         strip_path: false
         preserve_host: true
         protocols: [https]

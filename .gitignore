@@ -45,6 +45,8 @@ infrastructure/docker/**/certs/
 infrastructure/docker/data/
 infrastructure/docker/secrets/
 infrastructure/docker/backups/
+infrastructure/docker/downloads/
+infrastructure/docker/downloads.new/
 
 # OS / IDE
 .DS_Store

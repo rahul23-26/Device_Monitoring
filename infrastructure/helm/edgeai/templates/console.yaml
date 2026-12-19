@@ -36,7 +36,7 @@ spec:
     - host: {{ .Values.host }}
       http:
         paths:
-          {{- range list "/api" "/openapi" "/health" }}
+          {{- range list "/api" "/openapi" "/health" "/downloads" }}
           - { path: {{ . }}, pathType: Prefix, backend: { service: { name: api, port: { name: http } } } }
           {{- end }}
           - { path: /, pathType: Prefix, backend: { service: { name: console, port: { name: http } } } }

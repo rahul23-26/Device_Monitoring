@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# Stage "Deploy": starts the version that passed all tests with docker-compose.prod.yml (one published port), the way a
+# Stage "Deploy", DEPLOY_TARGET=server: updates the full installation in EDGEAI_DEPLOY_DIR (prepared once with
+# infrastructure/docker/setup.sh <address of the server>) with infrastructure/docker/update.sh: backup of the database,
+# new images, start, then the agent packages for the "Add Device" page. Devices connect on 7443, as before.
+#
+# Stage "Deploy", DEPLOY_TARGET=portal: starts the version that passed all tests with docker-compose.prod.yml (one published port), the way a
 # deployment portal does it. Data of an earlier deployment stays: the volumes are kept, only the containers are renewed.
 #   DEPLOY_PORT                  the published port (default 8080)
 #   EDGEAI_DEPLOY_DIR            folder the sources are copied to; it must have the same path for Jenkins and for the engine
@@ -13,6 +17,16 @@ if [ -n "${EDGEAI_DEPLOY_DOCKER_HOST:-}" ]; then
   address="http://${EDGEAI_DEPLOY_ADDRESS:-host.docker.internal}:$port/"
 else
   address="http://docker:$port/"
+fi
+if [ "${DEPLOY_TARGET:-portal}" = server ]; then
+  [ -s "$dir/infrastructure/docker/.env" ] || { echo "No installation in $dir: run infrastructure/docker/setup.sh <address of the server> there once (see infrastructure/jenkins/README.md)" >&2; exit 1; }
+  bash infrastructure/docker/update.sh "$dir"
+  cd "$dir/infrastructure/docker"
+  docker compose ps
+  host="$(sed -n 's/^EDGEAI_HOST=//p' .env | tail -1)"
+  [ -s downloads/agents.json ] && { echo "Agent packages:"; cat downloads/agents.json; } || echo "Warning: no agent packages in $dir/infrastructure/docker/downloads" >&2
+  echo "Deployed: console https://$host/   devices https://$host:7443"
+  exit 0
 fi
 mkdir -p "$dir"
 # The sources of this build, without what belongs to the pipeline itself.
