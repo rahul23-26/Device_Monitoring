@@ -124,7 +124,7 @@ The architecture documents and the OpenAPI contract are kept identical on both d
 | 6 | Database ER diagram | `documentation/database/er-diagram.md`, column level: `documentation/database/schema.md`, scripts: `database/README.md` | Done |
 | 7 | API documentation | `documentation/api/api-catalog.md`; MQTT topics: `documentation/api/mqtt-topics.md` | Done |
 | 8 | Module-wise technical documentation | `documentation/modules/module-catalogue.md` | Done |
-| 9 | Deployment guide | `documentation/deployment/deployment-guide.md`; one machine with a real database and device: `documentation/deployment/local-real-environment.md` | Done |
+| 9 | Deployment guide | `documentation/deployment/deployment-guide.md`; one machine with a real database and device: `documentation/deployment/local-real-environment.md`; pipeline and deployment with Jenkins: `infrastructure/jenkins/README.md` | Done |
 | 10 | Environment setup guide | `documentation/deployment/environment-prerequisites.md` | Done |
 | 11 | Security architecture | `documentation/security/security-architecture.md` | Done |
 | 12 | Testing strategy | `documentation/testing/testing-strategy.md` | Done |

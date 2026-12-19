@@ -180,6 +180,9 @@ the browser uses HTTPS. No MQTT broker: devices fetch their commands over HTTPS.
 real devices outside the server cannot connect; the simulated gateways run next to the platform and reach it inside the
 project network. No backup service and no monitoring profile. For a server of your own use section A.
 
+**From the pipeline.** The Jenkins job runs the same command in its stage Deploy, with the version that passed all tests, on
+the server Jenkins runs on: [infrastructure/jenkins/README.md](../../infrastructure/jenkins/README.md), section "Deployment (CD)".
+
 ## Check after the installation
 
 | Check | Expected |

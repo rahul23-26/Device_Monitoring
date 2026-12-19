@@ -106,7 +106,7 @@ Device_Monitoring/
 │   ├── kubernetes/                       # raw manifests (namespaces, secrets via ExternalSecrets/Vault agent)
 │   ├── helm/edgeai/                      # chart: api, workers, dashboard, agent-simulator, dependencies
 │   ├── monitoring/                       # prometheus.yml, grafana dashboards (json), alert rules
-│   └── ci/                               # GitHub Actions: build, test, sonar, trivy, cosign verify
+│   └── jenkins/                          # Jenkins in Docker that knows the pipeline job; stages/ = one script per stage of the Jenkinsfile (root)
 │
 ├── database/                             # [backend branch]
 │   ├── 01_database_setup/                # role, database, defaults
