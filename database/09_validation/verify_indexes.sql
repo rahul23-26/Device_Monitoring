@@ -175,5 +175,5 @@ BEGIN
     IF missing IS NOT NULL THEN
         RAISE EXCEPTION 'Missing indexes: %', missing;
     END IF;
-    RAISE NOTICE 'OK: all 163 indexes exist';
+    RAISE NOTICE 'OK: all 164 indexes exist';
 END $$;

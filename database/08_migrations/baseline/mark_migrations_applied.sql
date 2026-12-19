@@ -17,6 +17,7 @@ INSERT INTO __ef_migrations_history (migration_id, product_version) VALUES
     ('20261217160134_DeviceDataSource', '10.0.16'),
     ('20261218052731_UniversalDeviceRegistry', '10.0.16'),
     ('20261218055330_DeviceInputMappings', '10.0.16'),
+    ('20261218114314_DeviceLifecycle', '10.0.16'),
     ('20261219070045_AutomaticTraining', '10.0.16')
 ON CONFLICT (migration_id) DO NOTHING;
 
