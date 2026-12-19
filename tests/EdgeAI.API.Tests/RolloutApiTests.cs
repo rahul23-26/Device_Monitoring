@@ -226,6 +226,58 @@ public sealed class RolloutApiTests(TestDatabase db) : IDisposable
         Assert.Equal("Skipped", await db.ScalarAsync<string>($"select status from deployment_targets where campaign_id = '{campaign.Id}' and device_id = '{offline}'"));
     }
 
+    [DatabaseFact]
+    public async Task Device_that_lost_its_model_gets_the_version_of_its_last_successful_rollout_again()
+    {
+        using var fleet = await Fleet.CreateAsync(_factory, 10);
+        var (modelId, v1) = await fleet.ReleaseAsync("1.0.0");
+        await fleet.DeployEverywhereAsync(v1.Id);
+
+        // A later version failed its canary and was rolled back: the newest campaign of every device is not the one it runs.
+        var (_, v2) = await fleet.ReleaseAsync("2.0.0", modelId);
+        var faulty = await fleet.CreateCampaignAsync(v2.Id, canaryPercent: 20);
+        await fleet.ActAsync(faulty.Id, "start");
+        await fleet.RunDeploysAsync(faulty.Id, ProgressStatus.Failed, limit: 1);
+        await fleet.RunRollbacksAsync(faulty.Id, ProgressStatus.RolledBack);
+        Assert.Equal(CampaignStatus.RolledBack, (await fleet.GetAsync(faulty.Id)).Status);
+
+        var canary = fleet.Commands(faulty.Id, CommandTypes.Deploy).Select(c => c.DeviceId).ToHashSet();
+        var devices = (await fleet.Admin.GetFromJsonAsync<PagedResult<DeviceSummaryDto>>($"/api/devices?groupId={fleet.GroupId}&pageSize=50", ApiFactory.Json))!.Items;
+        var device = devices.First(d => !canary.Contains(d.Id)).Id;
+        using var agent = fleet.Client(device);
+
+        // A device that runs its model has nothing to do. One that was set up again says that it runs none and gets the version back.
+        Assert.Equal(HttpStatusCode.NoContent, (await agent.GetAsync("/api/agent/target")).StatusCode);
+        var response = await agent.GetAsync("/api/agent/target?running=none");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var deploy = (await response.Content.ReadFromJsonAsync<DeviceCommand>(ApiFactory.Json))!.Deploy!;
+        Assert.Equal(v1.Id, deploy.VersionId);
+        Assert.NotEqual(faulty.Id, deploy.CampaignId);
+        using (var whole = await agent.GetAsync(deploy.DownloadUrl))
+        {
+            Assert.Equal(deploy.SizeBytes, (await whole.Content.ReadAsByteArrayAsync()).LongLength);
+        }
+
+        // It asks every minute until the model runs: the target stays Healthy and the history gets one note, not one per question.
+        Assert.Equal(HttpStatusCode.OK, (await agent.GetAsync("/api/agent/target?running=none")).StatusCode);
+        foreach (var status in new[] { ProgressStatus.Downloading, ProgressStatus.Verifying, ProgressStatus.Installing, ProgressStatus.Healthy })
+        {
+            await fleet.ReportAsync(device, new DeploymentProgress(deploy.CampaignId, deploy.TargetId, status, null, null, 9, status == ProgressStatus.Healthy ? v1.Id : null, DateTimeOffset.UtcNow));
+        }
+
+        Assert.Equal("Healthy", await db.ScalarAsync<string>($"select status from deployment_targets where id = '{deploy.TargetId}'"));
+        Assert.Equal(1L, await db.ScalarAsync<long>($"select count(*) from deployment_history where target_id = '{deploy.TargetId}' and event_type = '{DeploymentEvents.TargetRestore}'"));
+        Assert.Equal(CampaignStatus.Successful, (await fleet.GetAsync(deploy.CampaignId)).Status);
+        Assert.Equal(v1.Id.ToString(), await db.ScalarAsync<string>($"select current_model_version_id::text from devices where id = '{device}'"));
+
+        // Nothing to restore: a device in maintenance, and a version that has been revoked since.
+        await db.ScalarAsync<int>($"update devices set status = 'Maintenance' where id = '{device}' returning 1");
+        Assert.Equal(HttpStatusCode.NoContent, (await agent.GetAsync("/api/agent/target?running=none")).StatusCode);
+        await db.ScalarAsync<int>($"update devices set status = 'Online' where id = '{device}' returning 1");
+        (await fleet.Admin.PostAsJsonAsync($"/api/models/{modelId}/versions/{v1.Id}/revoke", new EdgeAI.API.Controllers.RevokeVersionRequest("found faulty after the rollout"), ApiFactory.Json)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.NoContent, (await agent.GetAsync("/api/agent/target?running=none")).StatusCode);
+    }
+
     /// <summary>
     /// Every reachable device installs the version; one never answers and is not seen for longer than the 30-minute offline grace,
     /// so the campaign succeeds with that device Skipped. Returns the campaign and the device that missed it.

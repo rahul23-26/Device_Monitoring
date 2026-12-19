@@ -43,14 +43,16 @@ public sealed class AgentController(IAgentService agent, ICommandMailbox mailbox
     /// <summary>
     /// Desired state, pulled by the agent every Agent:TargetPollSeconds: the deploy command that brings the calling device to the
     /// model it should run, or 204 when there is nothing to do. A device that missed its campaign's command (offline past the grace
-    /// period, a lost message) gets the version here once it is back.
+    /// period, a lost message) gets the version here once it is back. So does a device that says it runs no model
+    /// (<c>?running=none</c>) although its last rollout succeeded: it was set up again or lost its storage.
     /// </summary>
     [HttpGet("target")]
     [ProducesResponseType<DeviceCommand>(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> Target(CancellationToken ct)
+    public async Task<IActionResult> Target([FromQuery] string? running, CancellationToken ct)
     {
-        var command = await agent.GetTargetAsync(packageId => new Uri(Url.ActionLink(nameof(DownloadContent), values: new { packageId })!), ct);
+        var runsNoModel = string.Equals(running, TargetQuery.NoModel, StringComparison.OrdinalIgnoreCase);
+        var command = await agent.GetTargetAsync(packageId => new Uri(Url.ActionLink(nameof(DownloadContent), values: new { packageId })!), runsNoModel, ct);
         return command is null ? NoContent() : Ok(command);
     }
 

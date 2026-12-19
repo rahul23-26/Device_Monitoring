@@ -102,6 +102,15 @@ public static class CommandTypes
     public const string Ping = "Ping";
 }
 
+/// <summary>Query of GET /api/agent/target: what the device says about the model it runs.</summary>
+public static class TargetQuery
+{
+    public const string Running = "running";
+
+    /// <summary>The device runs no model: it was set up again, or its storage was replaced or emptied.</summary>
+    public const string NoModel = "none";
+}
+
 /// <summary>Envelope: `type` selects the payload. One record keeps the AOT serialiser simple (no polymorphism).</summary>
 public sealed record DeviceCommand(
     string Type,

@@ -386,7 +386,9 @@ Push and pull. Commands are pushed (MQTT, or the HTTPS long poll without a broke
 desired state: `GET /api/agent/target` at start and every `Agent:TargetPollSeconds`. A device that was still offline
 when the grace ran out is `Skipped`; once the campaign has succeeded and the device asks again, its target goes
 `Skipped -> Notified` (history `target.catch_up`) and it installs the released version like any other target, unless the
-version is no longer `Released`. Devices left out because they were in maintenance stay skipped. Packages are fetched in
+version is no longer `Released`. Devices left out because they were in maintenance stay skipped. A device that asks with
+`?running=none` (it was set up again, or its storage was replaced) gets back the version of its last successful rollout
+(history `target.restore`). Packages are fetched in
 HTTP Range pieces of 8 MiB, so a broken connection costs only the piece in flight.
 
 ## 9. Scalability notes

@@ -1,7 +1,7 @@
 {
   "Agent": {
     "ApiBaseUrl": "https://localhost:5001",
-    "MqttHost": "localhost",
+    "MqttHost": "",
     "MqttPort": 8883,
     "MqttTls": true,
     "DeviceCode": "",

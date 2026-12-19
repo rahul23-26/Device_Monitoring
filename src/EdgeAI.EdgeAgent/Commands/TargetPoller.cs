@@ -12,7 +12,8 @@ namespace EdgeAI.EdgeAgent.Commands;
 /// Desired state, pulled: at start and then every Agent:TargetPollSeconds the agent asks the platform which model it should run
 /// (GET /api/agent/target) and installs it when the answer is a deploy command. Pushed commands (MQTT, HTTPS long poll) stay
 /// the fast path; this loop is what lets a device that missed them catch up: one that was offline past its campaign's grace
-/// period, or whose command was lost.
+/// period, or whose command was lost. A device without a model says so with the question: one that was set up again, or whose
+/// storage was replaced, gets back the version its last rollout had installed.
 /// </summary>
 public sealed class TargetPoller(PlatformApiClient api, DeploymentExecutor executor, AgentState state, FaultInjection faults, IOptions<AgentOptions> options, ILogger<TargetPoller> logger)
 {
@@ -41,7 +42,7 @@ public sealed class TargetPoller(PlatformApiClient api, DeploymentExecutor execu
         DeviceCommand? command;
         try
         {
-            command = await api.GetTargetAsync(ct);
+            command = await api.GetTargetAsync(runsNoModel: state.CurrentVersionId is null, ct);
         }
         catch (Exception ex) when (ex is HttpRequestException or PlatformApiException or TaskCanceledException && !ct.IsCancellationRequested)
         {

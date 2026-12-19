@@ -54,7 +54,8 @@ which model it should run, and installs it when the answer is a deploy command (
 device catches up that was offline longer than its campaign's grace period and was marked `Skipped`: when it is back,
 the platform reopens its target and it installs the version the campaign released, unless that version has been
 revoked or deprecated since. A deployment that is already running is not started a second time, and a version that is
-already active only reports `Healthy` again.
+already active only reports `Healthy` again. An agent without a model asks with `?running=none`: a device that was set up again, or whose
+storage was replaced, gets back the version its last successful rollout had installed.
 
 ## Who may connect, and to what
 
