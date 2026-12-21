@@ -24,7 +24,10 @@
 
 ## Identity
 
-**People.** Passwords are stored as Argon2id hashes (64 MiB, 3 passes). The access token is valid for 15 minutes and stays in
+**People.** Passwords are stored as Argon2id hashes with the minimum settings of the OWASP Password Storage Cheat Sheet
+(19 MiB, 2 passes, 1 lane); at most two hashes are computed at the same time. Until 21 Dec 2026 the settings were 64 MiB and
+3 passes: a backend limited to 512 MB (deploy portal) reached 97% of its memory with five sign-ins at once. Such an older hash
+still signs in and is stored again with the current settings at that sign-in. The access token is valid for 15 minutes and stays in
 the memory of the page. The refresh token is replaced on every use; using an old one again ends all sessions of that user. After five wrong
 passwords the account is locked for 15 minutes. Sign-in is also limited per address.
 

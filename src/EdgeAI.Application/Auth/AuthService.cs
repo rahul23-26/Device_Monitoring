@@ -42,7 +42,7 @@ public sealed class AuthService(
         if (user is null)
         {
             // Run the hasher anyway so timing does not reveal whether the username exists.
-            hasher.Verify(request.Password, DummyHash);
+            hasher.Verify(request.Password, LazyInitializer.EnsureInitialized(ref _dummyHash, () => hasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(24)))));
             await audit.WriteAsync(new AuditEntry("auth.login", "User", null, AuditOutcome.Denied, new { request.Username, Reason = "unknown-user" }), ct);
             throw new UnauthorizedException(InvalidCredentials);
         }
@@ -79,6 +79,12 @@ public sealed class AuthService(
         user.LockedUntil = null;
         user.LastLoginAt = now;
         user.UpdatedAt = now;
+        if (hasher.NeedsRehash(user.PasswordHash))
+        {
+            // Made with earlier, heavier parameters: stored again with the current ones, saved together with this sign-in.
+            user.PasswordHash = hasher.Hash(request.Password);
+            logger.LogInformation("Password hash of user {UserId} stored again with the current parameters", user.Id);
+        }
 
         var response = await IssueAsync(user, now, ct);
         await audit.WriteAsync(new AuditEntry("auth.login", "User", user.Id, AuditOutcome.Success, null) { ActorUserId = user.Id }, ct);
@@ -210,6 +216,9 @@ public sealed class AuthService(
     private static CurrentUserDto ToDto(User user, IReadOnlyList<string> roles, IReadOnlyList<string> permissions) =>
         new(user.Id, user.Username, user.Email, user.FullName, roles, permissions, user.OrganisationId);
 
-    /// <summary>A valid-looking Argon2id hash used only to equalise timing for unknown users.</summary>
-    private static readonly string DummyHash = "$argon2id$v=19$m=65536,t=3,p=1$" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(16)) + "$" + Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+    /// <summary>
+    /// The hash of a random password, used only to equalise timing for unknown users. Made by the hasher itself, so it costs
+    /// what a real account's hash costs, also after the hasher's parameters change.
+    /// </summary>
+    private static string? _dummyHash;
 }

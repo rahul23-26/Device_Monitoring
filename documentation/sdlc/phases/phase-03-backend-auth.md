@@ -19,7 +19,7 @@ health checks and Vault-backed secrets.
 | `src/EdgeAI.Application/Audit/Audit.cs` | `AuditEntry`, `IAuditWriter`, `AuditQueryService` with filters |
 | `src/EdgeAI.Application/SystemConfig/*` | Typed configuration update with validation; cached reader for workers |
 | `src/EdgeAI.Application/Notifications/*` | Notification list/read + `INotificationPublisher` for workers |
-| `src/EdgeAI.Infrastructure/Security/Argon2PasswordHasher.cs` | Argon2id (m=64 MiB, t=3, p=1), PHC string format |
+| `src/EdgeAI.Infrastructure/Security/Argon2PasswordHasher.cs` | Argon2id, PHC string format; m=64 MiB, t=3, p=1 in this phase, m=19 MiB, t=2, p=1 since 21 Dec 2026 (see security-architecture.md) |
 | `src/EdgeAI.Infrastructure/Security/JwtTokenService.cs` | HS256 access tokens (sub, username, typ=user, role, perm claims); random refresh tokens hashed SHA-256 |
 | `src/EdgeAI.Infrastructure/Audit/EfAuditWriter.cs` | Audit rows written through an independent context so denied/failed outcomes survive rollbacks |
 | `src/EdgeAI.Infrastructure/Secrets/VaultKvConfigurationSource.cs` | Vault KV v2 → IConfiguration (AppRole or token); enabled only when `Vault:Address` is set |
