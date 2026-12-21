@@ -1,7 +1,10 @@
+using System.Security.Cryptography;
+using System.Text;
 using EdgeAI.Application.Auth;
 using EdgeAI.Domain.Entities;
 using EdgeAI.Infrastructure.Security;
 using EdgeAI.Shared.Constants;
+using Konscious.Security.Cryptography;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.IdentityModel.JsonWebTokens;
@@ -18,10 +21,31 @@ public class Argon2PasswordHasherTests
     {
         var h1 = _hasher.Hash("Correct Horse Battery 42");
         var h2 = _hasher.Hash("Correct Horse Battery 42");
-        Assert.StartsWith("$argon2id$v=19$m=65536,t=3,p=1$", h1, StringComparison.Ordinal);
+        Assert.StartsWith("$argon2id$v=19$m=19456,t=2,p=1$", h1, StringComparison.Ordinal);
         Assert.NotEqual(h1, h2);
         Assert.True(_hasher.Verify("Correct Horse Battery 42", h1));
         Assert.True(_hasher.Verify("Correct Horse Battery 42", h2));
+        Assert.False(_hasher.NeedsRehash(h1));
+    }
+
+    [Fact]
+    public void Hash_with_the_earlier_parameters_still_verifies_and_needs_rehash()
+    {
+        // Stored before m=19 MiB, t=2: users of an existing database (and of the demo snapshot) keep signing in.
+        var earlier = EarlierHash("Correct Horse Battery 42");
+
+        Assert.True(_hasher.Verify("Correct Horse Battery 42", earlier));
+        Assert.False(_hasher.Verify("wrong password", earlier));
+        Assert.True(_hasher.NeedsRehash(earlier));
+    }
+
+    [Fact]
+    public async Task Many_hashes_at_once_all_complete_and_verify()
+    {
+        // At most two run at the same time; the others wait for their turn, none is lost.
+        var hashes = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => Task.Run(() => (i, hash: _hasher.Hash($"password-{i}")))));
+
+        Assert.All(hashes, h => Assert.True(_hasher.Verify($"password-{h.i}", h.hash)));
     }
 
     [Theory]
@@ -37,10 +61,22 @@ public class Argon2PasswordHasherTests
     [InlineData("")]
     [InlineData("not-a-hash")]
     [InlineData("$argon2id$v=19$m=65536,t=3,p=1$bad$bad")]
+    [InlineData("$argon2id$v=19$m=x,t=3,p=1$AAAA$AAAA")]
+    [InlineData("$argon2id$v=19$t=3,p=1$AAAA$AAAA")]
+    [InlineData("$argon2id$v=19$m,t=3,p=1$AAAA$AAAA")]
     [InlineData("$bcrypt$x$y$z$w")]
     public void Malformed_hash_fails_closed(string hash)
     {
         Assert.False(_hasher.Verify("anything", hash));
+        Assert.True(_hasher.NeedsRehash(hash));
+    }
+
+    /// <summary>A hash as <see cref="Argon2PasswordHasher"/> stored it before 21 Dec 2026 (m=64 MiB, t=3, p=1).</summary>
+    private static string EarlierHash(string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(16);
+        using var argon = new Argon2id(Encoding.UTF8.GetBytes(password)) { Salt = salt, MemorySize = 65536, Iterations = 3, DegreeOfParallelism = 1 };
+        return $"$argon2id$v=19$m=65536,t=3,p=1${Convert.ToBase64String(salt)}${Convert.ToBase64String(argon.GetBytes(32))}";
     }
 }
 

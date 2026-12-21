@@ -1,10 +1,13 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using EdgeAI.Application.Auth;
 using EdgeAI.Application.Common;
 using EdgeAI.Application.Users;
 using EdgeAI.Shared.Constants;
+using Konscious.Security.Cryptography;
 
 namespace EdgeAI.API.Tests;
 
@@ -40,6 +43,25 @@ public sealed class AuthApiTests(TestDatabase db) : IDisposable
         var auth = await ApiFactory.LoginAsync(restarted.CreateClient());
         Assert.Equal(ApiFactory.AdminUser, auth.User.Username);
         Assert.StartsWith("$argon2id$", await db.ScalarAsync<string>("select password_hash from users where username = 'admin'"), StringComparison.Ordinal);
+    }
+
+    [DatabaseFact]
+    public async Task Sign_in_stores_a_hash_with_earlier_parameters_again_with_the_current_ones()
+    {
+        await ApiFactory.LoginAsync(_factory.CreateClient()); // the administrator exists
+
+        // A hash as stored before 21 Dec 2026 (m=64 MiB, t=3, p=1), as in an existing database or the demo snapshot.
+        var salt = RandomNumberGenerator.GetBytes(16);
+        using var argon = new Argon2id(Encoding.UTF8.GetBytes(ApiFactory.AdminPassword)) { Salt = salt, MemorySize = 65536, Iterations = 3, DegreeOfParallelism = 1 };
+        var earlier = $"$argon2id$v=19$m=65536,t=3,p=1${Convert.ToBase64String(salt)}${Convert.ToBase64String(argon.GetBytes(32))}";
+        await db.ScalarAsync<int>($"update users set password_hash = '{earlier}' where username = 'admin' returning 1");
+
+        var auth = await ApiFactory.LoginAsync(_factory.CreateClient());
+
+        Assert.Equal(ApiFactory.AdminUser, auth.User.Username);
+        var stored = await db.ScalarAsync<string>("select password_hash from users where username = 'admin'");
+        Assert.StartsWith("$argon2id$v=19$m=19456,t=2,p=1$", stored, StringComparison.Ordinal);
+        await ApiFactory.LoginAsync(_factory.CreateClient()); // and the new hash signs in
     }
 
     [DatabaseFact]
